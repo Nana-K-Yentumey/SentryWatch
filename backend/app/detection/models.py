@@ -1,7 +1,10 @@
 """Data types produced by the detection core."""
 
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
-from typing import Any, Optional
+from typing import Any, Optional, Protocol
+
+from app.services.parser import ParsedPacket
 
 
 @dataclass(frozen=True)
@@ -21,7 +24,10 @@ class Detection:
         src_port: Source port, or None for ICMP
         dest_ip: Destination address of the triggering packet
         dest_port: Destination port, or None for ICMP
-        evidence: Which rule conditions matched
+        evidence: Why the detector fired: which rule conditions matched,
+            or the counts a behaviour detector saw
+        attck_ids: MITRE ATT&CK technique IDs the detector looks for, if
+            it declares them
     """
 
     timestamp: float
@@ -35,7 +41,27 @@ class Detection:
     dest_ip: str
     dest_port: Optional[int]
     evidence: dict[str, Any] = field(default_factory=dict)
+    attck_ids: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-serialisable dictionary of all fields."""
-        return asdict(self)
+        record = asdict(self)
+        record["attck_ids"] = list(self.attck_ids)
+        return record
+
+
+class Detector(Protocol):
+    """Anything that turns packets, in capture order, into detections."""
+
+    def inspect(self, packet: ParsedPacket) -> list[Detection]: ...
+
+
+class DetectorSet:
+    """Runs several detectors on each packet and combines their detections."""
+
+    def __init__(self, detectors: Sequence[Detector]):
+        self._detectors = list(detectors)
+
+    def inspect(self, packet: ParsedPacket) -> list[Detection]:
+        """Detections from every detector, in detector order."""
+        return [d for detector in self._detectors for d in detector.inspect(packet)]
