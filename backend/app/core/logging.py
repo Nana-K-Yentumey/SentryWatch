@@ -32,9 +32,10 @@ def setup_logging() -> None:
         "<level>{message}</level>"
     )
 
-    # Add console handler
+    # Console logs go to stderr so stdout stays free for program output,
+    # such as the detections written by the replay command.
     logger.add(
-        sys.stdout,
+        sys.stderr,
         format=log_format,
         level=settings.LOG_LEVEL,
         colorize=True,
