@@ -1,0 +1,70 @@
+"""Tests for the Markdown evaluation report."""
+
+from datetime import datetime, timezone
+
+from app.detection.replay import ReplaySummary
+from app.evaluation.alerts import Alert
+from app.evaluation.recording import Episode
+from app.evaluation.report import RunInfo, render_report
+from app.evaluation.scoring import score
+
+ATTACKER, VICTIM, BENIGN = "10.0.0.10", "10.0.0.20", "10.0.0.30"
+
+
+def make_report() -> str:
+    episodes = [
+        Episode(1, "port_scan_fast", ("T1046",), ATTACKER, 100, 110),
+        Episode(2, "port_scan_slow", ("T1046",), ATTACKER, 200, 260, "low and slow"),
+    ]
+    alerts = [
+        Alert("Scan", "medium", ATTACKER, VICTIM, [104]),
+        Alert("Ping", "low", BENIGN, VICTIM, [150]),
+    ]
+    result = score(
+        alerts,
+        episodes,
+        {ATTACKER: "attacker", BENIGN: "benign"},
+        {"Scan": ("T1046",), "Ping": ("T1018",)},
+    )
+    info = RunInfo(
+        recording_name="baseline",
+        engine="content rules",
+        rule_count=15,
+        replay=ReplaySummary(packets_read=2000, packets_inspected=1900, detections=300),
+        replay_seconds=2.0,
+        rule_techniques={"Scan": ("T1046",), "Ping": ("T1018",)},
+    )
+    return render_report(result, info, datetime(2026, 12, 12, 9, 30, tzinfo=timezone.utc))
+
+
+class TestRenderReport:
+    def test_header_names_recording_engine_and_time(self):
+        report = make_report()
+
+        assert report.startswith("# Detection evaluation: baseline\n")
+        assert "Generated 2026-12-12 09:30 UTC. Engine: content rules, 15 enabled rules." in report
+
+    def test_summary_shows_recall_precision_and_throughput(self):
+        report = make_report()
+
+        assert "| Attack episodes detected (recall) | 1 of 2 (50%) |" in report
+        assert "| Alerts that point at a real attack (precision) | 1 of 2 (50%) |" in report
+        assert "| Replay throughput | 1,000 packets/s |" in report
+
+    def test_episode_rows_show_detection_and_evasion(self):
+        report = make_report()
+
+        assert "| 1 | `port_scan_fast` | T1046 | — | yes | 4.0 s | Scan |" in report
+        assert "| 2 | `port_scan_slow` | T1046 | low and slow | **no** | — | — |" in report
+
+    def test_alerts_by_rule_and_false_positive_reasons(self):
+        report = make_report()
+
+        assert "| Ping | T1018 | 1 | 0 | 1 |" in report
+        assert "| source is the benign host | 1 |" in report
+
+    def test_report_ends_with_method_section(self):
+        report = make_report()
+
+        assert "## Method" in report
+        assert report.endswith("not live capture speed.\n")

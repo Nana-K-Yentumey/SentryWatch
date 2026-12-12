@@ -1,0 +1,117 @@
+"""Tests for scoring alerts against labelled attack episodes."""
+
+import pytest
+
+from app.evaluation.alerts import Alert
+from app.evaluation.recording import Episode
+from app.evaluation.scoring import TRUE_POSITIVE, score
+
+ATTACKER, VICTIM, BENIGN = "10.0.0.10", "10.0.0.20", "10.0.0.30"
+ROLES = {ATTACKER: "attacker", VICTIM: "victim", BENIGN: "benign"}
+TECHNIQUES = {"Scan": ("T1046",), "Brute": ("T1110",), "Policy": ()}
+
+
+def episode(start: float = 100, end: float = 110, attck=("T1046",), episode_id=1):
+    return Episode(episode_id, "scan", tuple(attck), ATTACKER, start, end)
+
+
+def alert(*times: float, rule: str = "Scan", src: str = ATTACKER):
+    return Alert(rule=rule, severity="medium", src_ip=src, dest_ip=VICTIM,
+                 detection_times=list(times))
+
+
+def run(alerts, episodes):
+    return score(alerts, episodes, ROLES, TECHNIQUES)
+
+
+class TestTruePositives:
+    def test_matching_source_time_and_technique(self):
+        result = run([alert(102)], [episode()])
+
+        assert result.alerts[0].verdict == TRUE_POSITIVE
+        assert result.episodes[0].detected
+        assert result.episodes[0].time_to_detect == pytest.approx(2)
+
+    def test_sub_technique_episode_matches_parent_rule(self):
+        result = run([alert(102, rule="Brute")], [episode(attck=("T1110.001",))])
+
+        assert result.alerts[0].is_true_positive
+
+    def test_any_of_several_episode_techniques_matches(self):
+        result = run([alert(102, rule="Brute")], [episode(attck=("T1190", "T1110"))])
+
+        assert result.alerts[0].is_true_positive
+
+    @pytest.mark.parametrize("t", [99.0, 115.0])
+    def test_grace_period_around_the_episode(self, t: float):
+        assert run([alert(t)], [episode()]).alerts[0].is_true_positive
+
+    def test_detection_before_start_counts_as_zero_time_to_detect(self):
+        result = run([alert(99.5)], [episode()])
+
+        assert result.episodes[0].time_to_detect == 0.0
+
+    def test_alert_opened_before_episode_counts_if_it_continues_into_it(self):
+        assert run([alert(20, 105)], [episode()]).alerts[0].is_true_positive
+
+    def test_earliest_matching_detection_sets_time_to_detect(self):
+        result = run([alert(108), alert(103, rule="Scan", src=ATTACKER)], [episode()])
+
+        assert result.episodes[0].time_to_detect == pytest.approx(3)
+
+
+class TestFalsePositives:
+    def test_benign_source(self):
+        verdict = run([alert(102, src=BENIGN)], [episode()]).alerts[0].verdict
+
+        assert verdict == "source is the benign host"
+
+    def test_victim_source(self):
+        verdict = run([alert(102, src=VICTIM)], [episode()]).alerts[0].verdict
+
+        assert verdict == "source is the victim host"
+
+    def test_unknown_source(self):
+        verdict = run([alert(102, src="192.0.2.1")], [episode()]).alerts[0].verdict
+
+        assert verdict == "source is the unknown host"
+
+    def test_attacker_with_wrong_technique(self):
+        verdict = run([alert(102, rule="Brute")], [episode()]).alerts[0].verdict
+
+        assert verdict == "attacker traffic, rule doesn't match the attack"
+
+    def test_rule_without_a_technique_never_matches(self):
+        verdict = run([alert(102, rule="Policy")], [episode()]).alerts[0].verdict
+
+        assert verdict == "attacker traffic, rule doesn't match the attack"
+
+    def test_attacker_outside_any_episode(self):
+        verdict = run([alert(500)], [episode()]).alerts[0].verdict
+
+        assert verdict == "attacker traffic outside any attack"
+
+
+class TestTotals:
+    def test_recall_and_precision(self):
+        episodes = [episode(100, 110, episode_id=1), episode(200, 210, episode_id=2)]
+        alerts = [alert(105), alert(105, src=BENIGN), alert(105, src=VICTIM)]
+
+        result = run(alerts, episodes)
+
+        assert result.recall == pytest.approx(0.5)
+        assert result.precision == pytest.approx(1 / 3)
+        assert result.median_time_to_detect == pytest.approx(5)
+
+    def test_one_alert_can_detect_several_episodes(self):
+        episodes = [episode(100, 110, episode_id=1), episode(120, 130, episode_id=2)]
+
+        result = run([alert(105, 125)], episodes)
+
+        assert result.detected_episodes == 2
+        assert result.true_positive_alerts == 1
+
+    def test_nothing_to_score(self):
+        result = run([], [])
+
+        assert (result.recall, result.precision, result.median_time_to_detect) == (0, 0, None)

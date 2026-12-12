@@ -1,0 +1,163 @@
+"""Scoring alerts against labelled attack episodes."""
+
+from dataclasses import dataclass, field
+from statistics import median
+from typing import Optional
+
+from app.evaluation.alerts import Alert
+from app.evaluation.recording import Episode
+from app.evaluation.rule_techniques import techniques_overlap
+
+# Packets can be captured slightly before the attack's recorded start (the
+# clock is read just before the tool launches) and replies can trail its end.
+GRACE_BEFORE_SECONDS = 1.0
+GRACE_AFTER_SECONDS = 5.0
+
+TRUE_POSITIVE = "true positive"
+
+
+@dataclass
+class EpisodeResult:
+    """
+    How well one attack episode was detected.
+
+    Attributes:
+        episode: The attack
+        detecting_rules: Rules with a true-positive alert for this episode
+        first_detection: Capture time of the earliest matching detection
+    """
+
+    episode: Episode
+    detecting_rules: set[str] = field(default_factory=set)
+    first_detection: Optional[float] = None
+
+    @property
+    def detected(self) -> bool:
+        return self.first_detection is not None
+
+    @property
+    def time_to_detect(self) -> Optional[float]:
+        """Seconds from the attack's start to its first detection."""
+        if self.first_detection is None:
+            return None
+        return max(0.0, self.first_detection - self.episode.start)
+
+
+@dataclass
+class ScoredAlert:
+    """An alert and its verdict: TRUE_POSITIVE or why it is a false positive."""
+
+    alert: Alert
+    verdict: str
+
+    @property
+    def is_true_positive(self) -> bool:
+        return self.verdict == TRUE_POSITIVE
+
+
+@dataclass
+class Score:
+    """Results of scoring one recording."""
+
+    episodes: list[EpisodeResult]
+    alerts: list[ScoredAlert]
+
+    @property
+    def detected_episodes(self) -> int:
+        return sum(result.detected for result in self.episodes)
+
+    @property
+    def recall(self) -> float:
+        """Share of attack episodes with at least one true-positive alert."""
+        return self.detected_episodes / len(self.episodes) if self.episodes else 0.0
+
+    @property
+    def true_positive_alerts(self) -> int:
+        return sum(scored.is_true_positive for scored in self.alerts)
+
+    @property
+    def precision(self) -> float:
+        """Share of alerts that point at a real attack."""
+        return self.true_positive_alerts / len(self.alerts) if self.alerts else 0.0
+
+    @property
+    def median_time_to_detect(self) -> Optional[float]:
+        times = [r.time_to_detect for r in self.episodes if r.time_to_detect is not None]
+        return median(times) if times else None
+
+
+def score(
+    alerts: list[Alert],
+    episodes: list[Episode],
+    host_roles: dict[str, str],
+    rule_techniques: dict[str, tuple[str, ...]],
+) -> Score:
+    """
+    Decide which alerts are true positives and which episodes were detected.
+
+    An alert is a true positive when one of its detections comes from an
+    episode's source, inside the episode's time window (with a small grace
+    period), and its rule maps to one of the episode's techniques. Every
+    other alert is a false positive, labelled with the role of its source.
+
+    Args:
+        alerts: Alerts to score, from group_into_alerts
+        episodes: Ground truth
+        host_roles: Role of each lab address, for labelling false positives
+        rule_techniques: ATT&CK IDs each rule is meant to detect
+
+    Returns:
+        Score: Per-episode and per-alert results
+    """
+    results = [EpisodeResult(episode) for episode in episodes]
+    scored: list[ScoredAlert] = []
+    for alert in alerts:
+        techniques = rule_techniques.get(alert.rule, ())
+        matched = False
+        for result in results:
+            first = _first_match(alert, result.episode, techniques)
+            if first is None:
+                continue
+            matched = True
+            result.detecting_rules.add(alert.rule)
+            if result.first_detection is None or first < result.first_detection:
+                result.first_detection = first
+        verdict = TRUE_POSITIVE if matched else _false_positive_reason(
+            alert, episodes, host_roles
+        )
+        scored.append(ScoredAlert(alert, verdict))
+    return Score(episodes=results, alerts=scored)
+
+
+def _in_window(timestamp: float, episode: Episode) -> bool:
+    return (
+        episode.start - GRACE_BEFORE_SECONDS
+        <= timestamp
+        <= episode.end + GRACE_AFTER_SECONDS
+    )
+
+
+def _first_match(
+    alert: Alert, episode: Episode, techniques: tuple[str, ...]
+) -> Optional[float]:
+    if alert.src_ip != episode.src_ip or not techniques_overlap(
+        techniques, episode.attck_ids
+    ):
+        return None
+    return next((t for t in alert.detection_times if _in_window(t, episode)), None)
+
+
+def _false_positive_reason(
+    alert: Alert, episodes: list[Episode], host_roles: dict[str, str]
+) -> str:
+    role = host_roles.get(alert.src_ip, "unknown")
+    if role != "attacker":
+        return f"source is the {role} host"
+    during_attack = any(
+        alert.src_ip == episode.src_ip
+        and any(_in_window(t, episode) for t in alert.detection_times)
+        for episode in episodes
+    )
+    if during_attack:
+        return "attacker traffic, rule doesn't match the attack"
+    return "attacker traffic outside any attack"
