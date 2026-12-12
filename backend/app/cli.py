@@ -1,0 +1,129 @@
+"""
+Command-line tools for SentryWatch.
+
+Usage:
+    python -m app.cli replay CAPTURE.pcap [--rules-dir DIR] [--output FILE]
+
+replay runs a recorded capture through the detection rules and writes one
+JSON object per detection, one per line (JSON Lines), to FILE or stdout.
+A summary goes to stderr.
+
+Exit codes:
+    0  replay finished
+    1  the capture or rules could not be read, or the output not written
+    2  invalid command-line arguments
+"""
+
+import argparse
+import json
+import sys
+import time
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Optional, TextIO
+
+from loguru import logger
+from scapy.error import Scapy_Exception
+
+from app.core.config import settings
+from app.detection import ContentRuleDetector, Detection, load_enabled_signatures
+from app.detection.replay import replay_pcap
+
+EXIT_OK = 0
+EXIT_INPUT_ERROR = 1
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="python -m app.cli", description="Command-line tools for SentryWatch."
+    )
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    replay = commands.add_parser(
+        "replay", help="Run a recorded capture through the detection rules."
+    )
+    replay.add_argument("capture", type=Path, help="pcap or pcapng file to replay")
+    replay.add_argument(
+        "--rules-dir",
+        type=Path,
+        default=settings.SIGNATURES_DIR,
+        help="directory holding default.json and custom.json (default: %(default)s)",
+    )
+    replay.add_argument(
+        "--output",
+        type=Path,
+        help="write detections to this JSON Lines file instead of stdout",
+    )
+    return parser
+
+
+def _show_only_warning_logs() -> None:
+    """Log warnings and errors to stderr, and skip the server's log file."""
+    logger.remove()
+    logger.add(sys.stderr, level="WARNING")
+
+
+def _write_detection(stream: TextIO, detection: Detection) -> None:
+    stream.write(json.dumps(detection.to_dict()) + "\n")
+
+
+def _run_replay(capture: Path, rules_dir: Path, output: Optional[Path]) -> int:
+    if not capture.is_file():
+        print(f"error: capture file not found: {capture}", file=sys.stderr)
+        return EXIT_INPUT_ERROR
+
+    signatures = load_enabled_signatures(rules_dir)
+    if not signatures:
+        print(f"error: no enabled rules found in {rules_dir}", file=sys.stderr)
+        return EXIT_INPUT_ERROR
+
+    detector = ContentRuleDetector(signatures)
+    started = time.perf_counter()
+    try:
+        if output is None:
+            summary = replay_pcap(
+                capture, detector, lambda d: _write_detection(sys.stdout, d)
+            )
+        else:
+            with open(output, "w", encoding="utf-8", newline="\n") as stream:
+                summary = replay_pcap(
+                    capture, detector, lambda d: _write_detection(stream, d)
+                )
+    except Scapy_Exception as e:
+        print(f"error: {capture} is not a readable capture file: {e}", file=sys.stderr)
+        return EXIT_INPUT_ERROR
+    except OSError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return EXIT_INPUT_ERROR
+    elapsed = time.perf_counter() - started
+
+    rate = summary.packets_read / elapsed if elapsed > 0 else 0.0
+    print(
+        f"Replayed {summary.packets_read} packets "
+        f"({summary.packets_inspected} IP) from {capture} in {elapsed:.2f}s "
+        f"({rate:,.0f} packets/s) with {len(signatures)} rules: "
+        f"{summary.detections} detections",
+        file=sys.stderr,
+    )
+    return EXIT_OK
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    """
+    Run the command line.
+
+    Args:
+        argv: Arguments without the program name (default: sys.argv[1:])
+
+    Returns:
+        int: Process exit code
+    """
+    args = _build_parser().parse_args(argv)
+    _show_only_warning_logs()
+    if args.command == "replay":
+        return _run_replay(args.capture, args.rules_dir, args.output)
+    return EXIT_INPUT_ERROR  # unreachable: argparse requires a known command
+
+
+if __name__ == "__main__":
+    sys.exit(main())

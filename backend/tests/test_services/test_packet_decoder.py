@@ -1,0 +1,65 @@
+"""Tests for decode_packet, shared by live capture and offline replay."""
+
+from scapy.layers.inet import ICMP, IP, TCP, UDP
+from scapy.layers.l2 import ARP, Ether
+from scapy.packet import Raw
+
+from app.services.packet_decoder import decode_packet
+
+
+def with_time(packet, timestamp: float = 1700000000.5):
+    packet.time = timestamp
+    return packet
+
+
+class TestDecodePacket:
+    def test_tcp_packet_fields(self):
+        packet = with_time(
+            IP(src="10.0.0.5", dst="10.0.0.9")
+            / TCP(sport=40000, dport=80, flags="PA")
+            / Raw(b"GET / HTTP/1.1\r\n")
+        )
+
+        decoded = decode_packet(packet)
+
+        assert decoded is not None
+        assert decoded.protocol == "TCP"
+        assert (decoded.source_ip, decoded.source_port) == ("10.0.0.5", 40000)
+        assert (decoded.dest_ip, decoded.dest_port) == ("10.0.0.9", 80)
+        assert decoded.flags == "PA"
+        assert decoded.payload == b"GET / HTTP/1.1\r\n"
+        assert decoded.raw_packet == bytes(packet)
+
+    def test_timestamp_is_packet_capture_time(self):
+        packet = with_time(IP() / TCP(), timestamp=1234.25)
+
+        decoded = decode_packet(packet)
+
+        assert decoded is not None
+        assert decoded.timestamp == 1234.25
+
+    def test_udp_packet_has_ports_and_no_flags(self):
+        packet = with_time(IP(src="10.0.0.5", dst="10.0.0.53") / UDP(sport=5353, dport=53))
+
+        decoded = decode_packet(packet)
+
+        assert decoded is not None
+        assert decoded.protocol == "UDP"
+        assert (decoded.source_port, decoded.dest_port) == (5353, 53)
+        assert decoded.flags is None
+
+    def test_icmp_packet_has_type_and_code(self):
+        packet = with_time(IP(src="10.0.0.5", dst="10.0.0.9") / ICMP(type=8, code=0))
+
+        decoded = decode_packet(packet)
+
+        assert decoded is not None
+        assert decoded.protocol == "ICMP"
+        assert (decoded.icmp_type, decoded.icmp_code) == (8, 0)
+        assert decoded.source_port is None
+        assert decoded.payload == b""
+
+    def test_non_ip_packet_is_ignored(self):
+        packet = with_time(Ether() / ARP())
+
+        assert decode_packet(packet) is None
