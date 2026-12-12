@@ -21,3 +21,14 @@ One dated entry per decision or discovery. Newest at the bottom.
 - **Logs moved to stderr:** importing the app printed a log line to stdout, which would have corrupted the replay output. Console logs now go to stderr, with a regression test that runs a fresh interpreter.
 - **Every commit tested on its own:** ran the suite at each commit with `git rebase --exec`; all pass apart from the 3 known flag-matching failures.
 - **Noted, not changed:** the database seed creates a default `admin` / `admin123` account on first start.
+
+## 2026-12-12 — Attack lab and baseline measurement
+
+- **Lab:** an internal Docker network (no route out) with an attacker, a victim (SSH, FTP, a deliberately non-vulnerable web app), an office client, a spare host and a sensor. The sensor captures on the lab bridge, like a switch mirror port. Checked first that a container can capture on the bridge under Docker Desktop on Windows, and that lab-clock attack times line up with packet timestamps (within ~2 ms).
+- **Sensor permissions:** with all capabilities dropped, `tcpdump` created an empty file and exited. It needs `SETUID`/`SETGID` to switch user at start-up, and can't hand files in the mounted folder to its own user, so it runs with `-Z root` inside a container that has only four capabilities.
+- **Hydra looped forever:** the web app answered failed logins with HTTP 401, which Hydra's form attack retries instead of counting as a wrong password. It sent ~29,500 requests in 14 minutes. Real login forms answer a wrong password with a normal page, so the app now does too; Hydra then finishes in 2 s with exactly 40 requests.
+- **Timeouts on Windows:** the runner's host-side timeout never fired, because stopping the `docker compose` client on Windows doesn't stop the process it starts. Every attack now runs under `timeout` inside the container.
+- **Normal traffic built to cause false alarms:** menu searches containing SQL words, HTTP Basic auth, TCP port checks, pings and SSH/FTP logins.
+- **Scoring:** detections are folded into alerts exactly as `AlertManager` does (same rule, source and destination within 60 s), then scored per alert. An alert is a true positive only if it comes from the attack's source, during the attack, from a rule mapped to the attack's ATT&CK technique.
+- **Baseline (current per-packet rules):** 8 of 12 attacks detected; 11 of 94 alerts point at a real attack (12% precision). The ping rule alone raised 65 alerts, 60 of them false. URL-encoded XSS and command-injection payloads were missed entirely, and the SQL injection rule never fired on `sqlmap`; that episode only counts as detected because one payload tripped the directory-traversal rule. Full report: `docs/evaluation/baseline.md`.
+- **Checked by hand:** the fast scan's 0.3 s really covered all 1,000 ports, and `sqlmap` sent 45 requests before correctly deciding the parameter isn't injectable.
