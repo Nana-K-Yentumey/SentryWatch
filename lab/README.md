@@ -1,0 +1,83 @@
+# SentryWatch Attack Lab
+
+A small, isolated Docker network for producing **labelled** traffic recordings: real attack tools run against a victim while an office client generates normal traffic, and a sensor records every packet. Each recording comes with the exact start and end time of every attack, so detection can be measured rather than guessed.
+
+## Hosts
+
+| Host | Address | Role |
+|---|---|---|
+| `attacker` | 172.28.0.10 | Runs the attacks: `nmap`, `hydra`, `sqlmap`, `curl` |
+| `victim` | 172.28.0.20 | SSH (22), FTP (21) and a small web app (8080) |
+| `benign` | 172.28.0.30 | Normal office traffic for the whole session |
+| `spare` | 172.28.0.40 | An idle host, so host sweeps find more than the victim |
+| `sensor` | — | Records everything on the lab network with `tcpdump` |
+
+- **Isolated:** the network is `internal`, so it has no route out. Attack tools can only reach lab containers.
+- **Sensor placement:** the sensor captures on the lab network's bridge, like a mirror port on a switch, so it sees traffic between *all* hosts. A sensor on the victim alone would miss attacks aimed at other hosts, such as most of a host sweep.
+- **Least privilege:** the sensor drops all Linux capabilities and adds back only the four `tcpdump` needs.
+- **Not vulnerable:** the web app escapes all input and never runs a query or a command. The lab measures whether attacks are *detected* on the network, not whether they succeed.
+- **Lab-only credentials:** the passwords in `compose.yaml` exist only inside this network. The attack wordlist doesn't contain them, so every brute-force attempt fails, as most real ones do.
+
+## Recording
+
+Needs Docker with Compose v2 and Python 3.9+ (standard library only).
+
+```bash
+python lab/run_lab.py --output-dir lab/captures/my-run
+```
+
+The run takes about 15 minutes. It builds and starts the lab, starts the capture and normal traffic, waits 60 seconds, runs each attack with a 15-second gap, waits another 60 seconds, then stops everything. `--only NAME ...` runs a subset of attacks, and `--keep-running` leaves the lab up afterwards.
+
+| File | Contents |
+|---|---|
+| `capture.pcap` | Every packet on the lab network |
+| `labels.csv` | One row per attack episode: ATT&CK IDs, source, start and end time, exit code, evasion |
+| `manifest.json` | Host roles, run timing and tool versions |
+| `attack-output.txt` | What each attack tool printed |
+
+Episode times are read from the lab's own clock, the same clock that timestamps the captured packets, so labels and packets line up to within milliseconds.
+
+Only `captures/baseline/` is committed; other recordings are ignored by git.
+
+## Attacks
+
+| Scenario | ATT&CK | What it does | Evasion |
+|---|---|---|---|
+| `port_scan_fast` | T1046 | SYN scan of the 1,000 most common ports | |
+| `service_scan` | T1046 | Service and version detection on the open ports | |
+| `port_scan_slow` | T1046 | SYN scan of 10 ports, one probe every 6 seconds | Stays under per-second rate thresholds |
+| `host_sweep_icmp` | T1018 | ICMP echo sweep of the subnet | |
+| `host_sweep_arp` | T1018 | ARP sweep of the subnet | No IP packets for an IP-based IDS to inspect |
+| `ssh_bruteforce` | T1110.001 | 40 passwords against SSH, 4 threads | |
+| `ftp_bruteforce` | T1110.001 | 40 passwords against FTP, 4 threads | |
+| `web_login_bruteforce` | T1110.001 | 40 passwords against the web login form | |
+| `sql_injection` | T1190 | `sqlmap` against the search box | |
+| `xss` | T1190 | Cross-site scripting payloads, URL-encoded as a browser sends them | |
+| `directory_traversal` | T1190 | Path traversal attempts, raw and encoded | |
+| `command_injection` | T1190, T1059.004 | Shell injection, including a reverse-shell attempt | |
+
+## Normal traffic
+
+`scripts/benign.sh` runs on the `benign` host for the whole session. Part of it deliberately *looks* suspicious, because a false-alarm rate measured on obviously harmless traffic means nothing:
+
+- **Web:** browsing and menu searches every 5 seconds, including searches such as "select from the menu", "delete from my order" and "drop my table reservation".
+- **Admin page:** logins with HTTP Basic authentication every 40 seconds.
+- **Monitoring:** health checks with TCP port checks on 22 and 8080 every 30 seconds.
+- **Admin work:** pings to three hosts and a successful SSH login every 60 seconds.
+- **FTP:** a successful FTP listing every 90 seconds.
+
+## Evaluating a recording
+
+From `backend/`, with its virtual environment active:
+
+```bash
+python -m app.cli evaluate ../lab/captures/baseline --output ../docs/evaluation/baseline.md
+```
+
+This replays the capture through the detection rules, groups detections into alerts as the live engine does, and scores the alerts against the labelled episodes. The report's *Method* section defines each measure.
+
+## Limitations
+
+- **Small and synthetic:** one victim, one attacker, scripted normal traffic. False-alarm counts show *which* rules are noisy and why, not the rate a real network would produce.
+- **Cleartext web:** the web app uses plain HTTP so payloads are visible. Over HTTPS, payload rules see nothing.
+- **Failed attacks only:** no brute force succeeds and no injection works, so the recordings say nothing about detecting what an attacker does after getting in.
