@@ -1,0 +1,72 @@
+# SentryWatch attack lab: an isolated network with a victim, an attacker,
+# a benign client, a spare host and a sensor recording everything on it.
+# Run it with lab/run_lab.py rather than by hand, so attacks are labelled.
+name: sentrylab
+
+x-lab-credentials: &lab-credentials
+  # Lab-only credentials for containers on an internal network. The attack
+  # wordlist deliberately doesn't contain them, so every brute-force try fails.
+  LAB_USER_PASSWORD: "lab-only-Bistro-2026"
+  LAB_ADMIN_PASSWORD: "lab-only-Kitchen-2026"
+
+networks:
+  labnet:
+    driver: bridge
+    # No route out: attack tools can only reach lab containers.
+    internal: true
+    driver_opts:
+      # A fixed bridge name lets the sensor capture on it.
+      com.docker.network.bridge.name: br-sentrylab
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
+
+services:
+  victim:
+    build: ./victim
+    image: sentrywatch-lab-victim
+    environment: *lab-credentials
+    networks:
+      labnet:
+        ipv4_address: 172.28.0.20
+
+  attacker:
+    build: ./tools
+    image: sentrywatch-lab-tools
+    command: sleep infinity
+    networks:
+      labnet:
+        ipv4_address: 172.28.0.10
+
+  benign:
+    image: sentrywatch-lab-tools
+    command: sleep infinity
+    environment: *lab-credentials
+    volumes:
+      - ./scripts:/lab/scripts:ro
+    networks:
+      labnet:
+        ipv4_address: 172.28.0.30
+
+  # An idle host, so host sweeps find more than the victim.
+  spare:
+    image: sentrywatch-lab-tools
+    command: sleep infinity
+    networks:
+      labnet:
+        ipv4_address: 172.28.0.40
+
+  # Shares the Docker host's network namespace to capture on the lab bridge,
+  # like a mirror port on a switch: it sees traffic between all lab hosts.
+  sensor:
+    image: sentrywatch-lab-tools
+    command: sleep infinity
+    network_mode: host
+    cap_drop: [ALL]
+    # Capture needs NET_RAW and NET_ADMIN. tcpdump also switches user at
+    # start-up (SETUID, SETGID); it runs with -Z root because it can't hand
+    # files in the mounted captures folder to its own user.
+    cap_add: [NET_RAW, NET_ADMIN, SETUID, SETGID]
+    volumes:
+      - ./captures:/captures
+    depends_on: [attacker]
