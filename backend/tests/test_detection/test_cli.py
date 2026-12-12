@@ -139,3 +139,50 @@ class TestReplayAsAProgram:
         assert lines, "expected detections on stdout"
         assert all(isinstance(json.loads(line), dict) for line in lines)
         assert "Replayed 2 packets" in result.stderr
+
+
+def make_recording(directory: Path) -> Path:
+    """A tiny labelled recording: a 3-port SYN scan and a benign ping."""
+    attacker, victim, benign = "172.28.0.10", "172.28.0.20", "172.28.0.30"
+    packets = [IP(src=attacker, dst=victim) / TCP(dport=port, flags="S") for port in (21, 22, 80)]
+    packets.append(IP(src=benign, dst=victim) / ICMP(type=8))
+    for index, packet in enumerate(packets):
+        packet.time = 1000 + index
+    directory.mkdir()
+    wrpcap(str(directory / "capture.pcap"), packets)
+    (directory / "labels.csv").write_text(
+        "episode_id,name,attck_ids,src_ip,start_ts,end_ts,exit_code,evasion,description\n"
+        f"1,port_scan,T1046,{attacker},1000,1002.5,0,,scan\n"
+    )
+    (directory / "manifest.json").write_text(
+        json.dumps({"hosts": {"attacker": attacker, "victim": victim, "benign": benign}})
+    )
+    return directory
+
+
+class TestEvaluateCommand:
+    def test_writes_report_for_a_recording(
+        self, tmp_path: Path, repo_rules_dir: Path, capsys
+    ):
+        recording = make_recording(tmp_path / "tiny")
+        report = tmp_path / "report.md"
+
+        code = main(
+            ["evaluate", str(recording), "--rules-dir", str(repo_rules_dir),
+             "--output", str(report)]
+        )
+
+        text = report.read_text(encoding="utf-8")
+        assert code == EXIT_OK
+        assert "| Attack episodes detected (recall) | 1 of 1 (100%) |" in text
+        assert "source is the benign host" in text
+        assert "Recall 100%" in capsys.readouterr().err
+
+    def test_incomplete_recording_is_an_input_error(self, tmp_path: Path, capsys):
+        recording = tmp_path / "empty"
+        recording.mkdir()
+
+        code = main(["evaluate", str(recording)])
+
+        assert code == EXIT_INPUT_ERROR
+        assert "capture.pcap" in capsys.readouterr().err

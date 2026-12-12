@@ -3,14 +3,20 @@ Command-line tools for SentryWatch.
 
 Usage:
     python -m app.cli replay CAPTURE.pcap [--rules-dir DIR] [--output FILE]
+    python -m app.cli evaluate RECORDING_DIR [--rules-dir DIR] [--output FILE]
 
 replay runs a recorded capture through the detection rules and writes one
 JSON object per detection, one per line (JSON Lines), to FILE or stdout.
 A summary goes to stderr.
 
+evaluate replays a labelled recording from lab/run_lab.py, scores the
+alerts against its attack episodes and writes a Markdown report to FILE
+or stdout.
+
 Exit codes:
     0  replay finished
-    1  the capture or rules could not be read, or the output not written
+    1  the capture, recording or rules could not be read, or the output
+       not written
     2  invalid command-line arguments
 """
 
@@ -28,6 +34,11 @@ from scapy.error import Scapy_Exception
 from app.core.config import settings
 from app.detection import ContentRuleDetector, Detection, load_enabled_signatures
 from app.detection.replay import replay_pcap
+from app.evaluation.alerts import group_into_alerts
+from app.evaluation.recording import RecordingError, load_recording
+from app.evaluation.report import RunInfo, render_report
+from app.evaluation.rule_techniques import RULE_TECHNIQUES
+from app.evaluation.scoring import score
 
 EXIT_OK = 0
 EXIT_INPUT_ERROR = 1
@@ -53,6 +64,22 @@ def _build_parser() -> argparse.ArgumentParser:
         "--output",
         type=Path,
         help="write detections to this JSON Lines file instead of stdout",
+    )
+
+    evaluate = commands.add_parser(
+        "evaluate", help="Score detection against a labelled lab recording."
+    )
+    evaluate.add_argument(
+        "recording", type=Path, help="directory written by lab/run_lab.py"
+    )
+    evaluate.add_argument(
+        "--rules-dir",
+        type=Path,
+        default=settings.SIGNATURES_DIR,
+        help="directory holding default.json and custom.json (default: %(default)s)",
+    )
+    evaluate.add_argument(
+        "--output", type=Path, help="write the Markdown report to this file"
     )
     return parser
 
@@ -108,6 +135,65 @@ def _run_replay(capture: Path, rules_dir: Path, output: Optional[Path]) -> int:
     return EXIT_OK
 
 
+def _run_evaluate(recording_dir: Path, rules_dir: Path, output: Optional[Path]) -> int:
+    try:
+        recording = load_recording(recording_dir)
+    except RecordingError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return EXIT_INPUT_ERROR
+
+    signatures = load_enabled_signatures(rules_dir)
+    if not signatures:
+        print(f"error: no enabled rules found in {rules_dir}", file=sys.stderr)
+        return EXIT_INPUT_ERROR
+
+    detections: list[Detection] = []
+    started = time.perf_counter()
+    try:
+        summary = replay_pcap(
+            recording.capture_path, ContentRuleDetector(signatures), detections.append
+        )
+    except Scapy_Exception as e:
+        print(f"error: {recording.capture_path} is not readable: {e}", file=sys.stderr)
+        return EXIT_INPUT_ERROR
+    elapsed = time.perf_counter() - started
+
+    result = score(
+        group_into_alerts(detections),
+        list(recording.episodes),
+        recording.host_roles,
+        RULE_TECHNIQUES,
+    )
+    report = render_report(
+        result,
+        RunInfo(
+            recording_name=recording_dir.resolve().name,
+            engine="content rules (per-packet signature matching)",
+            rule_count=len(signatures),
+            replay=summary,
+            replay_seconds=elapsed,
+            rule_techniques=RULE_TECHNIQUES,
+        ),
+    )
+    try:
+        if output is None:
+            # The report uses non-ASCII characters; Windows consoles default
+            # to a legacy code page.
+            sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+            sys.stdout.write(report)
+        else:
+            output.write_text(report, encoding="utf-8", newline="\n")
+    except OSError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return EXIT_INPUT_ERROR
+    print(
+        f"Recall {result.recall:.0%}, precision {result.precision:.0%} "
+        f"({len(result.alerts)} alerts, {len(recording.episodes)} episodes)",
+        file=sys.stderr,
+    )
+    return EXIT_OK
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     """
     Run the command line.
@@ -122,6 +208,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     _show_only_warning_logs()
     if args.command == "replay":
         return _run_replay(args.capture, args.rules_dir, args.output)
+    if args.command == "evaluate":
+        return _run_evaluate(args.recording, args.rules_dir, args.output)
     return EXIT_INPUT_ERROR  # unreachable: argparse requires a known command
 
 
