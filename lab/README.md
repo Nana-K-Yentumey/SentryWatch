@@ -26,7 +26,7 @@ Needs Docker with Compose v2 and Python 3.9+ (standard library only).
 python lab/run_lab.py --output-dir lab/captures/my-run
 ```
 
-The run takes about 15 minutes. It builds and starts the lab, starts the capture and normal traffic, waits 60 seconds, runs each attack with a 15-second gap, waits another 60 seconds, then stops everything. `--only NAME ...` runs a subset of attacks, and `--keep-running` leaves the lab up afterwards.
+The run takes about 15 minutes. It builds and starts the lab, starts the capture and normal traffic, waits 60 seconds, runs each attack with a 15-second gap, waits another 60 seconds, then stops everything. `--set holdout` runs the held-out variants instead (see below), `--only NAME ...` runs a subset of attacks, and `--keep-running` leaves the lab up afterwards.
 
 | File | Contents |
 |---|---|
@@ -37,7 +37,7 @@ The run takes about 15 minutes. It builds and starts the lab, starts the capture
 
 Episode times are read from the lab's own clock, the same clock that timestamps the captured packets, so labels and packets line up to within milliseconds.
 
-Only `captures/baseline/` is committed; other recordings are ignored by git.
+Only `captures/baseline/` and `captures/holdout/` are committed; other recordings are ignored by git.
 
 ## Attacks
 
@@ -55,6 +55,19 @@ Only `captures/baseline/` is committed; other recordings are ignored by git.
 | `xss` | T1190 | Cross-site scripting payloads, URL-encoded as a browser sends them | |
 | `directory_traversal` | T1190 | Path traversal attempts, raw and encoded | |
 | `command_injection` | T1190, T1059.004 | Shell injection, including a reverse-shell attempt | |
+
+### Held-out variants (`--set holdout`)
+
+Variants of the standard attacks with different tools, speeds and thread counts. Detection thresholds are developed against the standard recording only; the held-out recording is scored once, afterwards, to check that the thresholds weren't fitted to one recording.
+
+| Scenario | ATT&CK | What it does | Evasion |
+|---|---|---|---|
+| `port_scan_connect` | T1046 | Full TCP connect scan of the 200 most common ports | |
+| `port_scan_range` | T1046 | SYN scan of ports 1–1024 at up to 100 probes per second | |
+| `port_scan_slow_20` | T1046 | SYN scan of 20 ports, one probe every 3 seconds | Stays under per-second rate thresholds |
+| `host_sweep_tcp` | T1018 | TCP SYN sweep of the subnet on ports 22, 80 and 443 | |
+| `ssh_bruteforce_2_threads` | T1110.001 | 25 passwords against SSH, 2 threads | |
+| `ftp_bruteforce_8_threads` | T1110.001 | 40 passwords against FTP, 8 threads | |
 
 ## Normal traffic
 
