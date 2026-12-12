@@ -109,6 +109,7 @@ class MockDetectionEngine:
             "packets_processed": 0,
             "alerts_generated": 0,
             "packets_dropped_blocked": 0,
+            "packets_dropped_queue_full": 0,
             "blocked_ips": 0,
             "start_time": None,
             "uptime_seconds": 0.0,
