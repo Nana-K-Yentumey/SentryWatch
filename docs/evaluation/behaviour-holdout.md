@@ -1,26 +1,26 @@
 # Detection evaluation: holdout
 
-Generated 2026-12-12 21:37 UTC. Engine: v2, behaviour detectors and the content rules they don't replace, 12 enabled content rules.
+Generated 2026-12-12 21:41 UTC. Engine: v2, behaviour detectors and the content rules they don't replace, 12 enabled content rules.
 
 ## Summary
 
 | Measure | Result |
 |---|---|
-| Attack episodes detected (recall) | 2 of 6 (33%) |
+| Attack episodes detected (recall) | 3 of 6 (50%) |
 | Alerts raised | 18 |
 | Alerts that point at a real attack (precision) | 3 of 18 (17%) |
 | False-positive alerts | 15 |
 | Median time to detect | 0.2 s |
 | Packets replayed | 8,142 (5,265 IP) |
-| Per-packet detections | 341 |
-| Replay throughput | 2,497 packets/s |
+| Per-packet detections | 343 |
+| Replay throughput | 2,000 packets/s |
 
 ## Attack episodes
 
 | # | Attack | ATT&CK | Evasion | Detected | Time to detect | Detected by |
 |---|---|---|---|---|---|---|
 | 1 | `port_scan_connect` | T1046 | — | yes | 0.1 s | Port scan |
-| 2 | `port_scan_range` | T1046 | — | **no** | — | — |
+| 2 | `port_scan_range` | T1046 | — | yes | 0.2 s | Port scan |
 | 3 | `port_scan_slow_20` | T1046 | low and slow: stays under per-second rate thresholds | **no** | — | — |
 | 4 | `host_sweep_tcp` | T1018 | — | **no** | — | — |
 | 5 | `ssh_bruteforce_2_threads` | T1110.001 | — | **no** | — | — |

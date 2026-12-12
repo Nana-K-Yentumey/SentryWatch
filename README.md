@@ -465,7 +465,7 @@ cd backend
 python -m app.cli evaluate ../lab/captures/my-run --output report.md
 ```
 
-The report gives recall (attacks detected), precision (alerts that point at a real attack), time to detect, and the false positives broken down by rule and by source. The committed recording is in `lab/captures/baseline/`, and its results are in [docs/evaluation/baseline.md](docs/evaluation/baseline.md).
+The report gives recall (attacks detected), precision (alerts that point at a real attack), time to detect, and the false positives broken down by rule and by source. Committed recordings are in `lab/captures/`, and [docs/evaluation/](docs/evaluation/README.md) compares the per-packet rules with the behaviour detectors described in [docs/DETECTIONS.md](docs/DETECTIONS.md). Pass `--engine v2` to `replay` or `evaluate` to run the behaviour detectors.
 
 ---
 
