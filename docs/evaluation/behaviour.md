@@ -1,6 +1,6 @@
 # Detection evaluation: baseline
 
-Generated 2026-12-12 21:35 UTC. Engine: v2, behaviour detectors and the content rules they don't replace, 12 enabled content rules.
+Generated 2026-12-12 21:41 UTC. Engine: v2, behaviour detectors and the content rules they don't replace, 12 enabled content rules.
 
 ## Summary
 
@@ -13,7 +13,7 @@ Generated 2026-12-12 21:35 UTC. Engine: v2, behaviour detectors and the content 
 | Median time to detect | 0.3 s |
 | Packets replayed | 9,017 (7,645 IP) |
 | Per-packet detections | 375 |
-| Replay throughput | 1,690 packets/s |
+| Replay throughput | 1,736 packets/s |
 
 ## Attack episodes
 
