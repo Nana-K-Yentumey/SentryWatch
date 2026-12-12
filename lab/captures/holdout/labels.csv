@@ -1,0 +1,7 @@
+episode_id,name,attck_ids,src_ip,start_ts,end_ts,exit_code,evasion,description
+1,port_scan_connect,T1046,172.28.0.10,1797110973.028112,1797110973.115037,0,,Full TCP connect scan of the 200 most common ports
+2,port_scan_range,T1046,172.28.0.10,1797110988.739031,1797110999.132584,0,,SYN scan of ports 1 to 1024 at up to 100 probes per second
+3,port_scan_slow_20,T1046,172.28.0.10,1797111014.775781,1797111080.998036,0,low and slow: stays under per-second rate thresholds,"SYN scan of 20 ports, one probe every 3 seconds"
+4,host_sweep_tcp,T1018,172.28.0.10,1797111096.613383,1797111116.168982,0,,"TCP SYN sweep of the whole lab subnet on ports 22, 80, 443"
+5,ssh_bruteforce_2_threads,T1110.001,172.28.0.10,1797111131.648931,1797111236.763896,0,,"Password guessing against SSH, 25 passwords, 2 threads"
+6,ftp_bruteforce_8_threads,T1110.001,172.28.0.10,1797111252.376853,1797111269.318336,0,,"Password guessing against FTP, 40 passwords, 8 threads"
