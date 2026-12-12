@@ -1,0 +1,5 @@
+# Recordings are large and machine-specific; only the baseline is committed.
+*
+!.gitignore
+!baseline/
+!baseline/**

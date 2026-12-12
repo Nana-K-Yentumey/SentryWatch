@@ -1,0 +1,62 @@
+#!/bin/bash
+# Normal traffic from an office client, run for the whole lab session.
+# Some of it deliberately looks suspicious to a naive IDS (SQL words in
+# searches, Basic auth, port checks, pings, SSH and FTP logins), because
+# measuring false alarms needs traffic that could plausibly cause them.
+set -u
+
+VICTIM=172.28.0.20
+WEB="http://${VICTIM}:8080"
+SEARCHES=(
+  "pasta"
+  "select from the menu"
+  "tomato soup"
+  "delete from my order"
+  "vegan"
+  "drop my table reservation"
+  "salmon"
+  "insert into cart"
+)
+
+quiet_curl() { curl -s -o /dev/null --max-time 5 "$@"; }
+
+tick=0
+while true; do
+  # Every 5 s: browse the menu, or search it.
+  if (( tick % 2 == 0 )); then
+    quiet_curl "${WEB}/"
+  else
+    term="${SEARCHES[$(( (tick / 2) % ${#SEARCHES[@]} ))]}"
+    quiet_curl --get --data-urlencode "q=${term}" "${WEB}/search"
+  fi
+
+  # Every 30 s: a monitoring health check, including TCP port checks.
+  if (( tick % 6 == 0 )); then
+    quiet_curl "${WEB}/health"
+    nc -z -w 2 "${VICTIM}" 22
+    nc -z -w 2 "${VICTIM}" 8080
+  fi
+
+  # Every 40 s: the manager opens the admin page (HTTP Basic auth).
+  if (( tick % 8 == 4 )); then
+    quiet_curl -u "admin:${LAB_ADMIN_PASSWORD}" "${WEB}/admin"
+  fi
+
+  # Every 60 s: an admin pings a few hosts and runs a command over SSH.
+  if (( tick % 12 == 6 )); then
+    for host in 172.28.0.20 172.28.0.40 172.28.0.10; do
+      ping -c 1 -W 1 "${host}" > /dev/null
+    done
+    sshpass -p "${LAB_USER_PASSWORD}" ssh -o StrictHostKeyChecking=no \
+      -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
+      "labuser@${VICTIM}" uptime > /dev/null
+  fi
+
+  # Every 90 s: list the FTP share.
+  if (( tick % 18 == 9 )); then
+    quiet_curl "ftp://labuser:${LAB_USER_PASSWORD}@${VICTIM}/"
+  fi
+
+  tick=$(( tick + 1 ))
+  sleep 5
+done
