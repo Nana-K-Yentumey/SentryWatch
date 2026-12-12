@@ -91,6 +91,9 @@ class DetectionEngine:
         )
         self._writer_thread: Optional[threading.Thread] = None
         self._writer_stop_event = threading.Event()
+        # True while the queue is overflowing, so the warning is logged
+        # once per burst of drops rather than once per packet.
+        self._queue_full_warned = False
 
         ids_logger.info("DetectionEngine initialized")
 
@@ -312,8 +315,9 @@ class DetectionEngine:
         this in-memory filter before reload_blocked_ips() runs, but they
         will be rejected in the writer thread before matching/alerting).
 
-        If the queue is full the packet is dropped and a warning is
-        emitted once per burst to avoid log spam.
+        If the queue is full the packet is dropped and counted, because a
+        dropped packet is traffic the IDS never inspected. A warning is
+        logged once per burst of drops to avoid log spam.
         """
         if not self.is_running:
             return
@@ -326,7 +330,15 @@ class DetectionEngine:
         try:
             self._packet_queue.put(captured, block=False)
         except queue.Full:
-            pass
+            self._stats.packets_dropped_queue_full += 1
+            if not self._queue_full_warned:
+                self._queue_full_warned = True
+                ids_logger.warning(
+                    "Packet queue full - dropping packets without inspection "
+                    f"(capacity {self._packet_queue.maxsize})"
+                )
+            return
+        self._queue_full_warned = False
 
     def _writer_loop(self):
         """
@@ -492,6 +504,7 @@ class DetectionEngine:
             "alerts_generated": self._stats.alerts_generated,
             "packets_dropped_blocked": self._stats.packets_dropped_blocked,
             "packets_dropped_local": self._stats.packets_dropped_local,
+            "packets_dropped_queue_full": self._stats.packets_dropped_queue_full,
             "blocked_ips": len(self._blocked_ips),
             "start_time": (
                 self._stats.start_time.isoformat() if self._stats.start_time else None
@@ -511,6 +524,7 @@ class DetectionStats:
         self.alerts_generated: int = 0
         self.packets_dropped_blocked: int = 0
         self.packets_dropped_local: int = 0
+        self.packets_dropped_queue_full: int = 0
         self.start_time: Optional[datetime] = None
 
     def get_uptime_seconds(self) -> float:
@@ -526,4 +540,5 @@ class DetectionStats:
         self.alerts_generated = 0
         self.packets_dropped_blocked = 0
         self.packets_dropped_local = 0
+        self.packets_dropped_queue_full = 0
         self.start_time = None
