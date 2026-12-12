@@ -1,0 +1,75 @@
+# Behaviour Detections
+
+SentryWatch's original rules judge each packet on its own. That works for payload content, but scans, sweeps and brute force are *patterns over time*: a single SYN packet or ping is normal. The baseline evaluation ([evaluation/baseline.md](evaluation/baseline.md)) shows the cost: the per-packet ping rule alone raised 60 false alerts, and the scan and brute-force rules fire on ordinary connections.
+
+The detectors below replace those per-packet rules. Each one keeps a little state per source and fires when behaviour crosses a threshold within a time window.
+
+## How these thresholds were set
+
+The parameters below were written down and committed **before** the detectors were implemented or run on any recording. They come from what normal clients and common attack tools do, not from tuning against the lab. The lab's normal-traffic schedule (`lab/scripts/benign.sh`) was known when they were chosen.
+
+Detectors are developed against the standard recording (`lab/captures/baseline`). The held-out recording (`lab/captures/holdout`) uses different tools, speeds and thread counts, and is scored once, afterwards. Any change to a parameter after this point is listed under [Changes](#changes) with its reason.
+
+All times are packet capture times, so live capture and replay give the same results.
+
+## Connection tracking
+
+The scan and brute-force detectors need to know whether a TCP connection actually completed its handshake.
+
+- **What's tracked:** each TCP connection, keyed by client address and port and server address and port. A connection is only created by a SYN without ACK; packets for unknown connections create no state, so a flood of stray ACKs can't fill the table.
+- **States:** *attempted* (SYN seen), *answered* (SYN-ACK seen), *established* (the client's ACK after the SYN-ACK), *reset* or *closed*.
+- **Capacity:** at most 65,536 connections. When full, the least recently seen connection is evicted and the eviction is counted, because an attacker can try to exhaust an IDS's memory with fake connection attempts. Connections idle for more than 300 s are dropped.
+- **Why "established" matters:** completing a handshake needs replies to reach the source, so a spoofed source address can't establish a connection. Detections that require established connections are safe grounds for automatic blocking; detections built on bare SYNs or pings are not.
+
+## Port scan
+
+**ATT&CK:** T1046 Network Service Discovery
+
+**Fires when** one source sends connection attempts (SYN without ACK) to **15 or more distinct TCP ports on the same destination host within 10 seconds**, and **no more than half** of those attempts became established connections.
+
+- **Why 15 ports in 10 s:** a normal client talks to a handful of services on a host (web, SSH, mail, a database) and reuses them. Fifteen different ports on one host in ten seconds is far outside that, while common scanners probe hundreds of ports per second at default speed.
+- **Why the half-established condition:** a client that really uses many services on a host completes its connections. A scan mostly hits closed ports, which answer with RST or nothing. Full connect scans (`nmap -sT`) complete handshakes only on the few open ports, so they still qualify.
+- **Repeat alerts:** after firing, the detector stays quiet for the same source and destination for 300 s.
+- **Evidence:** number of distinct ports, window, share of established attempts, and up to 10 example ports.
+- **Known misses:**
+  - Slow scans below 15 ports per 10 s (for example `nmap --scan-delay`, or `-T1`/`-T2`). This is tested and expected.
+  - Scans split across many source addresses.
+  - UDP scans, which aren't covered.
+- **Possible false positives:** vulnerability scanners and monitoring tools that check many ports by design. These should be allowlisted rather than raising the threshold.
+
+## Host sweep
+
+**ATT&CK:** T1018 Remote System Discovery
+
+**Fires when** one source sends an ICMP echo request or a TCP SYN to **10 or more distinct hosts in the same /24 network within 10 seconds**.
+
+- **Why 10 hosts in 10 s:** an administrator checks a few known hosts by hand; discovery tools walk whole address ranges.
+- **Why per /24 network:** browsing the web opens connections to many different servers within seconds, but they're spread across the internet. Ten hosts in the *same* /24 in ten seconds looks like walking a range.
+- **Repeat alerts:** after firing, the detector stays quiet for the same source and network for 300 s.
+- **Evidence:** number of distinct hosts, the /24 network, window, and up to 10 example hosts.
+- **Known misses:**
+  - ARP sweeps on the local network. ARP isn't IP, so an IP-based IDS never sees it. This is tested and expected.
+  - Slow sweeps below 10 hosts per 10 s.
+  - Sweeps spread thinly across many networks.
+- **Possible false positives:** monitoring systems that ping every host regularly. Allowlist them.
+
+## Brute force
+
+**ATT&CK:** T1110.001 Password Guessing
+
+**Fires when** one source completes **10 or more TCP connections to the same login port on the same host within 60 seconds**. Login ports: 21 (FTP), 22 (SSH), 23 (Telnet), 3389 (RDP).
+
+- **Why count established connections:** each completed connection is a real login opportunity. This works for encrypted protocols such as SSH, because it counts connections instead of reading them, and a spoofed source can't complete handshakes.
+- **Why 10 in 60 s:** a person logs in a few times an hour. Password-guessing tools open a new connection every few seconds or faster, usually with several threads.
+- **Repeat alerts:** after firing, the detector stays quiet for the same source, host and port for 300 s.
+- **Evidence:** number of connections, port, window.
+- **Known misses:**
+  - Slow guessing below 10 connections a minute.
+  - Guessing spread across many source addresses.
+  - Tools that try many passwords per connection, since SSH allows several attempts each time.
+  - Web login forms, which run on ordinary web ports where many connections are normal. That needs content inspection instead.
+- **Possible false positives:** automation that opens many SSH connections quickly, such as configuration management tools. Allowlist them.
+
+## Changes
+
+None yet.
