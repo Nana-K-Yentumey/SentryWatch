@@ -83,18 +83,27 @@ class TestWriteLabels:
             assert list(csv.DictReader(stream)) == [row]
 
 
+ALL_SCENARIOS = [s for group in run_lab.SCENARIO_SETS.values() for s in group]
+
+
 class TestScenarios:
-    def test_names_are_unique(self):
-        names = [s.name for s in run_lab.SCENARIOS]
+    def test_names_are_unique_across_sets(self):
+        names = [s.name for s in ALL_SCENARIOS]
 
         assert len(names) == len(set(names))
 
     def test_every_scenario_has_attck_ids(self):
-        for scenario in run_lab.SCENARIOS:
+        for scenario in ALL_SCENARIOS:
             assert all(
                 technique.startswith("T") for technique in scenario.attck_ids.split(";")
             ), scenario.name
 
     def test_attacks_only_target_the_lab_subnet(self):
-        for scenario in run_lab.SCENARIOS:
+        for scenario in ALL_SCENARIOS:
             assert "172.28.0." in scenario.command, scenario.name
+
+    def test_unknown_only_name_for_the_set_is_rejected(self, capsys):
+        code = run_lab.main(["--set", "holdout", "--only", "xss"])
+
+        assert code == 2
+        assert "names no attack" in capsys.readouterr().err

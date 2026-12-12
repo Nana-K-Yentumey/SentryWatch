@@ -14,7 +14,8 @@ Episode times are read from the lab's own clock, the same clock that
 timestamps the captured packets, so labels and packets line up.
 
 Usage:
-    python lab/run_lab.py [--output-dir DIR] [--only NAME ...] [--keep-running]
+    python lab/run_lab.py [--output-dir DIR] [--set {standard,holdout}]
+                          [--only NAME ...] [--keep-running]
 
 Needs Docker with Compose. Uses only the Python standard library.
 """
@@ -205,6 +206,58 @@ SCENARIOS = [
     ),
 ]
 
+# Variants of the standard attacks, recorded once and kept aside so that
+# detection thresholds tuned on the standard recording can be checked on
+# traffic they were not tuned on.
+HOLDOUT_SCENARIOS = [
+    Scenario(
+        name="port_scan_connect",
+        attck_ids="T1046",
+        command=f"nmap -sT -Pn -n -T3 --top-ports 200 {VICTIM}",
+        description="Full TCP connect scan of the 200 most common ports",
+    ),
+    Scenario(
+        name="port_scan_range",
+        attck_ids="T1046",
+        command=f"nmap -sS -Pn -n --max-rate 100 -p 1-1024 {VICTIM}",
+        description="SYN scan of ports 1 to 1024 at up to 100 probes per second",
+    ),
+    Scenario(
+        name="port_scan_slow_20",
+        attck_ids="T1046",
+        command=(
+            f"nmap -sS -Pn -n --scan-delay 3s "
+            f"-p 21,22,23,25,53,80,110,111,135,139,143,443,445,993,995,"
+            f"1723,3306,3389,5900,8080 {VICTIM}"
+        ),
+        description="SYN scan of 20 ports, one probe every 3 seconds",
+        evasion="low and slow: stays under per-second rate thresholds",
+    ),
+    Scenario(
+        name="host_sweep_tcp",
+        attck_ids="T1018",
+        command="nmap -sn -PS22,80,443 -n --send-ip 172.28.0.0/24",
+        description="TCP SYN sweep of the whole lab subnet on ports 22, 80, 443",
+    ),
+    Scenario(
+        name="ssh_bruteforce_2_threads",
+        attck_ids="T1110.001",
+        command=(
+            "head -25 /lab/passwords.txt > /tmp/short.txt && "
+            f"hydra -l labuser -P /tmp/short.txt -t 2 -I ssh://{VICTIM}"
+        ),
+        description="Password guessing against SSH, 25 passwords, 2 threads",
+    ),
+    Scenario(
+        name="ftp_bruteforce_8_threads",
+        attck_ids="T1110.001",
+        command=f"hydra -l labuser -P /lab/passwords.txt -t 8 -I ftp://{VICTIM}",
+        description="Password guessing against FTP, 40 passwords, 8 threads",
+    ),
+]
+
+SCENARIO_SETS = {"standard": SCENARIOS, "holdout": HOLDOUT_SCENARIOS}
+
 
 class LabError(RuntimeError):
     """A lab step failed in a way that makes the recording unusable."""
@@ -386,10 +439,17 @@ def main(argv: Optional[list[str]] = None) -> int:
         "(default: lab/captures/run-<UTC time>)",
     )
     parser.add_argument(
+        "--set",
+        dest="scenario_set",
+        choices=sorted(SCENARIO_SETS),
+        default="standard",
+        help="which attacks to run (default: %(default)s)",
+    )
+    parser.add_argument(
         "--only",
         nargs="+",
         metavar="NAME",
-        choices=[s.name for s in SCENARIOS],
+        choices=sorted({s.name for group in SCENARIO_SETS.values() for s in group}),
         help="run only these scenarios",
     )
     parser.add_argument(
@@ -402,7 +462,12 @@ def main(argv: Optional[list[str]] = None) -> int:
     if CAPTURES_DIR.resolve() not in output_dir.parents:
         print(f"error: --output-dir must be inside {CAPTURES_DIR}", file=sys.stderr)
         return 2
-    scenarios = [s for s in SCENARIOS if not args.only or s.name in args.only]
+    scenarios = [
+        s for s in SCENARIO_SETS[args.scenario_set] if not args.only or s.name in args.only
+    ]
+    if not scenarios:
+        print("error: --only names no attack in this --set", file=sys.stderr)
+        return 2
 
     try:
         record(output_dir, scenarios)
