@@ -1,0 +1,13 @@
+episode_id,name,attck_ids,src_ip,start_ts,end_ts,exit_code,evasion,description
+1,port_scan_fast,T1046,172.28.0.10,1797108659.274562,1797108659.568540,0,,"SYN scan of the 1,000 most common ports"
+2,service_scan,T1046,172.28.0.10,1797108675.042460,1797108767.990580,0,,Service and version detection on the open ports
+3,port_scan_slow,T1046,172.28.0.10,1797108783.471630,1797108849.686917,0,low and slow: stays under per-second rate thresholds,"SYN scan of 10 ports, one probe every 6 seconds"
+4,host_sweep_icmp,T1018,172.28.0.10,1797108865.182861,1797108871.942415,0,,ICMP echo sweep of the whole lab subnet
+5,host_sweep_arp,T1018,172.28.0.10,1797108887.415480,1797108889.368342,0,ARP only: no IP packets for an IP-based IDS to inspect,ARP sweep of the whole lab subnet
+6,ssh_bruteforce,T1110.001,172.28.0.10,1797108904.829293,1797108971.503090,0,,"Password guessing against SSH, 40 passwords, 4 threads"
+7,ftp_bruteforce,T1110.001,172.28.0.10,1797108987.128397,1797109020.010970,0,,"Password guessing against FTP, 40 passwords, 4 threads"
+8,web_login_bruteforce,T1110.001,172.28.0.10,1797109035.571058,1797109038.255081,0,,Password guessing against the web login form
+9,sql_injection,T1190,172.28.0.10,1797109053.830998,1797109055.441120,0,,Automated SQL injection probing of the search box
+10,xss,T1190,172.28.0.10,1797109070.987561,1797109071.027110,0,,Cross-site scripting payloads in the search box
+11,directory_traversal,T1190,172.28.0.10,1797109086.780833,1797109086.817184,0,,Path traversal attempts to read system files
+12,command_injection,T1190;T1059.004,172.28.0.10,1797109102.366837,1797109102.410867,0,,"Shell command injection, including a reverse-shell attempt"

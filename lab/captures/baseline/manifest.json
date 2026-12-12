@@ -1,0 +1,29 @@
+{
+  "recorded_at": "2026-12-12T20:59:41+00:00",
+  "lab_clock_start": 1797108598.3458521,
+  "lab_clock_end": 1797109178.507183,
+  "hosts": {
+    "gateway": "172.28.0.1",
+    "attacker": "172.28.0.10",
+    "victim": "172.28.0.20",
+    "benign": "172.28.0.30",
+    "spare": "172.28.0.40"
+  },
+  "benign_hosts": [
+    "172.28.0.30"
+  ],
+  "attacker_hosts": [
+    "172.28.0.10"
+  ],
+  "tools": {
+    "nmap": "Nmap version 7.93 ( https://nmap.org )",
+    "hydra": "Hydra v9.4",
+    "sqlmap": "1.7.2#stable",
+    "tcpdump": "tcpdump version 4.99.3"
+  },
+  "timing": {
+    "lead_in_seconds": 60,
+    "gap_seconds": 15,
+    "tail_seconds": 60
+  }
+}
