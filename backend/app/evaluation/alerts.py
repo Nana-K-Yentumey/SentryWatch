@@ -23,6 +23,7 @@ class Alert:
         src_ip: Source of the triggering packets
         dest_ip: Destination of the triggering packets
         detection_times: Capture time of each folded detection, in order
+        attck_ids: ATT&CK IDs the detector declared, if any
     """
 
     rule: str
@@ -30,6 +31,7 @@ class Alert:
     src_ip: str
     dest_ip: str
     detection_times: list[float] = field(default_factory=list)
+    attck_ids: tuple[str, ...] = ()
 
     @property
     def first_seen(self) -> float:
@@ -69,6 +71,7 @@ def group_into_alerts(
                 severity=detection.severity,
                 src_ip=detection.src_ip,
                 dest_ip=detection.dest_ip,
+                attck_ids=detection.attck_ids,
             )
             alerts.append(alert)
             open_alerts[key] = alert

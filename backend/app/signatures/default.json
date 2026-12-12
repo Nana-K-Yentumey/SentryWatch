@@ -2,6 +2,7 @@
   "signatures": [
     {
       "name": "ICMP Ping Sweep",
+      "replaced_by": "Host sweep",
       "description": "Detects ICMP echo requests (ping) commonly used in network reconnaissance and ping sweeps.",
       "protocol": "icmp",
       "source_ip": null,
@@ -16,6 +17,7 @@
     },
     {
       "name": "TCP SYN Scan Detection",
+      "replaced_by": "Port scan",
       "description": "Detects TCP SYN packets without completing handshake, common in port scanning.",
       "protocol": "tcp",
       "source_ip": null,
@@ -31,6 +33,7 @@
     },
     {
       "name": "SSH Brute Force Attempt",
+      "replaced_by": "Brute force",
       "description": "Detects potential SSH brute force attacks targeting port 22.",
       "protocol": "tcp",
       "source_ip": null,

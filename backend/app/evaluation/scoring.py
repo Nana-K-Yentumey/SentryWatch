@@ -104,7 +104,7 @@ def score(
         alerts: Alerts to score, from group_into_alerts
         episodes: Ground truth
         host_roles: Role of each lab address, for labelling false positives
-        rule_techniques: ATT&CK IDs each rule is meant to detect
+        rule_techniques: ATT&CK IDs for rules whose detections declare none
 
     Returns:
         Score: Per-episode and per-alert results
@@ -112,7 +112,7 @@ def score(
     results = [EpisodeResult(episode) for episode in episodes]
     scored: list[ScoredAlert] = []
     for alert in alerts:
-        techniques = rule_techniques.get(alert.rule, ())
+        techniques = alert_techniques(alert, rule_techniques)
         matched = False
         for result in results:
             first = _first_match(alert, result.episode, techniques)
@@ -127,6 +127,13 @@ def score(
         )
         scored.append(ScoredAlert(alert, verdict))
     return Score(episodes=results, alerts=scored)
+
+
+def alert_techniques(
+    alert: Alert, rule_techniques: dict[str, tuple[str, ...]]
+) -> tuple[str, ...]:
+    """The ATT&CK IDs an alert is scored against: its own, else the rule table's."""
+    return alert.attck_ids or rule_techniques.get(alert.rule, ())
 
 
 def _in_window(timestamp: float, episode: Episode) -> bool:

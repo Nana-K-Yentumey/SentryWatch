@@ -10,7 +10,7 @@ from app.services.signature_files import (
 )
 
 
-def load_enabled_signatures(directory: Path) -> list[Signature]:
+def load_enabled_signatures(directory: Path, skip_replaced: bool = False) -> list[Signature]:
     """
     Read the enabled rules from the rule files in a directory.
 
@@ -20,6 +20,8 @@ def load_enabled_signatures(directory: Path) -> list[Signature]:
 
     Args:
         directory: Directory containing the rule files
+        skip_replaced: Leave out rules marked "replaced_by" a behaviour
+            detector
 
     Returns:
         list: Enabled signatures, in file order
@@ -31,6 +33,8 @@ def load_enabled_signatures(directory: Path) -> list[Signature]:
             if rule["name"] in seen_names:
                 continue
             seen_names.add(rule["name"])
+            if skip_replaced and rule.get("replaced_by"):
+                continue
             signature = create_signature_from_dict(rule)
             if signature.enabled:
                 signatures.append(signature)

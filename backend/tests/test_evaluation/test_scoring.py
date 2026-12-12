@@ -115,3 +115,14 @@ class TestTotals:
         result = run([], [])
 
         assert (result.recall, result.precision, result.median_time_to_detect) == (0, 0, None)
+
+
+class TestDeclaredTechniques:
+    def test_alert_techniques_override_the_rule_table(self):
+        declared = Alert(rule="Policy", severity="high", src_ip=ATTACKER, dest_ip=VICTIM,
+                         detection_times=[102], attck_ids=("T1046",))
+
+        assert run([declared], [episode()]).alerts[0].is_true_positive
+
+    def test_rule_table_is_used_when_nothing_is_declared(self):
+        assert run([alert(102, rule="Scan")], [episode()]).alerts[0].is_true_positive

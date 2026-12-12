@@ -41,3 +41,14 @@ class TestGroupIntoAlerts:
         alert = group_into_alerts([detection(5), detection(9)])[0]
 
         assert (alert.first_seen, alert.last_seen) == (5, 9)
+
+
+class TestDeclaredTechniques:
+    def test_alert_keeps_the_detections_attck_ids(self):
+        declared = Detection(
+            timestamp=0, detector="behaviour", rule="Port scan", category=None,
+            severity="medium", protocol="TCP", src_ip="10.0.0.1", src_port=None,
+            dest_ip="10.0.0.2", dest_port=None, attck_ids=("T1046",),
+        )
+
+        assert group_into_alerts([declared])[0].attck_ids == ("T1046",)
