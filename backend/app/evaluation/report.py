@@ -6,7 +6,12 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from app.detection.replay import ReplaySummary
-from app.evaluation.scoring import GRACE_AFTER_SECONDS, GRACE_BEFORE_SECONDS, Score
+from app.evaluation.scoring import (
+    GRACE_AFTER_SECONDS,
+    GRACE_BEFORE_SECONDS,
+    Score,
+    alert_techniques,
+)
 from app.evaluation.alerts import GROUPING_WINDOW_SECONDS
 
 
@@ -18,10 +23,10 @@ class RunInfo:
     Attributes:
         recording_name: Name of the recording directory
         engine: Short description of what was evaluated
-        rule_count: Number of enabled rules
+        rule_count: Number of enabled content rules
         replay: Packet counts from the replay
         replay_seconds: Wall-clock time the replay took
-        rule_techniques: ATT&CK IDs each rule was scored against
+        rule_techniques: ATT&CK IDs for rules whose detections declare none
     """
 
     recording_name: str
@@ -48,7 +53,7 @@ def render_report(score: Score, info: RunInfo, generated: Optional[datetime] = N
     sections = [
         f"# Detection evaluation: {info.recording_name}",
         f"Generated {generated:%Y-%m-%d %H:%M} UTC. Engine: {info.engine}, "
-        f"{info.rule_count} enabled rules.",
+        f"{info.rule_count} enabled content rules.",
         _summary(score, info),
         _episodes(score),
         _alerts_by_rule(score, info),
@@ -112,13 +117,15 @@ def _episodes(score: Score) -> str:
 def _alerts_by_rule(score: Score, info: RunInfo) -> str:
     totals: Counter[str] = Counter()
     true_positives: Counter[str] = Counter()
+    techniques: dict[str, tuple[str, ...]] = {}
     for scored in score.alerts:
         totals[scored.alert.rule] += 1
         true_positives[scored.alert.rule] += scored.is_true_positive
+        techniques[scored.alert.rule] = alert_techniques(scored.alert, info.rule_techniques)
     rows = [
         [
             rule,
-            ", ".join(info.rule_techniques.get(rule, ())) or "none",
+            ", ".join(techniques[rule]) or "none",
             str(total),
             str(true_positives[rule]),
             str(total - true_positives[rule]),
@@ -149,7 +156,9 @@ def _method(info: RunInfo) -> str:
         "- **True positive:** an alert with a detection from the attack's source, "
         f"between {GRACE_BEFORE_SECONDS:g} s before the attack started and "
         f"{GRACE_AFTER_SECONDS:g} s after it ended, from a rule mapped to the "
-        "attack's ATT&CK technique (sub-techniques match their parent).",
+        "attack's ATT&CK technique (sub-techniques match their parent). "
+        "Behaviour detectors declare their technique; content rules are scored "
+        "with the table in `app/evaluation/rule_techniques.py`.",
         "- **False positive:** every other alert, including alerts on attack "
         "traffic from a rule meant for a different technique.",
         "- **Recall** is the share of attack episodes with at least one "

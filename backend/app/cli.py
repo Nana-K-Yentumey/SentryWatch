@@ -2,8 +2,10 @@
 Command-line tools for SentryWatch.
 
 Usage:
-    python -m app.cli replay CAPTURE.pcap [--rules-dir DIR] [--output FILE]
-    python -m app.cli evaluate RECORDING_DIR [--rules-dir DIR] [--output FILE]
+    python -m app.cli replay CAPTURE.pcap [--engine v1|v2] [--rules-dir DIR]
+                                          [--output FILE]
+    python -m app.cli evaluate RECORDING_DIR [--engine v1|v2] [--rules-dir DIR]
+                                             [--output FILE]
 
 replay runs a recorded capture through the detection rules and writes one
 JSON object per detection, one per line (JSON Lines), to FILE or stdout.
@@ -12,6 +14,10 @@ A summary goes to stderr.
 evaluate replays a labelled recording from lab/run_lab.py, scores the
 alerts against its attack episodes and writes a Markdown report to FILE
 or stdout.
+
+--engine picks what runs: v1 is the per-packet content rules, as the live
+engine runs them; v2 adds the behaviour detectors (port scan, host sweep,
+brute force) and leaves out the content rules they replace.
 
 Exit codes:
     0  replay finished
@@ -32,7 +38,14 @@ from loguru import logger
 from scapy.error import Scapy_Exception
 
 from app.core.config import settings
-from app.detection import ContentRuleDetector, Detection, load_enabled_signatures
+from app.detection import (
+    BehaviourDetector,
+    ContentRuleDetector,
+    Detection,
+    Detector,
+    DetectorSet,
+    load_enabled_signatures,
+)
 from app.detection.replay import replay_pcap
 from app.evaluation.alerts import group_into_alerts
 from app.evaluation.recording import RecordingError, load_recording
@@ -42,6 +55,12 @@ from app.evaluation.scoring import score
 
 EXIT_OK = 0
 EXIT_INPUT_ERROR = 1
+
+ENGINES = {
+    "v1": "content rules (per-packet signature matching)",
+    "v2": "behaviour detectors and the content rules they don't replace",
+}
+DEFAULT_ENGINE = "v1"  # what the live engine runs
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -54,6 +73,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "replay", help="Run a recorded capture through the detection rules."
     )
     replay.add_argument("capture", type=Path, help="pcap or pcapng file to replay")
+    _add_engine_argument(replay)
     replay.add_argument(
         "--rules-dir",
         type=Path,
@@ -72,6 +92,7 @@ def _build_parser() -> argparse.ArgumentParser:
     evaluate.add_argument(
         "recording", type=Path, help="directory written by lab/run_lab.py"
     )
+    _add_engine_argument(evaluate)
     evaluate.add_argument(
         "--rules-dir",
         type=Path,
@@ -84,6 +105,33 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _add_engine_argument(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--engine",
+        choices=sorted(ENGINES),
+        default=DEFAULT_ENGINE,
+        help="v1: content rules; v2: behaviour detectors plus the content "
+        "rules they don't replace (default: %(default)s)",
+    )
+
+
+def _build_engine(engine: str, rules_dir: Path) -> tuple[Optional[Detector], int]:
+    """
+    Build the detector for an engine.
+
+    Returns:
+        tuple: (detector, number of content rules), or (None, 0) if the
+        rules directory holds no enabled rules
+    """
+    signatures = load_enabled_signatures(rules_dir, skip_replaced=engine == "v2")
+    if not signatures:
+        return None, 0
+    content = ContentRuleDetector(signatures)
+    if engine == "v1":
+        return content, len(signatures)
+    return DetectorSet([content, BehaviourDetector()]), len(signatures)
+
+
 def _show_only_warning_logs() -> None:
     """Log warnings and errors to stderr, and skip the server's log file."""
     logger.remove()
@@ -94,17 +142,18 @@ def _write_detection(stream: TextIO, detection: Detection) -> None:
     stream.write(json.dumps(detection.to_dict()) + "\n")
 
 
-def _run_replay(capture: Path, rules_dir: Path, output: Optional[Path]) -> int:
+def _run_replay(
+    capture: Path, rules_dir: Path, output: Optional[Path], engine: str = DEFAULT_ENGINE
+) -> int:
     if not capture.is_file():
         print(f"error: capture file not found: {capture}", file=sys.stderr)
         return EXIT_INPUT_ERROR
 
-    signatures = load_enabled_signatures(rules_dir)
-    if not signatures:
+    detector, rule_count = _build_engine(engine, rules_dir)
+    if detector is None:
         print(f"error: no enabled rules found in {rules_dir}", file=sys.stderr)
         return EXIT_INPUT_ERROR
 
-    detector = ContentRuleDetector(signatures)
     started = time.perf_counter()
     try:
         if output is None:
@@ -128,22 +177,27 @@ def _run_replay(capture: Path, rules_dir: Path, output: Optional[Path]) -> int:
     print(
         f"Replayed {summary.packets_read} packets "
         f"({summary.packets_inspected} IP) from {capture} in {elapsed:.2f}s "
-        f"({rate:,.0f} packets/s) with {len(signatures)} rules: "
+        f"({rate:,.0f} packets/s), engine {engine}, {rule_count} content rules: "
         f"{summary.detections} detections",
         file=sys.stderr,
     )
     return EXIT_OK
 
 
-def _run_evaluate(recording_dir: Path, rules_dir: Path, output: Optional[Path]) -> int:
+def _run_evaluate(
+    recording_dir: Path,
+    rules_dir: Path,
+    output: Optional[Path],
+    engine: str = DEFAULT_ENGINE,
+) -> int:
     try:
         recording = load_recording(recording_dir)
     except RecordingError as e:
         print(f"error: {e}", file=sys.stderr)
         return EXIT_INPUT_ERROR
 
-    signatures = load_enabled_signatures(rules_dir)
-    if not signatures:
+    detector, rule_count = _build_engine(engine, rules_dir)
+    if detector is None:
         print(f"error: no enabled rules found in {rules_dir}", file=sys.stderr)
         return EXIT_INPUT_ERROR
 
@@ -151,7 +205,7 @@ def _run_evaluate(recording_dir: Path, rules_dir: Path, output: Optional[Path]) 
     started = time.perf_counter()
     try:
         summary = replay_pcap(
-            recording.capture_path, ContentRuleDetector(signatures), detections.append
+            recording.capture_path, detector, detections.append
         )
     except Scapy_Exception as e:
         print(f"error: {recording.capture_path} is not readable: {e}", file=sys.stderr)
@@ -168,8 +222,8 @@ def _run_evaluate(recording_dir: Path, rules_dir: Path, output: Optional[Path]) 
         result,
         RunInfo(
             recording_name=recording_dir.resolve().name,
-            engine="content rules (per-packet signature matching)",
-            rule_count=len(signatures),
+            engine=f"{engine}, {ENGINES[engine]}",
+            rule_count=rule_count,
             replay=summary,
             replay_seconds=elapsed,
             rule_techniques=RULE_TECHNIQUES,
@@ -207,9 +261,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     args = _build_parser().parse_args(argv)
     _show_only_warning_logs()
     if args.command == "replay":
-        return _run_replay(args.capture, args.rules_dir, args.output)
+        return _run_replay(args.capture, args.rules_dir, args.output, args.engine)
     if args.command == "evaluate":
-        return _run_evaluate(args.recording, args.rules_dir, args.output)
+        return _run_evaluate(args.recording, args.rules_dir, args.output, args.engine)
     return EXIT_INPUT_ERROR  # unreachable: argparse requires a known command
 
 

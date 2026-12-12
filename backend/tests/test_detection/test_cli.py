@@ -186,3 +186,39 @@ class TestEvaluateCommand:
 
         assert code == EXIT_INPUT_ERROR
         assert "capture.pcap" in capsys.readouterr().err
+
+
+class TestEngineOption:
+    @pytest.fixture
+    def scan_capture(self, tmp_path: Path) -> Path:
+        packets = [
+            IP(src="172.28.0.10", dst="172.28.0.20") / TCP(sport=40000, dport=port, flags="S")
+            for port in range(1, 21)
+        ]
+        for index, packet in enumerate(packets):
+            packet.time = 1000 + index * 0.1
+        path = tmp_path / "scan.pcap"
+        wrpcap(str(path), packets)
+        return path
+
+    def rules_fired(self, capsys, *args: str) -> set[str]:
+        assert main(list(args)) == EXIT_OK
+        return {json.loads(line)["rule"] for line in capsys.readouterr().out.splitlines()}
+
+    def test_v1_runs_the_per_packet_rules(self, scan_capture, repo_rules_dir, capsys):
+        rules = self.rules_fired(
+            capsys, "replay", str(scan_capture), "--rules-dir", str(repo_rules_dir)
+        )
+
+        assert "TCP SYN Scan Detection" in rules
+        assert "Port scan" not in rules
+
+    def test_v2_runs_behaviour_detectors_instead_of_replaced_rules(
+        self, scan_capture, repo_rules_dir, capsys
+    ):
+        rules = self.rules_fired(
+            capsys, "replay", str(scan_capture), "--rules-dir", str(repo_rules_dir),
+            "--engine", "v2",
+        )
+
+        assert rules == {"Port scan"}

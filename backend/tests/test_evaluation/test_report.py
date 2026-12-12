@@ -42,7 +42,7 @@ class TestRenderReport:
         report = make_report()
 
         assert report.startswith("# Detection evaluation: baseline\n")
-        assert "Generated 2026-12-12 09:30 UTC. Engine: content rules, 15 enabled rules." in report
+        assert "Generated 2026-12-12 09:30 UTC. Engine: content rules, 15 enabled content rules." in report
 
     def test_summary_shows_recall_precision_and_throughput(self):
         report = make_report()

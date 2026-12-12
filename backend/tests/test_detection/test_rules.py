@@ -48,3 +48,23 @@ class TestLoadEnabledSignatures:
         signatures = load_enabled_signatures(repo_rules_dir)
 
         assert len(signatures) == 15
+
+
+class TestSkipReplaced:
+    def test_replaced_rules_are_left_out_on_request(self, tmp_path: Path):
+        write_rules(
+            tmp_path / "default.json",
+            {"name": "Old scan", "replaced_by": "Port scan"},
+            {"name": "Payload"},
+        )
+
+        all_names = [s.name for s in load_enabled_signatures(tmp_path)]
+        kept = [s.name for s in load_enabled_signatures(tmp_path, skip_replaced=True)]
+
+        assert all_names == ["Old scan", "Payload"]
+        assert kept == ["Payload"]
+
+    def test_repository_marks_three_rules_as_replaced(self, repo_rules_dir: Path):
+        kept = load_enabled_signatures(repo_rules_dir, skip_replaced=True)
+
+        assert len(kept) == 12

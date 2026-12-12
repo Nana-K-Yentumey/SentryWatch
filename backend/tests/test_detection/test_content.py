@@ -89,3 +89,15 @@ class TestContentRuleDetector:
         assert record["rule"] == "ICMP Ping Sweep"
         assert record["src_port"] is None
         assert isinstance(record["evidence"], dict)
+
+
+class TestDetectorSet:
+    def test_combines_detections_in_detector_order(self, repo_detector):
+        from app.detection import BehaviourDetector, DetectorSet
+
+        combined = DetectorSet([repo_detector, BehaviourDetector()])
+        packet = parse(IP(src=ATTACKER, dst=VICTIM) / ICMP(type=8))
+
+        rules = [d.rule for d in combined.inspect(packet)]
+
+        assert rules == [d.rule for d in repo_detector.inspect(packet)]
