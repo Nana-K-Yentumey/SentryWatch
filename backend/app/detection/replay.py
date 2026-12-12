@@ -7,8 +7,7 @@ from typing import Optional
 
 from scapy.utils import PcapReader
 
-from app.detection.content import ContentRuleDetector
-from app.detection.models import Detection
+from app.detection.models import Detection, Detector
 from app.services.packet_decoder import decode_packet
 from app.services.parser import PacketParser
 
@@ -31,7 +30,7 @@ class ReplaySummary:
 
 def replay_pcap(
     pcap_path: Path,
-    detector: ContentRuleDetector,
+    detector: Detector,
     on_detection: Callable[[Detection], None],
     parser: Optional[PacketParser] = None,
 ) -> ReplaySummary:

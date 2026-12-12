@@ -1,0 +1,234 @@
+"""
+Behaviour detectors: scans, sweeps and brute force as patterns over time.
+
+Each detector keeps a little bounded state per source and fires when the
+behaviour crosses a threshold within a time window. Thresholds and their
+reasoning are documented in docs/DETECTIONS.md.
+"""
+
+import ipaddress
+from dataclasses import dataclass
+from typing import Optional
+
+from app.detection.connections import ConnectionEvent, ConnectionTable, EventKind
+from app.detection.models import Detection
+from app.detection.windows import Cooldown, SlidingDistinct
+from app.services.parser import ParsedPacket
+
+DETECTOR_KIND = "behaviour"
+ICMP_ECHO_REQUEST = 8
+LOGIN_SERVICES = {21: "FTP", 22: "SSH", 23: "Telnet", 3389: "RDP"}
+EVIDENCE_SAMPLE_SIZE = 10
+
+
+@dataclass(frozen=True)
+class PortScanConfig:
+    min_ports: int = 15
+    window_seconds: float = 10.0
+    max_established_share: float = 0.5
+    cooldown_seconds: float = 300.0
+
+
+@dataclass(frozen=True)
+class HostSweepConfig:
+    min_hosts: int = 10
+    window_seconds: float = 10.0
+    cooldown_seconds: float = 300.0
+
+
+@dataclass(frozen=True)
+class BruteForceConfig:
+    min_connections: int = 10
+    window_seconds: float = 60.0
+    ports: frozenset[int] = frozenset(LOGIN_SERVICES)
+    cooldown_seconds: float = 300.0
+
+
+class PortScanDetector:
+    """Many ports tried on one host in a short time, mostly not connecting."""
+
+    RULE = "Port scan"
+    ATTCK_IDS = ("T1046",)
+
+    def __init__(self, config: PortScanConfig = PortScanConfig()):
+        self._config = config
+        self._attempted = SlidingDistinct(config.window_seconds)
+        self._established = SlidingDistinct(config.window_seconds)
+        self._cooldown = Cooldown(config.cooldown_seconds)
+
+    def observe(self, event: ConnectionEvent) -> Optional[Detection]:
+        """Record a connection event; return a detection if a scan is seen."""
+        key = (event.client, event.server)
+        if event.kind is EventKind.ESTABLISHED:
+            self._established.add(key, event.timestamp, event.server_port)
+            return None
+
+        ports = self._attempted.add(key, event.timestamp, event.server_port)
+        if ports < self._config.min_ports or not self._cooldown.ready(key, event.timestamp):
+            return None
+        tried = self._attempted.items(key, event.timestamp)
+        connected = self._established.items(key, event.timestamp) & tried
+        share = len(connected) / len(tried)
+        if share > self._config.max_established_share:
+            return None
+
+        self._cooldown.start(key, event.timestamp)
+        return Detection(
+            timestamp=event.timestamp,
+            detector=DETECTOR_KIND,
+            rule=self.RULE,
+            category="reconnaissance",
+            severity="medium",
+            protocol="TCP",
+            src_ip=event.client,
+            src_port=None,
+            dest_ip=event.server,
+            dest_port=None,
+            evidence={
+                "distinct_ports": len(tried),
+                "window_s": self._config.window_seconds,
+                "established_share": round(share, 2),
+                "sample_ports": sorted(tried)[:EVIDENCE_SAMPLE_SIZE],  # type: ignore[type-var]
+            },
+            attck_ids=self.ATTCK_IDS,
+        )
+
+
+class HostSweepDetector:
+    """Many hosts in one network probed by one source in a short time."""
+
+    RULE = "Host sweep"
+    ATTCK_IDS = ("T1018",)
+
+    def __init__(self, config: HostSweepConfig = HostSweepConfig()):
+        self._config = config
+        self._probed = SlidingDistinct(config.window_seconds)
+        self._cooldown = Cooldown(config.cooldown_seconds)
+
+    def observe_probe(
+        self, source: str, target: str, timestamp: float, protocol: str
+    ) -> Optional[Detection]:
+        """Record a ping or connection attempt; return a detection for a sweep."""
+        network = _containing_network(target)
+        key = (source, network)
+        hosts = self._probed.add(key, timestamp, target)
+        if hosts < self._config.min_hosts or not self._cooldown.ready(key, timestamp):
+            return None
+
+        self._cooldown.start(key, timestamp)
+        probed = sorted(self._probed.items(key, timestamp), key=ipaddress.ip_address)  # type: ignore[arg-type]
+        return Detection(
+            timestamp=timestamp,
+            detector=DETECTOR_KIND,
+            rule=self.RULE,
+            category="reconnaissance",
+            severity="medium",
+            protocol=protocol,
+            src_ip=source,
+            src_port=None,
+            dest_ip=network,
+            dest_port=None,
+            evidence={
+                "distinct_hosts": len(probed),
+                "network": network,
+                "window_s": self._config.window_seconds,
+                "sample_hosts": [str(host) for host in probed[:EVIDENCE_SAMPLE_SIZE]],
+            },
+            attck_ids=self.ATTCK_IDS,
+        )
+
+
+class BruteForceDetector:
+    """Many completed connections to one login service in a short time."""
+
+    RULE = "Brute force"
+    ATTCK_IDS = ("T1110.001",)
+
+    def __init__(self, config: BruteForceConfig = BruteForceConfig()):
+        self._config = config
+        self._connections = SlidingDistinct(config.window_seconds)
+        self._cooldown = Cooldown(config.cooldown_seconds)
+
+    def observe(self, event: ConnectionEvent) -> Optional[Detection]:
+        """Record a connection event; return a detection for brute force."""
+        if event.kind is not EventKind.ESTABLISHED or event.server_port not in self._config.ports:
+            return None
+        key = (event.client, event.server, event.server_port)
+        connections = self._connections.add(key, event.timestamp, event.client_port)
+        if connections < self._config.min_connections or not self._cooldown.ready(
+            key, event.timestamp
+        ):
+            return None
+
+        self._cooldown.start(key, event.timestamp)
+        return Detection(
+            timestamp=event.timestamp,
+            detector=DETECTOR_KIND,
+            rule=self.RULE,
+            category="brute-force",
+            severity="high",
+            protocol="TCP",
+            src_ip=event.client,
+            src_port=None,
+            dest_ip=event.server,
+            dest_port=event.server_port,
+            evidence={
+                "connections": connections,
+                "service": LOGIN_SERVICES.get(event.server_port, str(event.server_port)),
+                "window_s": self._config.window_seconds,
+                "established": True,
+            },
+            attck_ids=self.ATTCK_IDS,
+        )
+
+
+class BehaviourDetector:
+    """Runs connection tracking and all behaviour detectors on each packet."""
+
+    def __init__(
+        self,
+        port_scan: PortScanConfig = PortScanConfig(),
+        host_sweep: HostSweepConfig = HostSweepConfig(),
+        brute_force: BruteForceConfig = BruteForceConfig(),
+        connections: Optional[ConnectionTable] = None,
+    ):
+        self.connections = connections or ConnectionTable()
+        self._port_scan = PortScanDetector(port_scan)
+        self._host_sweep = HostSweepDetector(host_sweep)
+        self._brute_force = BruteForceDetector(brute_force)
+
+    def inspect(self, packet: ParsedPacket) -> list[Detection]:
+        """
+        Update state with one packet and return any detections it completes.
+
+        Args:
+            packet: Parsed packet, in capture order
+
+        Returns:
+            list: Detections, usually empty
+        """
+        found: list[Optional[Detection]] = []
+        if packet.protocol == "ICMP" and packet.icmp_type == ICMP_ECHO_REQUEST:
+            found.append(
+                self._host_sweep.observe_probe(
+                    packet.source_ip, packet.dest_ip, packet.timestamp, "ICMP"
+                )
+            )
+        event = self.connections.update(packet)
+        if event is not None:
+            found.append(self._port_scan.observe(event))
+            found.append(self._brute_force.observe(event))
+            if event.kind is EventKind.ATTEMPT:
+                found.append(
+                    self._host_sweep.observe_probe(
+                        event.client, event.server, event.timestamp, "TCP"
+                    )
+                )
+        return [detection for detection in found if detection is not None]
+
+
+def _containing_network(address: str) -> str:
+    """The /24 (IPv4) or /64 (IPv6) network an address belongs to."""
+    ip = ipaddress.ip_address(address)
+    prefix = 24 if ip.version == 4 else 64
+    return str(ipaddress.ip_network(f"{address}/{prefix}", strict=False))
