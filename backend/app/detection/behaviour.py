@@ -2,8 +2,10 @@
 Behaviour detectors: scans, sweeps and brute force as patterns over time.
 
 Each detector keeps a little bounded state per source and fires when the
-behaviour crosses a threshold within a time window. Thresholds and their
-reasoning are documented in docs/DETECTIONS.md.
+behaviour crosses a threshold within a time window. While the behaviour
+continues it fires again at most once per repeat period, so the engine can
+keep one alert per incident up to date instead of going silent. Thresholds
+and their reasoning are documented in docs/DETECTIONS.md.
 """
 
 import ipaddress
@@ -26,14 +28,14 @@ class PortScanConfig:
     min_ports: int = 15
     window_seconds: float = 10.0
     max_established_share: float = 0.5
-    cooldown_seconds: float = 300.0
+    repeat_seconds: float = 10.0
 
 
 @dataclass(frozen=True)
 class HostSweepConfig:
     min_hosts: int = 10
     window_seconds: float = 10.0
-    cooldown_seconds: float = 300.0
+    repeat_seconds: float = 10.0
 
 
 @dataclass(frozen=True)
@@ -41,7 +43,7 @@ class BruteForceConfig:
     min_connections: int = 10
     window_seconds: float = 60.0
     ports: frozenset[int] = frozenset(LOGIN_SERVICES)
-    cooldown_seconds: float = 300.0
+    repeat_seconds: float = 60.0
 
 
 class PortScanDetector:
@@ -54,7 +56,7 @@ class PortScanDetector:
         self._config = config
         self._attempted = SlidingDistinct(config.window_seconds)
         self._established = SlidingDistinct(config.window_seconds)
-        self._cooldown = Cooldown(config.cooldown_seconds)
+        self._cooldown = Cooldown(config.repeat_seconds)
 
     def observe(self, event: ConnectionEvent) -> Optional[Detection]:
         """Record a connection event; return a detection if a scan is seen."""
@@ -103,7 +105,7 @@ class HostSweepDetector:
     def __init__(self, config: HostSweepConfig = HostSweepConfig()):
         self._config = config
         self._probed = SlidingDistinct(config.window_seconds)
-        self._cooldown = Cooldown(config.cooldown_seconds)
+        self._cooldown = Cooldown(config.repeat_seconds)
 
     def observe_probe(
         self, source: str, target: str, timestamp: float, protocol: str
@@ -147,7 +149,7 @@ class BruteForceDetector:
     def __init__(self, config: BruteForceConfig = BruteForceConfig()):
         self._config = config
         self._connections = SlidingDistinct(config.window_seconds)
-        self._cooldown = Cooldown(config.cooldown_seconds)
+        self._cooldown = Cooldown(config.repeat_seconds)
 
     def observe(self, event: ConnectionEvent) -> Optional[Detection]:
         """Record a connection event; return a detection for brute force."""
