@@ -122,14 +122,24 @@ class TestPortScan:
 
         assert run(detector, packets) == []
 
-    def test_fires_once_per_cooldown(self):
+    def test_repeats_at_most_once_per_window_while_scanning(self):
         detector = BehaviourDetector()
-        first = [syn(port, t=port * 0.01) for port in range(1, 101)]
-        later = [syn(port, t=400 + port * 0.01) for port in range(1, 16)]
+        # 300 ports over 30 s: one detection, then one repeat per 10 s.
+        packets = [syn(port, t=port * 0.1) for port in range(1, 301)]
 
-        detections = run(detector, first + later)
+        detections = run(detector, packets)
 
-        assert [d.timestamp for d in detections] == [pytest.approx(0.15), pytest.approx(400.15)]
+        assert [round(d.timestamp, 1) for d in detections] == [1.5, 11.5, 21.5]
+
+    def test_second_scan_soon_after_the_first_is_reported(self):
+        detector = BehaviourDetector()
+        first = [syn(port, t=port * 0.002) for port in range(1, 201)]
+        # A new scan run uses a new source port.
+        second = [syn(port, t=15 + port * 0.01, sport=50000) for port in range(1, 101)]
+
+        detections = run(detector, first + second)
+
+        assert [round(d.timestamp, 2) for d in detections] == [0.03, 15.15]
 
     def test_threshold_is_configurable(self):
         detector = BehaviourDetector(port_scan=PortScanConfig(min_ports=3))

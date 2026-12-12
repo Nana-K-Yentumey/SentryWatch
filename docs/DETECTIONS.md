@@ -29,7 +29,7 @@ The scan and brute-force detectors need to know whether a TCP connection actuall
 
 - **Why 15 ports in 10 s:** a normal client talks to a handful of services on a host (web, SSH, mail, a database) and reuses them. Fifteen different ports on one host in ten seconds is far outside that, while common scanners probe hundreds of ports per second at default speed.
 - **Why the half-established condition:** a client that really uses many services on a host completes its connections. A scan mostly hits closed ports, which answer with RST or nothing. Full connect scans (`nmap -sT`) complete handshakes only on the few open ports, so they still qualify.
-- **Repeat alerts:** after firing, the detector stays quiet for the same source and destination for 300 s.
+- **Repeat alerts:** while the scan continues, the detector fires again at most every 10 s; the engine folds these repeats into the same alert. (Changed, see [Changes](#changes).)
 - **Evidence:** number of distinct ports, window, share of established attempts, and up to 10 example ports.
 - **Known misses:**
   - Slow scans below 15 ports per 10 s (for example `nmap --scan-delay`, or `-T1`/`-T2`). This is tested and expected.
@@ -45,7 +45,7 @@ The scan and brute-force detectors need to know whether a TCP connection actuall
 
 - **Why 10 hosts in 10 s:** an administrator checks a few known hosts by hand; discovery tools walk whole address ranges.
 - **Why per /24 network:** browsing the web opens connections to many different servers within seconds, but they're spread across the internet. Ten hosts in the *same* /24 in ten seconds looks like walking a range.
-- **Repeat alerts:** after firing, the detector stays quiet for the same source and network for 300 s.
+- **Repeat alerts:** while the sweep continues, the detector fires again at most every 10 s. (Changed, see [Changes](#changes).)
 - **Evidence:** number of distinct hosts, the /24 network, window, and up to 10 example hosts.
 - **Known misses:**
   - ARP sweeps on the local network. ARP isn't IP, so an IP-based IDS never sees it. This is tested and expected.
@@ -61,7 +61,7 @@ The scan and brute-force detectors need to know whether a TCP connection actuall
 
 - **Why count established connections:** each completed connection is a real login opportunity. This works for encrypted protocols such as SSH, because it counts connections instead of reading them, and a spoofed source can't complete handshakes.
 - **Why 10 in 60 s:** a person logs in a few times an hour. Password-guessing tools open a new connection every few seconds or faster, usually with several threads.
-- **Repeat alerts:** after firing, the detector stays quiet for the same source, host and port for 300 s.
+- **Repeat alerts:** while the guessing continues, the detector fires again at most every 60 s. (Changed, see [Changes](#changes).)
 - **Evidence:** number of connections, port, window.
 - **Known misses:**
   - Slow guessing below 10 connections a minute.
@@ -72,4 +72,12 @@ The scan and brute-force detectors need to know whether a TCP connection actuall
 
 ## Changes
 
-None yet.
+### 1. Repeat while an attack continues, instead of a 300 s silence (2026-12-12)
+
+**Before:** after firing, each detector stayed silent for 300 s for the same source and target.
+
+**After:** each detector fires again at most once per window (10 s for scans and sweeps, 60 s for brute force) while the behaviour continues. The engine already folds a detection into the open alert when it arrives within 60 s of the alert's last one, so an ongoing incident is still one alert whose count keeps growing.
+
+**Why:** on the held-out recording, a second port scan (`port_scan_range`) started 15 s after the first, during the silent period, and produced no detection at all. The design intent was always that an ongoing incident keeps updating its alert, not that it goes quiet. Thresholds and windows are unchanged.
+
+**Effect on the held-out check:** the held-out recording had been scored once before this change ([behaviour-holdout.md](evaluation/behaviour-holdout.md) at commit `7da09a3`), so scores after this change are no longer on unseen data. Both sets of numbers are kept.
