@@ -119,7 +119,10 @@ def seed_default_signatures() -> int:
         int: Number of signatures loaded
     """
     from app.models.signature import Signature
-    from app.core.enums import SeverityLevel, ProtocolType
+    from app.services.signature_files import (
+        SIGNATURE_FILE_NAMES,
+        create_signature_from_dict,
+    )
     import json
 
     db = SessionLocal()
@@ -130,23 +133,7 @@ def seed_default_signatures() -> int:
             return 0
 
         # Load default and custom signature files
-        sig_files = [
-            settings.SIGNATURES_DIR / "default.json",
-            settings.SIGNATURES_DIR / "custom.json",
-        ]
-
-        severity_map = {
-            "low": SeverityLevel.LOW,
-            "medium": SeverityLevel.MEDIUM,
-            "high": SeverityLevel.HIGH,
-            "critical": SeverityLevel.CRITICAL,
-        }
-        protocol_map = {
-            "tcp": ProtocolType.TCP,
-            "udp": ProtocolType.UDP,
-            "icmp": ProtocolType.ICMP,
-            "any": ProtocolType.ANY,
-        }
+        sig_files = [settings.SIGNATURES_DIR / name for name in SIGNATURE_FILE_NAMES]
 
         total_loaded = 0
         for filepath in sig_files:
@@ -157,26 +144,7 @@ def seed_default_signatures() -> int:
                 data = json.load(f)
 
             for sig_data in data.get("signatures", []):
-                sig = Signature(
-                    name=sig_data["name"],
-                    description=sig_data.get("description"),
-                    protocol=protocol_map.get(
-                        sig_data.get("protocol", "any").lower(), ProtocolType.ANY
-                    ),
-                    source_ip=sig_data.get("source_ip"),
-                    source_port=sig_data.get("source_port"),
-                    dest_ip=sig_data.get("dest_ip"),
-                    dest_port=sig_data.get("dest_port"),
-                    tcp_flags=sig_data.get("tcp_flags"),
-                    pattern=sig_data.get("pattern"),
-                    severity=severity_map.get(
-                        sig_data.get("severity", "medium").lower(), SeverityLevel.MEDIUM
-                    ),
-                    enabled=sig_data.get("enabled", True),
-                    category=sig_data.get("category"),
-                    reference=sig_data.get("reference"),
-                )
-                db.add(sig)
+                db.add(create_signature_from_dict(sig_data))
                 total_loaded += 1
 
         db.commit()

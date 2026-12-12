@@ -13,7 +13,6 @@ Options:
 """
 
 import sys
-import json
 import argparse
 from pathlib import Path
 
@@ -22,86 +21,14 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from app.database.init_db import init_database
 from app.database.session import get_session
-from app.models.signature import Signature, SeverityLevel, ProtocolType
+from app.models.signature import Signature
+from app.services.signature_files import (
+    SIGNATURE_FILE_NAMES,
+    create_signature_from_dict,
+    load_signatures_from_file,
+)
 from app.core.config import settings
 from app.core.logging import ids_logger
-
-
-def load_signatures_from_file(filepath: Path) -> list:
-    """
-    Load signatures from a JSON file.
-
-    Args:
-        filepath: Path to JSON file
-
-    Returns:
-        list: List of signature dictionaries
-    """
-    if not filepath.exists():
-        ids_logger.warning(f"Signature file not found: {filepath}")
-        return []
-
-    try:
-        with open(filepath, "r") as f:
-            data = json.load(f)
-
-        signatures = data.get("signatures", [])
-        ids_logger.info(f"Loaded {len(signatures)} signatures from {filepath.name}")
-        return signatures
-
-    except json.JSONDecodeError as e:
-        ids_logger.error(f"Invalid JSON in {filepath}: {e}")
-        return []
-    except Exception as e:
-        ids_logger.error(f"Error loading {filepath}: {e}")
-        return []
-
-
-def create_signature_from_dict(data: dict) -> Signature:
-    """
-    Create a Signature model instance from dictionary.
-
-    Args:
-        data: Signature data dictionary
-
-    Returns:
-        Signature: Model instance
-    """
-    # Map severity string to enum
-    severity_map = {
-        "low": SeverityLevel.LOW,
-        "medium": SeverityLevel.MEDIUM,
-        "high": SeverityLevel.HIGH,
-        "critical": SeverityLevel.CRITICAL,
-    }
-
-    # Map protocol string to enum
-    protocol_map = {
-        "tcp": ProtocolType.TCP,
-        "udp": ProtocolType.UDP,
-        "icmp": ProtocolType.ICMP,
-        "any": ProtocolType.ANY,
-    }
-
-    return Signature(
-        name=data["name"],
-        description=data.get("description"),
-        protocol=protocol_map.get(
-            data.get("protocol", "any").lower(), ProtocolType.ANY
-        ),
-        source_ip=data.get("source_ip"),
-        source_port=data.get("source_port"),
-        dest_ip=data.get("dest_ip"),
-        dest_port=data.get("dest_port"),
-        tcp_flags=data.get("tcp_flags"),
-        pattern=data.get("pattern"),
-        severity=severity_map.get(
-            data.get("severity", "medium").lower(), SeverityLevel.MEDIUM
-        ),
-        enabled=data.get("enabled", True),
-        category=data.get("category"),
-        reference=data.get("reference"),
-    )
 
 
 def clear_signatures(db) -> int:
@@ -151,10 +78,7 @@ def load_signatures(clear_existing: bool = False) -> dict:
         if not sig_dir.is_absolute():
             sig_dir = Path(__file__).parent.parent / sig_dir
 
-        signature_files = [
-            sig_dir / "default.json",
-            sig_dir / "custom.json",
-        ]
+        signature_files = [sig_dir / name for name in SIGNATURE_FILE_NAMES]
 
         # Load from each file
         for filepath in signature_files:
