@@ -196,8 +196,11 @@ ids-project/
 │   │   ├── database/             # SQLAlchemy setup
 │   │   ├── models/               # Database models (includes User)
 │   │   ├── schemas/              # Pydantic schemas
+│   │   ├── cli.py                # Command-line tools (replay)
+│   │   ├── detection/            # Detection core (no I/O) and pcap replay
 │   │   ├── services/             # Business logic
 │   │   │   ├── sniffer.py        # Packet capture
+│   │   │   ├── packet_decoder.py # Packet decoding shared by capture and replay
 │   │   │   ├── parser.py         # Packet parsing
 │   │   │   ├── matcher.py        # Signature matching
 │   │   │   ├── detector.py       # Detection engine
@@ -437,6 +440,20 @@ Edit `app/signatures/custom.json` and then reload:
 curl -X POST http://localhost:8000/api/v1/system/signatures/reload \
   -H "Authorization: Bearer $TOKEN"
 ```
+
+### Replaying a Recorded Capture
+
+Run a `.pcap` or `.pcapng` file through the detection rules without capturing live traffic. This needs no root access and also works on Windows and macOS. From `backend/` with the virtual environment active:
+
+```bash
+python -m app.cli replay capture.pcap --output detections.jsonl
+```
+
+- Rules are read from `app/signatures/` (`--rules-dir` to change), not from the database.
+- Each detection is one JSON object per line, timestamped with the packet's original capture time. Without `--output`, detections go to stdout.
+- A summary (packets read, detections, packets per second) goes to stderr.
+- Every packet is inspected: unlike live capture, replay doesn't skip this machine's own traffic or blocked addresses, because neither applies to the recorded network.
+- Exit code `0` means success; `1` means the capture or rules couldn't be read, or the output couldn't be written.
 
 ---
 
