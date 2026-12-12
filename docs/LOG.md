@@ -10,3 +10,14 @@ One dated entry per decision or discovery. Newest at the bottom.
 - **Offline replay works on Windows:** Scapy 2.7.0 wrote a test pcap and streamed it back with `PcapReader`, keeping each packet's original timestamp. Replaying recorded traffic, and timing detections by packet timestamps rather than the system clock, therefore needs no Linux. This machine also has a packet-capture driver installed (`conf.use_pcap` is True), which isn't required for reading files.
 - **Docs found out of date:** the README cloned a different repository (`Cyberkid-30/IDS-project`) and `cd backend` didn't account for the repository folder. Fixed. The README also says `/auth/register` needs no login, but the code requires one (left for a separate change).
 - **Deferred:** checking the exact Suricata `docker run` command waits for Docker, which isn't installed yet.
+
+## 2026-12-12 — Detection core and offline replay
+
+- **Silent packet loss:** when the capture queue was full, packets were discarded without a count or a log line, even though the method's docstring promised a warning. Each drop is now counted, logged once per burst, and shown in `/system/status` and on the System page. A dropped packet is traffic the IDS never inspected, so the operator needs to know.
+- **One decoder for capture and replay:** packet decoding moved out of `PacketSniffer` into `services/packet_decoder.py`, so packets from a pcap file and from a live interface reach detection in exactly the same form.
+- **Duplicate rule parsing:** the code that turns rule JSON into `Signature` objects existed twice (the loader script and the database seed). Both now use `services/signature_files.py`; a fresh database still seeds the same 16 rules (15 enabled).
+- **Detection core:** `app/detection/` turns parsed packets into `Detection` records with no database, threads or firewall calls. `ContentRuleDetector` wraps the existing matcher unchanged, and a test checks it returns exactly what the matcher returns. The live engine still calls the matcher directly for now.
+- **Replay:** `python -m app.cli replay CAPTURE` streams a pcap through the rules and writes JSON Lines. Detections carry the packet's capture time, not the replay time. Replay deliberately skips two live-capture filters: this machine's own addresses and the block list describe the sensor, not the recorded network.
+- **Logs moved to stderr:** importing the app printed a log line to stdout, which would have corrupted the replay output. Console logs now go to stderr, with a regression test that runs a fresh interpreter.
+- **Every commit tested on its own:** ran the suite at each commit with `git rebase --exec`; all pass apart from the 3 known flag-matching failures.
+- **Noted, not changed:** the database seed creates a default `admin` / `admin123` account on first start.
