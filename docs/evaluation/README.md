@@ -18,6 +18,8 @@ Every result here comes from replaying a labelled lab recording through the dete
 | **v2 + changes 1–2, current** | Development | 7 of 12 | 7 of 26 (27%) | 19 | [behaviour.md](behaviour.md) |
 | **v2 + changes 1–2, current** | Held-out (seen) | 4 of 6 | 4 of 19 (21%) | 15 | [behaviour-holdout.md](behaviour-holdout.md) |
 
+*v1* results were recorded while the per-packet scan, ping and SSH rules were switched on. They are now switched off, so `--engine v1` today runs the remaining content rules only; the v1 reports above are reproducible from the commit that added them.
+
 *v2* runs the behaviour detectors ([DETECTIONS.md](../DETECTIONS.md)) and the content rules they don't replace. [Change 1](../DETECTIONS.md#changes) keeps reporting an attack while it continues; change 2 counts ARP requests as host-sweep probes. Only the first v2 row was scored on unseen held-out data.
 
 ## What the numbers mean

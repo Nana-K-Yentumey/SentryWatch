@@ -4,6 +4,12 @@ SentryWatch's original rules judge each packet on its own. That works for payloa
 
 The detectors below replace those per-packet rules. Each one keeps a little state per source and fires when behaviour crosses a threshold within a time window.
 
+## Where they run
+
+The live engine runs these detectors on every captured packet, and so do `replay` and `evaluate` (`--engine v2`, the default). They appear in the rules list as built-in detectors of kind `behaviour`: they can be switched on or off there, but their logic and thresholds are set in code. Each alert records the detector's ATT&CK technique and its evidence, refreshed while the attack continues.
+
+The three per-packet rules they replace (`ICMP Ping Sweep`, `TCP SYN Scan Detection`, `SSH Brute Force Attempt`) are switched off, but kept so their history stays visible. Live capture includes ARP, which the host sweep detector needs.
+
 ## How these thresholds were set
 
 The parameters below were written down and committed **before** the detectors were implemented or run on any recording. They come from what normal clients and common attack tools do, not from tuning against the lab. The lab's normal-traffic schedule (`lab/scripts/benign.sh`) was known when they were chosen.

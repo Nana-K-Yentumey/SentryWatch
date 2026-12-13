@@ -47,7 +47,8 @@ class TestLoadEnabledSignatures:
     def test_repository_rules_load(self, repo_rules_dir: Path):
         signatures = load_enabled_signatures(repo_rules_dir)
 
-        assert len(signatures) == 15
+        # 15 rules, 3 of them switched off since behaviour detectors replace them.
+        assert len(signatures) == 12
 
 
 class TestSkipReplaced:

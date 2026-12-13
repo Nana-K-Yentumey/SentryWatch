@@ -58,20 +58,20 @@ class TestContentRuleDetector:
         self, repo_detector: ContentRuleDetector
     ):
         parsed = parse(
-            IP(src=ATTACKER, dst=VICTIM) / TCP(sport=40000, dport=22, flags="S"),
+            IP(src=ATTACKER, dst=VICTIM) / TCP(sport=40000, dport=21, flags="S"),
             timestamp=1234.5,
         )
 
         detection = next(
-            d for d in repo_detector.inspect(parsed) if d.rule == "SSH Brute Force Attempt"
+            d for d in repo_detector.inspect(parsed) if d.rule == "FTP Login Attempt"
         )
 
         assert detection.timestamp == 1234.5
         assert detection.detector == "content_rule"
-        assert detection.severity == "high"
-        assert detection.category == "brute-force"
+        assert detection.severity == "medium"
+        assert detection.category == "policy-violation"
         assert (detection.src_ip, detection.src_port) == (ATTACKER, 40000)
-        assert (detection.dest_ip, detection.dest_port) == (VICTIM, 22)
+        assert (detection.dest_ip, detection.dest_port) == (VICTIM, 21)
         assert detection.evidence["dest_port"] is True
 
     def test_no_rules_means_no_detections(self):
@@ -82,12 +82,12 @@ class TestContentRuleDetector:
     def test_detection_serialises_to_plain_types(
         self, repo_detector: ContentRuleDetector
     ):
-        parsed = parse(IP(src=ATTACKER, dst=VICTIM) / ICMP(type=8))
+        parsed = parse(IP(src=ATTACKER, dst=VICTIM) / TCP(sport=40000, dport=21, flags="S"))
 
         record = repo_detector.inspect(parsed)[0].to_dict()
 
-        assert record["rule"] == "ICMP Ping Sweep"
-        assert record["src_port"] is None
+        assert record["rule"] == "FTP Login Attempt"
+        assert record["dest_port"] == 21
         assert isinstance(record["evidence"], dict)
 
 
