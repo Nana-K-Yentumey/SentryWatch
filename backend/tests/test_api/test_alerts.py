@@ -152,6 +152,31 @@ class TestGetAlert:
         resp = client.get("/api/v1/alerts/999")
         assert resp.status_code == 404
 
+    def test_content_alert_has_no_attck_or_evidence(self, client: TestClient, sample_alerts):
+        data = client.get(f"/api/v1/alerts/{sample_alerts[0].id}").json()
+
+        assert (data["detector_kind"], data["attck_ids"], data["evidence"]) == (
+            "content", None, None,
+        )
+
+    def test_behaviour_alert_returns_attck_and_evidence(
+        self, client: TestClient, db_session: Session, alert_signature: Signature
+    ):
+        alert = Alert(
+            signature_id=alert_signature.id, source_ip="10.0.0.9", dest_ip="192.168.1.0/24",
+            protocol="ARP", severity=SeverityLevel.MEDIUM, status="new", packet_count=2,
+            detector_kind="behaviour", attck_ids=["T1018"],
+            evidence={"distinct_hosts": 12, "network": "192.168.1.0/24"},
+        )
+        db_session.add(alert)
+        db_session.commit()
+
+        data = client.get(f"/api/v1/alerts/{alert.id}").json()
+
+        assert data["detector_kind"] == "behaviour"
+        assert data["attck_ids"] == ["T1018"]
+        assert data["evidence"] == {"distinct_hosts": 12, "network": "192.168.1.0/24"}
+
 
 class TestUpdateAlertStatus:
     def test_update(self, client: TestClient, sample_alerts):

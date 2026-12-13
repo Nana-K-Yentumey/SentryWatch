@@ -6,7 +6,7 @@ related to alert management and querying.
 """
 
 from pydantic import BaseModel, Field
-from typing import Optional
+from typing import Any, Optional
 from datetime import datetime
 
 from app.core.enums import SeverityLevel, AlertStatus
@@ -40,8 +40,20 @@ class AlertResponse(AlertBase):
     )
     status: AlertStatus = Field(..., description="Alert status")
     timestamp: datetime = Field(..., description="When alert was triggered")
-    packet_count: int = Field(default=1, description="Number of matching packets")
+    packet_count: int = Field(
+        default=1,
+        description="Packets matched, or for behaviour alerts, detections folded in",
+    )
     created_at: datetime = Field(..., description="Record creation time")
+    detector_kind: str = Field(
+        "content", description="content (per-packet rule) or behaviour (built-in detector)"
+    )
+    attck_ids: Optional[list[str]] = Field(
+        None, description="MITRE ATT&CK technique IDs the detector looks for"
+    )
+    evidence: Optional[dict[str, Any]] = Field(
+        None, description="Why the detector fired, e.g. the ports a scan touched"
+    )
 
     class Config:
         from_attributes = True
