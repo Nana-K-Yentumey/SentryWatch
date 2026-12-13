@@ -5,6 +5,8 @@ import SeverityBadge from '../components/SeverityBadge';
 import StatusBadge from '../components/StatusBadge';
 import BlockIpButton from '../components/BlockIpButton';
 import DetailGrid from '../components/DetailGrid';
+import AttackLinks from '../components/AttackLinks';
+import EvidenceGrid from '../components/EvidenceGrid';
 import ConfirmModal from '../components/ConfirmModal';
 import { alertsApi } from '../api/alerts';
 import { formatTimestamp } from '../api/format';
@@ -76,6 +78,8 @@ export default function AlertDetail() {
     );
   }
 
+  const fromDetector = alert.detector_kind === 'behaviour';
+
   return (
     <>
       <Link to="/alerts" className="btn btn--ghost btn--sm" style={{ marginBottom: 16, display: 'inline-flex' }}>← Back to alerts</Link>
@@ -117,14 +121,17 @@ export default function AlertDetail() {
               ['Source', `${alert.source_ip}${alert.source_port ? `:${alert.source_port}` : ''}`],
               ['Destination', `${alert.dest_ip}${alert.dest_port ? `:${alert.dest_port}` : ''}`],
               ['Protocol', alert.protocol?.toUpperCase()],
-              ['Packet count', alert.packet_count],
+              // A behaviour alert counts detections folded in, not packets.
+              [fromDetector ? 'Times detected' : 'Packet count', alert.packet_count],
             ]}
           />
         </Panel>
 
-        <Panel title="Signature">
+        <Panel title="Detection">
           <DetailGrid
             rows={[
+              ['Detected by', fromDetector ? 'Built-in behaviour detector' : 'Per-packet rule'],
+              ['MITRE ATT&CK', <AttackLinks key="attck" ids={alert.attck_ids} />],
               ['Signature ID', alert.signature_id],
               ['Severity', alert.severity],
               ['Triggered', formatTimestamp(alert.timestamp)],
@@ -134,7 +141,20 @@ export default function AlertDetail() {
         </Panel>
       </div>
 
-      {alert.payload_snippet && (
+      {fromDetector && (
+        <div style={{ marginTop: 16 }}>
+          <Panel title="Evidence">
+            <p className="cell-muted" style={{ marginTop: 0, fontSize: 12 }}>
+              What the detector saw when it last fired. It is refreshed while the activity continues.
+            </p>
+            <EvidenceGrid evidence={alert.evidence} />
+          </Panel>
+        </div>
+      )}
+
+      {/* A behaviour alert's payload is just the last packet of the pattern;
+          the evidence above is what explains it. */}
+      {alert.payload_snippet && !fromDetector && (
         <div style={{ marginTop: 16 }}>
           <Panel title="Payload snippet">
             <pre className="mono" style={{
