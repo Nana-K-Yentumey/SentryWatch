@@ -202,3 +202,23 @@ class TestBuiltInWebRules:
                 text("select pattern, applies_to from signatures where id='s3'")
             ).one()
         assert tuple(row) == ("my own pattern", None)
+
+
+class TestPolicyRules:
+    def test_are_switched_off_in_existing_databases(self, tmp_path):
+        engine = sqlite_engine(tmp_path / "old.db")
+        make_old_style_database(engine)
+        with engine.begin() as connection:
+            connection.execute(text(
+                "insert into signatures (id, name, protocol, severity, enabled, "
+                "created_at, updated_at) values ('s4', 'FTP Login Attempt', 'TCP', "
+                "'MEDIUM', 1, '2026-01-01', '2026-01-01')"
+            ))
+
+        upgrade_database(engine)
+
+        with engine.connect() as connection:
+            enabled = connection.execute(
+                text("select enabled from signatures where id='s4'")
+            ).scalar()
+        assert enabled == 0

@@ -6,6 +6,7 @@ import pytest
 from scapy.error import Scapy_Exception
 from scapy.layers.inet import ICMP, IP, TCP
 from scapy.layers.l2 import ARP, Ether
+from scapy.packet import Raw
 from scapy.utils import wrpcap
 
 from app.detection.content import ContentRuleDetector
@@ -20,7 +21,8 @@ ATTACKER, VICTIM = "172.28.0.10", "172.28.0.20"
 def recording() -> list:
     """Three IP packets and one ARP request, half a second apart."""
     packets = [
-        Ether() / IP(src=ATTACKER, dst=VICTIM) / TCP(sport=40000, dport=21, flags="S"),
+        Ether() / IP(src=ATTACKER, dst=VICTIM) / TCP(sport=40000, dport=8080, flags="PA")
+        / Raw(b"GET /files?f=../../etc/passwd HTTP/1.1\r\n"),
         Ether() / ARP(),
         Ether() / IP(src=ATTACKER, dst=VICTIM) / ICMP(type=8),
         Ether() / IP(src=ATTACKER, dst=VICTIM) / TCP(sport=40001, dport=9999, flags="A"),
@@ -61,8 +63,8 @@ class TestReplayPcap:
 
         replay_pcap(pcap_file, detector, detections.append)
 
-        ftp = [d for d in detections if d.rule == "FTP Login Attempt"]
-        assert [d.timestamp for d in ftp] == [1700000000.0]
+        traversal = [d for d in detections if d.rule == "Directory Traversal Attempt"]
+        assert [d.timestamp for d in traversal] == [1700000000.0]
 
     def test_matches_inspecting_the_same_packets_directly(
         self, pcap_file: Path, detector: ContentRuleDetector

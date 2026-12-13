@@ -546,15 +546,17 @@ sudo venv/bin/uvicorn app.main:app --reload
 From an attacker machine (e.g., Kali Linux):
 
 ```bash
-# Port scan (will trigger TCP SYN Scan Detection)
+# Port scan (triggers the Port scan detector: 15+ ports in 10 s)
 nmap -sS <target_ip>
 
-# Ping sweep (will trigger ICMP Ping Sweep)
-ping <target_ip>
+# Host sweep of a /24 (triggers the Host sweep detector: 10+ hosts in 10 s)
+nmap -sn <target_network>/24
 
-# SQL Injection attempt (will trigger SQL Injection Attempt)
-curl "http://<target_ip>:8080/?id=1' OR '1'='1'"
+# SQL injection (triggers SQL Injection Attempt, URL-encoded or not)
+curl --get --data-urlencode "id=1' OR '1'='1" "http://<target_ip>:8080/"
 ```
+
+A single ping or a single connection no longer raises an alert; see [docs/DETECTIONS.md](docs/DETECTIONS.md). For repeatable, measured tests, use the [attack lab](lab/README.md).
 
 ---
 

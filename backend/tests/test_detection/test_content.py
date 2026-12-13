@@ -58,20 +58,21 @@ class TestContentRuleDetector:
         self, repo_detector: ContentRuleDetector
     ):
         parsed = parse(
-            IP(src=ATTACKER, dst=VICTIM) / TCP(sport=40000, dport=21, flags="S"),
+            IP(src=ATTACKER, dst=VICTIM) / TCP(sport=40000, dport=8080, flags="PA")
+            / Raw(b"GET /files?f=../../etc/passwd HTTP/1.1\r\n"),
             timestamp=1234.5,
         )
 
         detection = next(
-            d for d in repo_detector.inspect(parsed) if d.rule == "FTP Login Attempt"
+            d for d in repo_detector.inspect(parsed) if d.rule == "Directory Traversal Attempt"
         )
 
         assert detection.timestamp == 1234.5
         assert detection.detector == "content_rule"
-        assert detection.severity == "medium"
-        assert detection.category == "policy-violation"
+        assert detection.severity == "high"
+        assert detection.category == "web-attack"
         assert (detection.src_ip, detection.src_port) == (ATTACKER, 40000)
-        assert (detection.dest_ip, detection.dest_port) == (VICTIM, 21)
+        assert (detection.dest_ip, detection.dest_port) == (VICTIM, 8080)
         assert detection.evidence["dest_port"] is True
 
     def test_no_rules_means_no_detections(self):
@@ -82,12 +83,15 @@ class TestContentRuleDetector:
     def test_detection_serialises_to_plain_types(
         self, repo_detector: ContentRuleDetector
     ):
-        parsed = parse(IP(src=ATTACKER, dst=VICTIM) / TCP(sport=40000, dport=21, flags="S"))
+        parsed = parse(
+            IP(src=ATTACKER, dst=VICTIM) / TCP(sport=40000, dport=8080, flags="PA") / Raw(b"GET /files?f=../../etc/passwd HTTP/1.1\r\n")
+        )
 
         record = repo_detector.inspect(parsed)[0].to_dict()
 
-        assert record["rule"] == "FTP Login Attempt"
-        assert record["dest_port"] == 21
+        assert record["rule"] == "Directory Traversal Attempt"
+        assert record["dest_port"] == 8080
+        assert record["attck_ids"] == ["T1190"]
         assert isinstance(record["evidence"], dict)
 
 

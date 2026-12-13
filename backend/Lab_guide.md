@@ -1,5 +1,11 @@
 # IDS Project Demonstration Guide
 
+> **Out of date:** this guide was written for the first version's per-packet rules. Several "Expected Signature Match" entries no longer apply:
+> - **Replaced:** the ping, SYN-scan and SSH rules are replaced by behaviour detectors.
+> - **Off by default:** the FTP, Telnet, SMB, RDP, HTTP Basic Auth and DNS rules are now opt-in policy checks.
+>
+> See [docs/DETECTIONS.md](../docs/DETECTIONS.md) for what is detected now, and [lab/README.md](../lab/README.md) for the maintained, reproducible lab.
+
 A comprehensive guide for demonstrating the Network Intrusion Detection System (IDS) in a controlled lab environment with Ubuntu (victim) and Kali Linux (attacker) virtual machines.
 
 ---
