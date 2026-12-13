@@ -45,6 +45,16 @@ class TestStatus:
         assert resp.status_code == 200
         assert resp.json()["packets_dropped_queue_full"] == 7
 
+    def test_get_status_reports_tracking_and_alert_log(self, client: TestClient, mock_detector):
+        mock_detector._status.update(
+            connections_tracked=40, connection_evictions=2, alert_log_failures=1
+        )
+
+        data = client.get("/api/v1/system/status").json()
+
+        assert (data["connections_tracked"], data["connection_evictions"]) == (40, 2)
+        assert data["alert_log_failures"] == 1
+
 
 class TestNetworkInfo:
     def test_get_network_info(self, client: TestClient):

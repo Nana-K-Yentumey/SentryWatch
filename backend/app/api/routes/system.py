@@ -33,6 +33,9 @@ class SystemStatus(BaseModel):
     packets_processed: int
     alerts_generated: int
     packets_dropped_queue_full: int
+    connections_tracked: int = 0
+    connection_evictions: int = 0
+    alert_log_failures: int = 0
     uptime_seconds: float
     network_interface: str
     capture_filter: str
@@ -120,6 +123,9 @@ def get_status(detector: DetectionEngine = Depends(get_detector)):
         packets_processed=status_info["packets_processed"],
         alerts_generated=status_info["alerts_generated"],
         packets_dropped_queue_full=status_info["packets_dropped_queue_full"],
+        connections_tracked=status_info["connections_tracked"],
+        connection_evictions=status_info["connection_evictions"],
+        alert_log_failures=status_info["alert_log_failures"],
         uptime_seconds=status_info["uptime_seconds"],
         network_interface=status_info["interface"],
         capture_filter=status_info["capture_filter"],
