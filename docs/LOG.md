@@ -64,3 +64,8 @@ One dated entry per decision or discovery. Newest at the bottom.
 - **JSON Lines alert log:** `data/alerts.jsonl`, with field names modelled on Suricata's `eve.json`. One line per new alert; write failures are counted, not raised.
 - **Test isolation:** the API test client was running app start-up against the real `data/ids.db`, and engine tests were writing to the real alert log. Both now use temporary locations.
 - **End-to-end check:** replaying the baseline recording through the live engine, as if it ran on the victim, gave exactly v2's behaviour alerts (port scan, host sweep, FTP brute force), **but only with automatic blocking off.** With the default settings, a benign menu search tripped the "critical" SQL rule and the benign host was blocked. An early nmap probe tripped the command-injection rule and the attacker was blocked, and because the engine ignores packets from blocked addresses, it missed the sweep and brute force that followed. Recorded for the safe-blocking work.
+
+## 2026-12-13 — Automatic blocking off by default
+
+- `AUTO_BLOCK_CRITICAL` now defaults to `false`. The live-engine replay showed that blocking on a single critical match blocked the benign host (SQL-word false positive) and the attacker early (command-injection false positive on an `nmap` probe). The block then hid the rest of the attack, because blocked sources aren't inspected.
+- Blocking can still be switched on. Making it safe is separate work: block only on evidence a spoofed source can't produce (established connections), keep an allowlist, make blocks expire, and keep inspecting blocked sources instead of going blind to them.
