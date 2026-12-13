@@ -432,6 +432,25 @@ curl http://localhost:8000/api/v1/firewall/blocked \
 
 When `AUTO_BLOCK_CRITICAL=true` (default), any packet that triggers a **critical**-severity signature automatically records the source IP in the `blocked_ips` table. If `UFW_ENABLED=true` is also set, a `ufw deny from <ip>` command is executed on the host system as well.
 
+### Alert Log (JSON Lines)
+
+Each new alert is also appended to `data/alerts.jsonl` as one JSON object per line, so log collectors and SIEMs can pick alerts up. Field names follow Suricata's `eve.json` alert events. Set `ALERT_LOG_FILE` to change the path, or to an empty value to switch the log off.
+
+```json
+{"timestamp": "2026-12-13T10:15:02.418+00:00", "event_type": "alert", "alert_id": "6f1c…",
+ "src_ip": "172.28.0.10", "src_port": null, "dest_ip": "172.28.0.20", "dest_port": null, "proto": "TCP",
+ "alert": {"signature": "Port scan", "signature_id": "9b2e…", "category": "reconnaissance",
+           "severity": "medium", "detector": "behaviour"},
+ "attck_ids": ["T1046"], "evidence": {"distinct_ports": 15, "window_s": 10.0, "established_share": 0.0,
+ "sample_ports": [21, 22, 23, 25, 53, 80, 110, 111, 135, 139]}}
+```
+
+(Shown across several lines here; in the file each event is on one line.)
+
+- **One line per new alert:** repeat detections folded into an open alert don't add lines.
+- **Field meanings:** `alert.detector` is `content` for per-packet rules and `behaviour` for the [behaviour detectors](docs/DETECTIONS.md). `evidence` says why the detector fired.
+- **Write failures:** a line that can't be written is logged and counted (`alert_log_failures` in the engine status), and detection carries on.
+
 ### Adding Custom Signatures
 
 Edit `app/signatures/custom.json` and then reload:

@@ -46,6 +46,7 @@ data/*.sqlite3
 
 # Log files
 data/*.log
+data/*.jsonl
 logs/
 *.log
 
