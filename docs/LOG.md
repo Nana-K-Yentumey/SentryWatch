@@ -42,3 +42,15 @@ One dated entry per decision or discovery. Newest at the bottom.
   - **SSH guessing below threshold:** Hydra tried several passwords per connection, giving 9 connections in 51 s against a threshold of 10. This was a documented blind spot; the threshold was not lowered to fit the number.
 - **Held-out check found a real bug:** a second scan starting 15 s after the first fell inside the detector's 300 s silent period and produced nothing. Fixed by firing again at most once per window while an attack continues, so the engine keeps one alert per incident up to date. Both the pre-fix and post-fix scores are kept, and the change is recorded in `DETECTIONS.md`.
 - **Test gotcha:** a test's "second scan" reused the first scan's source port, so connection tracking rightly saw retransmissions, not new attempts. A real new `nmap` run uses a new source port.
+
+## 2026-12-13 — ARP sweep detection
+
+- **Why:** local host sweeps were missed because the operating system resolves each local address over ARP before sending any IP packet, and addresses with no host never answer. The design change was written down before any code (`DETECTIONS.md`, change 2).
+- **Decoding:** `decode_packet` now turns ARP packets into packets with the sender's address, the address asked about, and the ARP operation. In the development recording, 1,372 of 9,017 packets are ARP.
+- **Content rules stay on IP:** the matcher ignores ARP, because a rule with protocol `any` would otherwise match every ARP packet. v1's scores on the baseline recording are unchanged.
+- **Which requests count:** requests only, leaving out ARP probes (sender `0.0.0.0`) and gratuitous ARP (a host asking for its own address).
+- **Result:** all three lab sweeps are detected, including the ARP-only one built to evade an IP-based IDS, with no new false positives. v2 detects 7 of 12 development attacks and 4 of 6 held-out attacks (held-out data already seen).
+- **Gotchas:**
+  - A test's tenth "target" was the attacker's own address, which is gratuitous ARP and rightly ignored.
+  - Rebase-merging gives commits new IDs, so a document had referenced a commit that no longer exists on `main`. References in documents should use IDs from `main`.
+- **For live capture:** the default capture filter `ip` drops ARP before the engine sees it, so it has to include ARP when the behaviour detectors go live.
