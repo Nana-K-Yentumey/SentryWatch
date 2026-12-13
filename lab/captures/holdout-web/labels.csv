@@ -1,0 +1,6 @@
+episode_id,name,attck_ids,src_ip,start_ts,end_ts,exit_code,evasion,description
+1,sql_injection_tampered,T1190,172.28.0.10,1797159016.555807,1797159018.140507,0,"tamper scripts: /**/ for spaces, BETWEEN for comparisons",sqlmap with tamper scripts that rewrite spaces and comparisons
+2,sql_injection_manual,T1190,172.28.0.10,1797159033.505068,1797159033.529284,0,,"Hand-written SQL injection: tautology, UNION, stacked and time-based"
+3,xss_variants,T1190,172.28.0.10,1797159048.908713,1797159048.934346,0,mixed case and double URL encoding,"XSS with mixed case, event handlers, javascript: links, double encoding"
+4,directory_traversal_variants,T1190,172.28.0.10,1797159064.288758,1797159064.310690,0,double URL encoding and Windows separators,"Path traversal with doubled dots, double encoding and backslashes"
+5,command_injection_variants,T1190;T1059.004,172.28.0.10,1797159079.684219,1797159079.714033,0,"$IFS instead of spaces, newline separator","Command injection with newlines, $IFS, backticks and a download-and-run"
