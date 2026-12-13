@@ -182,6 +182,7 @@ def create_signature(
         category=signature_data.category,
         reference=signature_data.reference,
         applies_to=signature_data.applies_to,
+        attck_ids=signature_data.attck_ids,
     )
 
     db.add(signature)

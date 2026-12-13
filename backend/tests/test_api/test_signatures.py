@@ -262,3 +262,22 @@ class TestAppliesToValidation:
         )
 
         assert resp.status_code == 422
+
+
+class TestAttckIdsValidation:
+    def test_valid_ids_are_accepted(self, client):
+        resp = client.post(
+            "/api/v1/signatures",
+            json={"name": "Tagged", "protocol": "tcp", "attck_ids": ["T1190", "T1059.004"]},
+        )
+
+        assert resp.status_code == 201
+        assert resp.json()["attck_ids"] == ["T1190", "T1059.004"]
+
+    @pytest.mark.parametrize("bad", ["1190", "T119", "T1190.1", "t1190", "T1190; DROP"])
+    def test_malformed_ids_are_rejected(self, client, bad):
+        resp = client.post(
+            "/api/v1/signatures", json={"name": "Bad tag", "protocol": "tcp", "attck_ids": [bad]}
+        )
+
+        assert resp.status_code == 422

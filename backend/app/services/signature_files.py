@@ -91,4 +91,5 @@ def create_signature_from_dict(data: dict) -> Signature:
         category=data.get("category"),
         reference=data.get("reference"),
         applies_to=data.get("applies_to"),
+        attck_ids=data.get("attck_ids"),
     )

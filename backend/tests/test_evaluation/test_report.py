@@ -17,14 +17,13 @@ def make_report() -> str:
         Episode(2, "port_scan_slow", ("T1046",), ATTACKER, 200, 260, "low and slow"),
     ]
     alerts = [
-        Alert("Scan", "medium", ATTACKER, VICTIM, [104]),
-        Alert("Ping", "low", BENIGN, VICTIM, [150]),
+        Alert("Scan", "medium", ATTACKER, VICTIM, [104], ("T1046",)),
+        Alert("Ping", "low", BENIGN, VICTIM, [150], ("T1018",)),
     ]
     result = score(
         alerts,
         episodes,
         {ATTACKER: "attacker", BENIGN: "benign"},
-        {"Scan": ("T1046",), "Ping": ("T1018",)},
     )
     info = RunInfo(
         recording_name="baseline",
@@ -32,7 +31,6 @@ def make_report() -> str:
         rule_count=15,
         replay=ReplaySummary(packets_read=2000, packets_inspected=1900, detections=300),
         replay_seconds=2.0,
-        rule_techniques={"Scan": ("T1046",), "Ping": ("T1018",)},
     )
     return render_report(result, info, datetime(2026, 12, 12, 9, 30, tzinfo=timezone.utc))
 

@@ -6,7 +6,6 @@ from typing import Optional
 
 from app.evaluation.alerts import Alert
 from app.evaluation.recording import Episode
-from app.evaluation.rule_techniques import techniques_overlap
 
 # Packets can be captured slightly before the attack's recorded start (the
 # clock is read just before the tool launches) and replies can trail its end.
@@ -90,21 +89,20 @@ def score(
     alerts: list[Alert],
     episodes: list[Episode],
     host_roles: dict[str, str],
-    rule_techniques: dict[str, tuple[str, ...]],
 ) -> Score:
     """
     Decide which alerts are true positives and which episodes were detected.
 
     An alert is a true positive when one of its detections comes from an
     episode's source, inside the episode's time window (with a small grace
-    period), and its rule maps to one of the episode's techniques. Every
+    period), and its rule declares one of the episode's ATT&CK techniques.
+    Rules that declare none never match an episode. Every
     other alert is a false positive, labelled with the role of its source.
 
     Args:
         alerts: Alerts to score, from group_into_alerts
         episodes: Ground truth
         host_roles: Role of each lab address, for labelling false positives
-        rule_techniques: ATT&CK IDs for rules whose detections declare none
 
     Returns:
         Score: Per-episode and per-alert results
@@ -112,7 +110,7 @@ def score(
     results = [EpisodeResult(episode) for episode in episodes]
     scored: list[ScoredAlert] = []
     for alert in alerts:
-        techniques = alert_techniques(alert, rule_techniques)
+        techniques = alert.attck_ids
         matched = False
         for result in results:
             first = _first_match(alert, result.episode, techniques)
@@ -129,11 +127,15 @@ def score(
     return Score(episodes=results, alerts=scored)
 
 
-def alert_techniques(
-    alert: Alert, rule_techniques: dict[str, tuple[str, ...]]
-) -> tuple[str, ...]:
-    """The ATT&CK IDs an alert is scored against: its own, else the rule table's."""
-    return alert.attck_ids or rule_techniques.get(alert.rule, ())
+def techniques_overlap(rule_ids: tuple[str, ...], episode_ids: tuple[str, ...]) -> bool:
+    """
+    Whether a detector's techniques cover an episode's.
+
+    Two IDs match when they share a parent technique, so a detector for
+    T1110 (Brute Force) matches an episode of T1110.001 (Password Guessing).
+    """
+    rule_parents = {technique.split(".")[0] for technique in rule_ids}
+    return any(technique.split(".")[0] in rule_parents for technique in episode_ids)
 
 
 def _in_window(timestamp: float, episode: Episode) -> bool:

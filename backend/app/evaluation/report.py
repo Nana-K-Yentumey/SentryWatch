@@ -6,12 +6,7 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from app.detection.replay import ReplaySummary
-from app.evaluation.scoring import (
-    GRACE_AFTER_SECONDS,
-    GRACE_BEFORE_SECONDS,
-    Score,
-    alert_techniques,
-)
+from app.evaluation.scoring import GRACE_AFTER_SECONDS, GRACE_BEFORE_SECONDS, Score
 from app.evaluation.alerts import GROUPING_WINDOW_SECONDS
 
 
@@ -26,7 +21,6 @@ class RunInfo:
         rule_count: Number of enabled content rules
         replay: Packet counts from the replay
         replay_seconds: Wall-clock time the replay took
-        rule_techniques: ATT&CK IDs for rules whose detections declare none
     """
 
     recording_name: str
@@ -34,7 +28,6 @@ class RunInfo:
     rule_count: int
     replay: ReplaySummary
     replay_seconds: float
-    rule_techniques: dict[str, tuple[str, ...]]
 
 
 def render_report(score: Score, info: RunInfo, generated: Optional[datetime] = None) -> str:
@@ -121,7 +114,7 @@ def _alerts_by_rule(score: Score, info: RunInfo) -> str:
     for scored in score.alerts:
         totals[scored.alert.rule] += 1
         true_positives[scored.alert.rule] += scored.is_true_positive
-        techniques[scored.alert.rule] = alert_techniques(scored.alert, info.rule_techniques)
+        techniques[scored.alert.rule] = scored.alert.attck_ids
     rows = [
         [
             rule,
@@ -155,10 +148,9 @@ def _method(info: RunInfo) -> str:
         f"{GROUPING_WINDOW_SECONDS} s of the alert's previous packet.",
         "- **True positive:** an alert with a detection from the attack's source, "
         f"between {GRACE_BEFORE_SECONDS:g} s before the attack started and "
-        f"{GRACE_AFTER_SECONDS:g} s after it ended, from a rule mapped to the "
-        "attack's ATT&CK technique (sub-techniques match their parent). "
-        "Behaviour detectors declare their technique; content rules are scored "
-        "with the table in `app/evaluation/rule_techniques.py`.",
+        f"{GRACE_AFTER_SECONDS:g} s after it ended, from a rule or detector that "
+        "declares one of the attack's ATT&CK techniques (sub-techniques match "
+        "their parent). Rules that declare none never count as detecting an attack.",
         "- **False positive:** every other alert, including alerts on attack "
         "traffic from a rule meant for a different technique.",
         "- **Recall** is the share of attack episodes with at least one "

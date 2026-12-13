@@ -90,6 +90,7 @@
     },
     {
       "name": "SQL Injection Attempt",
+      "attck_ids": ["T1190"],
       "description": "Detects common SQL injection patterns in HTTP traffic.",
       "protocol": "tcp",
       "source_ip": null,
@@ -104,6 +105,7 @@
     },
     {
       "name": "XSS Attempt Detection",
+      "attck_ids": ["T1190"],
       "description": "Detects common Cross-Site Scripting (XSS) patterns.",
       "protocol": "tcp",
       "source_ip": null,
@@ -118,6 +120,7 @@
     },
     {
       "name": "Directory Traversal Attempt",
+      "attck_ids": ["T1190"],
       "description": "Detects path traversal attempts in HTTP requests.",
       "protocol": "tcp",
       "source_ip": null,
@@ -132,6 +135,7 @@
     },
     {
       "name": "Shell Command Injection",
+      "attck_ids": ["T1190", "T1059.004"],
       "description": "Detects potential command injection attempts.",
       "protocol": "tcp",
       "source_ip": null,
@@ -146,6 +150,7 @@
     },
     {
       "name": "Nmap Service Detection",
+      "attck_ids": ["T1046"],
       "description": "Detects Nmap service version scanning probes.",
       "protocol": "tcp",
       "source_ip": null,
@@ -202,6 +207,7 @@
     },
     {
       "name": "Reverse Shell Detection",
+      "attck_ids": ["T1059.004"],
       "description": "Detects common reverse shell patterns.",
       "protocol": "tcp",
       "source_ip": null,
