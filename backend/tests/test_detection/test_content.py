@@ -101,3 +101,16 @@ class TestDetectorSet:
         rules = [d.rule for d in combined.inspect(packet)]
 
         assert rules == [d.rule for d in repo_detector.inspect(packet)]
+
+
+class TestDeclaredTechniques:
+    def test_detection_carries_the_rules_attck_ids(self, repo_detector):
+        packet = parse(
+            IP(src=ATTACKER, dst=VICTIM)
+            / TCP(sport=40000, dport=8080, flags="PA")
+            / Raw(b"GET /x?f=../../etc/passwd HTTP/1.1\r\n")
+        )
+
+        traversal = next(d for d in repo_detector.inspect(packet) if d.rule == "Directory Traversal Attempt")
+
+        assert traversal.attck_ids == ("T1190",)

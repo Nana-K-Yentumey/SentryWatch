@@ -56,6 +56,7 @@ class ContentRuleDetector:
                 dest_ip=packet.dest_ip,
                 dest_port=packet.dest_port,
                 evidence=dict(match.match_details or {}),
+                attck_ids=tuple(match.signature.attck_ids or ()),
             )
             for match in matches
             if match.signature is not None

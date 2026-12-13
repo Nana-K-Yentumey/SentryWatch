@@ -100,7 +100,7 @@ class AlertManager:
             packet_count=1,
             raw_packet=packet.raw_hex[:2000],  # Limit raw packet storage
             detector_kind=detection.detector if detection else "content",
-            attck_ids=list(detection.attck_ids) if detection else None,
+            attck_ids=_attck_ids(signature, detection),
             evidence=detection.evidence if detection else None,
         )
 
@@ -375,3 +375,9 @@ class AlertManager:
 
         ids_logger.info(f"Cleaned up {deleted} alerts older than {days} days")
         return deleted
+
+
+def _attck_ids(signature: Signature, detection: Optional[Detection]) -> Optional[list[str]]:
+    """ATT&CK IDs for an alert: the detection's, else the rule's, else none."""
+    ids = detection.attck_ids if detection else (signature.attck_ids or ())
+    return list(ids) or None

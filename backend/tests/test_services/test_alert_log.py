@@ -115,3 +115,15 @@ class TestAlertLog:
         AlertManager().create_alert(db_session, scan_rule, packet(), detection=scan_detection(15))
 
         assert list(tmp_path.iterdir()) == []
+
+
+class TestContentAlertTechniques:
+    def test_content_alert_stores_the_rules_attck_ids(self, db_session, tmp_path):
+        rule = Signature(name="Traversal", protocol=ProtocolType.TCP, severity=SeverityLevel.HIGH,
+                         enabled=True, attck_ids=["T1190"])
+        db_session.add(rule)
+        db_session.commit()
+
+        alert = AlertManager().create_alert(db_session, rule, packet())
+
+        assert alert.attck_ids == ["T1190"]

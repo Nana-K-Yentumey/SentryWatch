@@ -7,15 +7,18 @@ related to signature management.
 
 import re
 from datetime import datetime
-from typing import Any, Literal, Optional
+from typing import Annotated, Any, Literal, Optional
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, StringConstraints, field_validator
 
 from app.core.enums import SeverityLevel, ProtocolType
 
 
 # TCP flag letters: FIN, SYN, RST, PSH, ACK, URG, ECE, CWR; optional
 # trailing "+" for "at least these flags".
+# A MITRE ATT&CK technique or sub-technique ID.
+ATTCK_ID = r"^T\d{4}(\.\d{3})?$"
+
 TCP_FLAGS_SETTING = re.compile(r"[FSRPAUEC]*\+?")
 
 
@@ -89,6 +92,9 @@ class SignatureBase(BaseModel):
         None,
         description="http_request: check only HTTP requests, URL-decoded before matching",
     )
+    attck_ids: Optional[list[Annotated[str, StringConstraints(pattern=ATTCK_ID)]]] = Field(
+        None, description="MITRE ATT&CK technique IDs, e.g. T1190 or T1059.004"
+    )
 
     @field_validator("pattern")
     @classmethod
@@ -141,6 +147,7 @@ class SignatureUpdate(BaseModel):
     category: Optional[str] = Field(None, max_length=100)
     reference: Optional[str] = Field(None, max_length=500)
     applies_to: Optional[Literal["http_request"]] = None
+    attck_ids: Optional[list[Annotated[str, StringConstraints(pattern=ATTCK_ID)]]] = None
 
     @field_validator("pattern")
     @classmethod

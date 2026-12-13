@@ -17,11 +17,11 @@ def episode(start: float = 100, end: float = 110, attck=("T1046",), episode_id=1
 
 def alert(*times: float, rule: str = "Scan", src: str = ATTACKER):
     return Alert(rule=rule, severity="medium", src_ip=src, dest_ip=VICTIM,
-                 detection_times=list(times))
+                 detection_times=list(times), attck_ids=TECHNIQUES[rule])
 
 
 def run(alerts, episodes):
-    return score(alerts, episodes, ROLES, TECHNIQUES)
+    return score(alerts, episodes, ROLES)
 
 
 class TestTruePositives:
@@ -118,11 +118,18 @@ class TestTotals:
 
 
 class TestDeclaredTechniques:
-    def test_alert_techniques_override_the_rule_table(self):
-        declared = Alert(rule="Policy", severity="high", src_ip=ATTACKER, dest_ip=VICTIM,
+    def test_techniques_come_from_the_alert(self):
+        declared = Alert(rule="Anything", severity="high", src_ip=ATTACKER, dest_ip=VICTIM,
                          detection_times=[102], attck_ids=("T1046",))
 
         assert run([declared], [episode()]).alerts[0].is_true_positive
 
-    def test_rule_table_is_used_when_nothing_is_declared(self):
-        assert run([alert(102, rule="Scan")], [episode()]).alerts[0].is_true_positive
+
+class TestTechniquesOverlap:
+    def test_parent_matches_sub_technique(self):
+        from app.evaluation.scoring import techniques_overlap
+
+        assert techniques_overlap(("T1110",), ("T1110.001",))
+        assert techniques_overlap(("T1110.001",), ("T1110",))
+        assert not techniques_overlap(("T1046",), ("T1018",))
+        assert not techniques_overlap((), ("T1046",))

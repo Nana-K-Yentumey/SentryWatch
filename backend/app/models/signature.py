@@ -42,6 +42,7 @@ class Signature(Base, IDMixin, TimestampMixin):
         params: For behaviour detectors, the thresholds they run with
         applies_to: "http_request" for a rule that only checks HTTP
             requests, decoded before matching; empty for raw payload matching
+        attck_ids: MITRE ATT&CK technique IDs the rule looks for
     """
 
     __tablename__ = "signatures"
@@ -120,6 +121,7 @@ class Signature(Base, IDMixin, TimestampMixin):
     applies_to = Column(
         String(20), nullable=True, doc="http_request: match decoded HTTP requests only"
     )
+    attck_ids = Column(JSON, nullable=True, doc="MITRE ATT&CK technique IDs")
 
     # Relationship to alerts
     alerts = relationship(
@@ -151,6 +153,7 @@ class Signature(Base, IDMixin, TimestampMixin):
             "kind": self.kind,
             "params": self.params,
             "applies_to": self.applies_to,
+            "attck_ids": self.attck_ids,
             "created_at": self.created_at.isoformat() if self.created_at else None,  # type: ignore
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,  # type: ignore
         }

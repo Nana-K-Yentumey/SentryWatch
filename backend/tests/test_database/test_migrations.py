@@ -1,5 +1,6 @@
 """Tests for bringing databases up to date with the Alembic migrations."""
 
+import json
 from pathlib import Path
 
 import pytest
@@ -136,3 +137,17 @@ class TestReplacedRules:
             "TCP SYN Scan Detection": False,
             "SSH Brute Force Attempt": False,
         }
+
+
+class TestBuiltInTechniques:
+    def test_are_filled_in_for_existing_rules(self, tmp_path):
+        engine = sqlite_engine(tmp_path / "old.db")
+        make_old_style_database(engine)
+
+        upgrade_database(engine)
+
+        with engine.connect() as connection:
+            ids = connection.execute(
+                text("select attck_ids from signatures where name='XSS Attempt Detection'")
+            ).scalar()
+        assert json.loads(ids) == ["T1190"]

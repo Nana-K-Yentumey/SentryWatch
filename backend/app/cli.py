@@ -50,7 +50,6 @@ from app.detection.replay import replay_pcap
 from app.evaluation.alerts import group_into_alerts
 from app.evaluation.recording import RecordingError, load_recording
 from app.evaluation.report import RunInfo, render_report
-from app.evaluation.rule_techniques import RULE_TECHNIQUES
 from app.evaluation.scoring import score
 
 EXIT_OK = 0
@@ -217,7 +216,6 @@ def _run_evaluate(
         group_into_alerts(detections),
         list(recording.episodes),
         recording.host_roles,
-        RULE_TECHNIQUES,
     )
     report = render_report(
         result,
@@ -227,7 +225,6 @@ def _run_evaluate(
             rule_count=rule_count,
             replay=summary,
             replay_seconds=elapsed,
-            rule_techniques=RULE_TECHNIQUES,
         ),
     )
     try:
