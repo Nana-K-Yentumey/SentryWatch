@@ -41,14 +41,13 @@ The scan and brute-force detectors need to know whether a TCP connection actuall
 
 **ATT&CK:** T1018 Remote System Discovery
 
-**Fires when** one source sends an ICMP echo request or a TCP SYN to **10 or more distinct hosts in the same /24 network within 10 seconds**.
+**Fires when** one source sends an ICMP echo request, a TCP SYN or an ARP request to **10 or more distinct hosts in the same /24 network within 10 seconds**. ARP requests were added in [change 2](#changes): a sweep of the local network is resolved over ARP before any IP packet is sent.
 
 - **Why 10 hosts in 10 s:** an administrator checks a few known hosts by hand; discovery tools walk whole address ranges.
 - **Why per /24 network:** browsing the web opens connections to many different servers within seconds, but they're spread across the internet. Ten hosts in the *same* /24 in ten seconds looks like walking a range.
 - **Repeat alerts:** while the sweep continues, the detector fires again at most every 10 s. (Changed, see [Changes](#changes).)
 - **Evidence:** number of distinct hosts, the /24 network, window, and up to 10 example hosts.
 - **Known misses:**
-  - ARP sweeps on the local network. ARP isn't IP, so an IP-based IDS never sees it. This is tested and expected.
   - Slow sweeps below 10 hosts per 10 s.
   - Sweeps spread thinly across many networks.
 - **Possible false positives:** monitoring systems that ping every host regularly. Allowlist them.

@@ -2,6 +2,7 @@
 
 import pytest
 from scapy.layers.inet import ICMP, IP, TCP
+from scapy.layers.l2 import ARP, Ether
 
 from app.detection.behaviour import (
     BehaviourDetector,
@@ -30,6 +31,10 @@ def handshake(dport: int, t: float, sport: int, src=ATTACKER, dst=VICTIM):
 
 def ping(dst: str, t: float, src=ATTACKER):
     return parse(IP(src=src, dst=dst) / ICMP(type=8), t)
+
+
+def arp(target: str, t: float, src=ATTACKER, op: int = 1):
+    return parse(Ether() / ARP(op=op, psrc=src, pdst=target), t)
 
 
 def run(detector: BehaviourDetector, packets) -> list:
@@ -266,3 +271,51 @@ class TestCombined:
 
         assert len(detector.connections) == 1
         assert detector.connections.evictions == 0
+
+
+class TestHostSweepOverArp:
+    def test_arp_requests_for_ten_addresses_are_a_sweep(self):
+        detections = run(
+            BehaviourDetector(), [arp(f"172.28.0.{h}", t=h * 0.05) for h in range(21, 31)]
+        )
+
+        assert [d.rule for d in detections] == ["Host sweep"]
+        assert detections[0].protocol == "ARP"
+        assert detections[0].dest_ip == "172.28.0.0/24"
+        assert detections[0].evidence["distinct_hosts"] == 10
+
+    def test_nine_addresses_stay_quiet(self):
+        packets = [arp(f"172.28.0.{h}", t=h * 0.05) for h in range(21, 30)]
+
+        assert run(BehaviourDetector(), packets) == []
+
+    def test_arp_and_pings_to_the_same_hosts_count_once(self):
+        packets = [
+            p for h in range(1, 6) for p in (arp(f"172.28.0.{h}", h * 0.1),
+                                             ping(f"172.28.0.{h}", h * 0.1 + 0.01))
+        ]
+
+        assert run(BehaviourDetector(), packets) == []
+
+    def test_mixed_arp_and_pings_add_up(self):
+        packets = [arp(f"172.28.0.{h}", h * 0.1) for h in range(1, 6)]
+        packets += [ping(f"172.28.0.{h}", 1 + h * 0.1) for h in range(6, 11)]
+
+        assert [d.rule for d in run(BehaviourDetector(), packets)] == ["Host sweep"]
+
+    def test_replies_are_not_probes(self):
+        packets = [arp(ATTACKER, t=h * 0.05, src=f"172.28.0.{h}", op=2) for h in range(1, 21)]
+
+        assert run(BehaviourDetector(), packets) == []
+
+    def test_arp_probes_from_unconfigured_hosts_are_ignored(self):
+        packets = [arp(f"172.28.0.{h}", t=h * 0.05, src="0.0.0.0") for h in range(1, 21)]
+
+        assert run(BehaviourDetector(), packets) == []
+
+    def test_gratuitous_arp_is_ignored(self):
+        packets = [
+            arp(f"172.28.0.{h}", t=h * 0.05, src=f"172.28.0.{h}") for h in range(1, 21)
+        ]
+
+        assert run(BehaviourDetector(), packets) == []

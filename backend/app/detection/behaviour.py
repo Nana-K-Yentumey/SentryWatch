@@ -19,6 +19,8 @@ from app.services.parser import ParsedPacket
 
 DETECTOR_KIND = "behaviour"
 ICMP_ECHO_REQUEST = 8
+ARP_REQUEST = 1
+UNSPECIFIED_ADDRESS = "0.0.0.0"
 LOGIN_SERVICES = {21: "FTP", 22: "SSH", 23: "Telnet", 3389: "RDP"}
 EVIDENCE_SAMPLE_SIZE = 10
 
@@ -97,7 +99,13 @@ class PortScanDetector:
 
 
 class HostSweepDetector:
-    """Many hosts in one network probed by one source in a short time."""
+    """
+    Many hosts in one network probed by one source in a short time.
+
+    Probes are pings, TCP connection attempts and ARP requests. On a local
+    network every address is resolved over ARP before any IP packet is
+    sent, so a sweep of the local subnet shows up almost only as ARP.
+    """
 
     RULE = "Host sweep"
     ATTCK_IDS = ("T1018",)
@@ -210,6 +218,12 @@ class BehaviourDetector:
             list: Detections, usually empty
         """
         found: list[Optional[Detection]] = []
+        if _is_arp_probe_of_another_host(packet):
+            found.append(
+                self._host_sweep.observe_probe(
+                    packet.source_ip, packet.dest_ip, packet.timestamp, "ARP"
+                )
+            )
         if packet.protocol == "ICMP" and packet.icmp_type == ICMP_ECHO_REQUEST:
             found.append(
                 self._host_sweep.observe_probe(
@@ -227,6 +241,21 @@ class BehaviourDetector:
                     )
                 )
         return [detection for detection in found if detection is not None]
+
+
+def _is_arp_probe_of_another_host(packet: ParsedPacket) -> bool:
+    """
+    Whether a packet is an ARP request asking about some other address.
+
+    Leaves out replies, ARP probes (sender 0.0.0.0, a host checking its own
+    address is free) and gratuitous ARP (a host announcing its own address).
+    """
+    return (
+        packet.protocol == "ARP"
+        and packet.arp_op == ARP_REQUEST
+        and packet.source_ip != UNSPECIFIED_ADDRESS
+        and packet.source_ip != packet.dest_ip
+    )
 
 
 def _containing_network(address: str) -> str:
