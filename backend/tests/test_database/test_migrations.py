@@ -80,21 +80,33 @@ class TestFreshDatabase:
 
 
 class TestOldStyleDatabase:
-    def test_is_marked_at_the_first_revision_and_upgraded(self, tmp_path, models_schema):
+    def test_is_upgraded_to_the_latest_schema(self, tmp_path, models_schema):
         engine = sqlite_engine(tmp_path / "old.db")
         make_old_style_database(engine)
 
         upgrade_database(engine)
 
         assert schema(engine) == models_schema
-        assert revision(engine) == FIRST_REVISION
+        assert revision(engine) != FIRST_REVISION
 
-    def test_keeps_existing_data(self, tmp_path):
+    def test_keeps_existing_alerts_as_content_alerts(self, tmp_path):
         engine = sqlite_engine(tmp_path / "old.db")
         make_old_style_database(engine)
 
         upgrade_database(engine)
 
         with engine.connect() as connection:
-            count = connection.execute(text("select packet_count from alerts where id='a1'")).scalar()
-        assert count == 3
+            row = connection.execute(
+                text("select packet_count, detector_kind, evidence from alerts where id='a1'")
+            ).one()
+        assert tuple(row) == (3, "content", None)
+
+    def test_existing_rules_become_content_rules(self, tmp_path):
+        engine = sqlite_engine(tmp_path / "old.db")
+        make_old_style_database(engine)
+
+        upgrade_database(engine)
+
+        with engine.connect() as connection:
+            kinds = {kind for (kind,) in connection.execute(text("select kind from signatures"))}
+        assert kinds == {"content"}

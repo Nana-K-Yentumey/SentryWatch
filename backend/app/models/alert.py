@@ -5,7 +5,7 @@ Alerts are generated when network traffic matches a signature.
 They contain details about the matched traffic and the triggering signature.
 """
 
-from sqlalchemy import Column, Integer, String, Text, DateTime, ForeignKey, Enum
+from sqlalchemy import JSON, Column, Integer, String, Text, DateTime, ForeignKey, Enum
 from sqlalchemy.orm import relationship
 from datetime import datetime, timezone
 from typing import Optional
@@ -33,6 +33,9 @@ class Alert(Base, IDMixin, TimestampMixin):
         status: Current status of the alert
         timestamp: When the suspicious traffic was detected
         packet_count: Number of packets matching this pattern
+        detector_kind: "content" or "behaviour", from the detector that fired
+        attck_ids: MITRE ATT&CK technique IDs the detector looks for
+        evidence: Why the detector fired, e.g. the ports a scan touched
     """
 
     __tablename__ = "alerts"
@@ -94,6 +97,15 @@ class Alert(Base, IDMixin, TimestampMixin):
 
     # Additional context
     raw_packet = Column(Text, nullable=True, doc="Hex dump of raw packet for forensics")
+    detector_kind = Column(
+        String(20),
+        default="content",
+        server_default="content",
+        nullable=False,
+        doc="Kind of detector that raised the alert",
+    )
+    attck_ids = Column(JSON, nullable=True, doc="MITRE ATT&CK technique IDs")
+    evidence = Column(JSON, nullable=True, doc="Why the detector fired")
 
     # Relationships
     signature = relationship("Signature", back_populates="alerts")
@@ -124,5 +136,8 @@ class Alert(Base, IDMixin, TimestampMixin):
             "status": self.status,
             "timestamp": self.timestamp.isoformat() if self.timestamp else None,  # type: ignore
             "packet_count": self.packet_count,
+            "detector_kind": self.detector_kind,
+            "attck_ids": self.attck_ids,
+            "evidence": self.evidence,
             "created_at": self.created_at.isoformat() if self.created_at else None,  # type: ignore
         }
