@@ -7,7 +7,7 @@ related to signature management.
 
 import re
 from datetime import datetime
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -85,6 +85,10 @@ class SignatureBase(BaseModel):
     reference: Optional[str] = Field(
         None, max_length=500, description="External reference (CVE, URL)"
     )
+    applies_to: Optional[Literal["http_request"]] = Field(
+        None,
+        description="http_request: check only HTTP requests, URL-decoded before matching",
+    )
 
     @field_validator("pattern")
     @classmethod
@@ -136,6 +140,7 @@ class SignatureUpdate(BaseModel):
     enabled: Optional[bool] = None
     category: Optional[str] = Field(None, max_length=100)
     reference: Optional[str] = Field(None, max_length=500)
+    applies_to: Optional[Literal["http_request"]] = None
 
     @field_validator("pattern")
     @classmethod

@@ -9,6 +9,7 @@ from typing import Optional, List
 from dataclasses import dataclass
 
 from app.models.signature import Signature
+from app.services.http_request import APPLIES_TO_HTTP_REQUEST, request_text_for_rules
 from app.services.parser import ParsedPacket
 from app.utils.ip_utils import ip_matches_pattern
 from app.utils.regex_utils import pattern_matches
@@ -122,8 +123,14 @@ class SignatureMatcher:
             return MatchResult(matched=False)
         match_details["dest_port"] = True
 
-        # 6. Check payload pattern
-        if not self._match_payload(packet.payload_text, signature.pattern):  # type: ignore
+        # 6. Check payload pattern. Rules for HTTP requests only look at
+        # request packets, and see them decoded.
+        payload = packet.payload_text
+        if signature.applies_to == APPLIES_TO_HTTP_REQUEST:
+            payload = request_text_for_rules(packet.payload_text)
+            if payload is None:
+                return MatchResult(matched=False)
+        if not self._match_payload(payload, signature.pattern):  # type: ignore
             return MatchResult(matched=False)
         match_details["payload"] = True
 

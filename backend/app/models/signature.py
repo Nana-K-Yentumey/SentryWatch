@@ -40,6 +40,8 @@ class Signature(Base, IDMixin, TimestampMixin):
             "behaviour" for a built-in behaviour detector, whose logic is in
             code and which can only be switched on or off
         params: For behaviour detectors, the thresholds they run with
+        applies_to: "http_request" for a rule that only checks HTTP
+            requests, decoded before matching; empty for raw payload matching
     """
 
     __tablename__ = "signatures"
@@ -115,6 +117,9 @@ class Signature(Base, IDMixin, TimestampMixin):
         doc="content (per-packet rule) or behaviour (built-in detector)",
     )
     params = Column(JSON, nullable=True, doc="Behaviour detector thresholds")
+    applies_to = Column(
+        String(20), nullable=True, doc="http_request: match decoded HTTP requests only"
+    )
 
     # Relationship to alerts
     alerts = relationship(
@@ -145,6 +150,7 @@ class Signature(Base, IDMixin, TimestampMixin):
             "reference": self.reference,
             "kind": self.kind,
             "params": self.params,
+            "applies_to": self.applies_to,
             "created_at": self.created_at.isoformat() if self.created_at else None,  # type: ignore
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,  # type: ignore
         }

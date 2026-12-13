@@ -44,3 +44,13 @@ class TestCreateSignatureFromDict:
         assert signature.severity == SeverityLevel.MEDIUM
         assert signature.enabled is True
         assert signature.pattern is None
+
+
+class TestAppliesTo:
+    def test_is_read_from_the_rule(self):
+        signature = create_signature_from_dict({"name": "Web", "applies_to": "http_request"})
+
+        assert signature.applies_to == "http_request"
+
+    def test_defaults_to_raw_matching(self):
+        assert create_signature_from_dict({"name": "Raw"}).applies_to is None
