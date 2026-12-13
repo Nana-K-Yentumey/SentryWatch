@@ -81,3 +81,23 @@ The scan and brute-force detectors need to know whether a TCP connection actuall
 **Why:** on the held-out recording, a second port scan (`port_scan_range`) started 15 s after the first, during the silent period, and produced no detection at all. The design intent was always that an ongoing incident keeps updating its alert, not that it goes quiet. Thresholds and windows are unchanged.
 
 **Effect on the held-out check:** the held-out recording had been scored once before this change ([behaviour-holdout.md](evaluation/behaviour-holdout.md) at commit `7da09a3`), so scores after this change are no longer on unseen data. Both sets of numbers are kept.
+
+### 2. Count ARP requests as host-sweep probes (2026-12-13)
+
+**Before:** the host sweep detector counted ICMP echo requests and TCP SYNs, so it only saw IP traffic.
+
+**After:** it also counts ARP requests ("who has 172.28.0.7?") as probes of the address asked about. The threshold, window and per-/24 grouping are unchanged: 10 or more distinct addresses in one /24 within 10 s.
+
+**Why:** on the development recording, `nmap` pinged 254 addresses, but only 4 ping packets reached the wire. A machine has to resolve a local address over ARP before it can send an IP packet to it, and addresses with no host never answer. So a sweep of the *local* subnet is visible almost only as ARP, whatever probe the tool is set to use. Both lab sweeps (ICMP and TCP SYN) were missed for this reason, and the ARP-only sweep is invisible by design.
+
+**Details:**
+
+- **Requests only:** replies are answers, not probes.
+- **Ignored requests:**
+  - *ARP probes*, whose sender address is `0.0.0.0`: a host checking that its own address is free before using it.
+  - *Gratuitous ARP*, where the sender asks for its own address: a host announcing itself.
+- **Content rules see no ARP:** they describe IP traffic, and a rule with protocol `any` would otherwise match every ARP packet.
+- **Spoofable, so never grounds for blocking:** an ARP request's sender address is no more trustworthy than a ping's. Host sweep detections already rest on unestablished traffic and are never grounds for blocking.
+- **Live capture needs a wider filter:** the live capture filter is `ip`, which drops ARP before it reaches the engine. It has to include ARP when the behaviour detectors move into the live engine.
+
+**Effect on the held-out check:** the held-out recording has already been scored, so this change is checked on seen data. Its numbers will be reported as such.
