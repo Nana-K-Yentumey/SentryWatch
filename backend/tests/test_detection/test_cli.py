@@ -208,14 +208,14 @@ class TestEngineOption:
         assert main(list(args)) == EXIT_OK
         return {json.loads(line)["rule"] for line in capsys.readouterr().out.splitlines()}
 
-    def test_v1_runs_the_per_packet_rules(self, scan_capture, repo_rules_dir, capsys):
+    def test_v1_runs_only_content_rules(self, scan_capture, repo_rules_dir, capsys):
         rules = self.rules_fired(
             capsys, "replay", str(scan_capture), "--rules-dir", str(repo_rules_dir),
             "--engine", "v1",
         )
 
-        assert "TCP SYN Scan Detection" in rules
-        assert "Port scan" not in rules
+        # The per-packet SYN rule is switched off, so v1 sees no scan at all.
+        assert rules == set()
 
     def test_v2_is_the_default_and_runs_behaviour_detectors(
         self, scan_capture, repo_rules_dir, capsys

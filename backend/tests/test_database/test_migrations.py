@@ -110,3 +110,29 @@ class TestOldStyleDatabase:
         with engine.connect() as connection:
             kinds = {kind for (kind,) in connection.execute(text("select kind from signatures"))}
         assert kinds == {"content"}
+
+
+class TestReplacedRules:
+    def test_are_switched_off_in_existing_databases(self, tmp_path):
+        engine = sqlite_engine(tmp_path / "old.db")
+        make_old_style_database(engine)
+
+        upgrade_database(engine)
+
+        with engine.connect() as connection:
+            enabled = dict(connection.execute(text("select name, enabled from signatures")).all())
+        assert enabled == {"ICMP Ping Sweep": 0, "XSS Attempt Detection": 1}
+
+    def test_are_switched_off_in_the_rule_files(self):
+        import json
+
+        from app.core.config import settings
+
+        rules = json.loads((settings.SIGNATURES_DIR / "default.json").read_text())["signatures"]
+        replaced = {r["name"]: r["enabled"] for r in rules if r.get("replaced_by")}
+
+        assert replaced == {
+            "ICMP Ping Sweep": False,
+            "TCP SYN Scan Detection": False,
+            "SSH Brute Force Attempt": False,
+        }

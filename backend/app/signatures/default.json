@@ -11,7 +11,7 @@
       "dest_port": null,
       "pattern": null,
       "severity": "low",
-      "enabled": true,
+      "enabled": false,
       "category": "reconnaissance",
       "reference": "https://attack.mitre.org/techniques/T1018/"
     },
@@ -27,7 +27,7 @@
       "tcp_flags": "S",
       "pattern": null,
       "severity": "medium",
-      "enabled": true,
+      "enabled": false,
       "category": "reconnaissance",
       "reference": "https://nmap.org/book/synscan.html"
     },
@@ -42,7 +42,7 @@
       "dest_port": "22",
       "pattern": null,
       "severity": "high",
-      "enabled": true,
+      "enabled": false,
       "category": "brute-force",
       "reference": "https://attack.mitre.org/techniques/T1110/"
     },
