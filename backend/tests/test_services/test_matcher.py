@@ -252,6 +252,37 @@ class TestMatchPacket:
         assert len(results) == 2
 
 
+class TestHttpRequestRules:
+    def sig(self, pattern):
+        return make_sig(protocol=ProtocolType.TCP, dest_port="8080", pattern=pattern,
+                        applies_to="http_request")
+
+    def request(self, text, dest_port=8080):
+        return make_packet(protocol="TCP", dest_port=dest_port, payload_text=text)
+
+    def test_matches_the_decoded_request(self):
+        packet = self.request("GET /search?q=%3Cscript%3E HTTP/1.1\r\n")
+
+        assert len(SignatureMatcher().match_packet(packet, [self.sig(r"<script")])) == 1
+
+    def test_raw_text_matching_would_have_missed_it(self):
+        raw_rule = make_sig(protocol=ProtocolType.TCP, dest_port="8080", pattern=r"<script")
+        packet = self.request("GET /search?q=%3Cscript%3E HTTP/1.1\r\n")
+
+        assert SignatureMatcher().match_packet(packet, [raw_rule]) == []
+
+    def test_ignores_packets_that_are_not_requests(self):
+        response = self.request("HTTP/1.1 200 OK\r\n\r\n<script>", dest_port=8080)
+
+        assert SignatureMatcher().match_packet(response, [self.sig(r"<script")]) == []
+
+    def test_other_rules_still_match_raw_text(self):
+        raw_rule = make_sig(protocol=ProtocolType.TCP, pattern=r"SSH-2\.0")
+        packet = self.request("SSH-2.0-OpenSSH_9.6", dest_port=22)
+
+        assert len(SignatureMatcher().match_packet(packet, [raw_rule])) == 1
+
+
 class TestArpPackets:
     def test_any_protocol_rule_does_not_match_arp(self):
         arp = make_packet(protocol="ARP", source_port=None, dest_port=None,

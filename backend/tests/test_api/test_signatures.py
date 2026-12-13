@@ -243,3 +243,22 @@ class TestTcpFlagsValidation:
         resp = client.put(f"/api/v1/signatures/{sample_signature.id}", json={"tcp_flags": "Q"})
 
         assert resp.status_code == 422
+
+
+class TestAppliesToValidation:
+    def test_http_request_is_accepted(self, client):
+        resp = client.post(
+            "/api/v1/signatures",
+            json={"name": "Web rule", "protocol": "tcp", "applies_to": "http_request"},
+        )
+
+        assert resp.status_code == 201
+        assert resp.json()["applies_to"] == "http_request"
+
+    def test_other_values_are_rejected(self, client):
+        resp = client.post(
+            "/api/v1/signatures",
+            json={"name": "Odd rule", "protocol": "tcp", "applies_to": "smtp"},
+        )
+
+        assert resp.status_code == 422
