@@ -1,19 +1,19 @@
 # Detection evaluation: baseline
 
-Generated 2026-12-12 21:41 UTC. Engine: v2, behaviour detectors and the content rules they don't replace, 12 enabled content rules.
+Generated 2026-12-13 01:36 UTC. Engine: v2, behaviour detectors and the content rules they don't replace, 12 enabled content rules.
 
 ## Summary
 
 | Measure | Result |
 |---|---|
-| Attack episodes detected (recall) | 5 of 12 (42%) |
-| Alerts raised | 25 |
-| Alerts that point at a real attack (precision) | 6 of 25 (24%) |
+| Attack episodes detected (recall) | 7 of 12 (58%) |
+| Alerts raised | 26 |
+| Alerts that point at a real attack (precision) | 7 of 26 (27%) |
 | False-positive alerts | 19 |
-| Median time to detect | 0.3 s |
-| Packets replayed | 9,017 (7,645 IP) |
-| Per-packet detections | 375 |
-| Replay throughput | 1,736 packets/s |
+| Median time to detect | 0.2 s |
+| Packets replayed | 9,017 (9,017 IP or ARP) |
+| Per-packet detections | 377 |
+| Replay throughput | 1,632 packets/s |
 
 ## Attack episodes
 
@@ -22,8 +22,8 @@ Generated 2026-12-12 21:41 UTC. Engine: v2, behaviour detectors and the content 
 | 1 | `port_scan_fast` | T1046 | — | yes | 0.2 s | Port scan |
 | 2 | `service_scan` | T1046 | — | yes | 26.7 s | Nmap Service Detection |
 | 3 | `port_scan_slow` | T1046 | low and slow: stays under per-second rate thresholds | **no** | — | — |
-| 4 | `host_sweep_icmp` | T1018 | — | **no** | — | — |
-| 5 | `host_sweep_arp` | T1018 | ARP only: no IP packets for an IP-based IDS to inspect | **no** | — | — |
+| 4 | `host_sweep_icmp` | T1018 | — | yes | 0.0 s | Host sweep |
+| 5 | `host_sweep_arp` | T1018 | ARP only: no IP packets for an IP-based IDS to inspect | yes | 0.1 s | Host sweep |
 | 6 | `ssh_bruteforce` | T1110.001 | — | **no** | — | — |
 | 7 | `ftp_bruteforce` | T1110.001 | — | yes | 0.3 s | Brute force, FTP Login Attempt |
 | 8 | `web_login_bruteforce` | T1110.001 | — | **no** | — | — |
@@ -47,6 +47,7 @@ Generated 2026-12-12 21:41 UTC. Engine: v2, behaviour detectors and the content 
 | Port scan | T1046 | 1 | 1 | 0 |
 | Shell Command Injection | T1190 | 1 | 0 | 1 |
 | XSS Attempt Detection | T1190 | 1 | 0 | 1 |
+| Host sweep | T1018 | 1 | 1 | 0 |
 | Brute force | T1110.001 | 1 | 1 | 0 |
 
 ## False positives by reason
