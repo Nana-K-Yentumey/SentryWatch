@@ -69,3 +69,12 @@ One dated entry per decision or discovery. Newest at the bottom.
 
 - `AUTO_BLOCK_CRITICAL` now defaults to `false`. The live-engine replay showed that blocking on a single critical match blocked the benign host (SQL-word false positive) and the attacker early (command-injection false positive on an `nmap` probe). The block then hid the rest of the attack, because blocked sources aren't inspected.
 - Blocking can still be switched on. Making it safe is separate work: block only on evidence a spoofed source can't produce (established connections), keep an allowlist, make blocks expire, and keep inspecting blocked sources instead of going blind to them.
+
+## 2026-12-13 — TCP flag matching
+
+- **The 3 failing tests, explained:** commit `09bc637` changed flag matching from "the rule's flags are present" to "the flags are exactly equal", but left the tests and the docstring describing the old behaviour.
+- **Neither behaviour was right:**
+  - *"Present"* made a SYN rule fire on every SYN-ACK reply, so servers answering connections looked like scanners.
+  - *"Exactly equal" as a string* made an empty setting match nothing, and let an ECN-capable SYN (`SEC`) slip past a SYN rule.
+- **New rule:** flags match exactly as a set, ignoring the ECN flags E and C. An empty setting matches anything, and a trailing `+` (as in Suricata) means "at least these flags". The API now rejects settings that can't match, such as `SYN` or a lowercase `s`.
+- **Result:** the full test suite passes on this branch for the first time since the repository was cloned.
