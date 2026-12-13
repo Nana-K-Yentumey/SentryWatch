@@ -78,3 +78,11 @@ One dated entry per decision or discovery. Newest at the bottom.
   - *"Exactly equal" as a string* made an empty setting match nothing, and let an ECN-capable SYN (`SEC`) slip past a SYN rule.
 - **New rule:** flags match exactly as a set, ignoring the ECN flags E and C. An empty setting matches anything, and a trailing `+` (as in Suricata) means "at least these flags". The API now rejects settings that can't match, such as `SYN` or a lowercase `s`.
 - **Result:** the full test suite passes on this branch for the first time since the repository was cloned.
+
+## 2026-12-13 — Dashboard for behaviour detection
+
+- **Signatures page:** behaviour detectors are marked as built-in. The Match column states their thresholds in plain words ("10+ connections in 60 s, ports 21, 22, 23, 3389"), and Details opens a read-only view with the parameters and an ATT&CK link. Edit and Delete aren't offered for detectors; the on/off switch works as for any rule.
+- **Alert page:** shows whether a per-packet rule or a behaviour detector raised the alert, links ATT&CK techniques, and shows a behaviour alert's evidence. The payload panel is hidden for behaviour alerts, because it held only the last packet of the pattern ("[No payload]" for an ARP sweep), which explains nothing.
+- **System page:** connections tracked, connections evicted because the table was full, and alert log write failures, next to the queue-full drop count.
+- **How it was checked:** there is no frontend test framework. Each commit was linted and built, and the pages were checked in a browser against a backend serving alerts from the baseline recording replayed through the live engine.
+- **Gotcha:** environment variables set inline through `cmd /c "set X=... && ..."` didn't reach the server process. The backend silently opened the default `data/ids.db`, so the alert list was empty. A small `.cmd` script that sets the variables works.
