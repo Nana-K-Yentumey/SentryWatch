@@ -86,3 +86,18 @@ One dated entry per decision or discovery. Newest at the bottom.
 - **System page:** connections tracked, connections evicted because the table was full, and alert log write failures, next to the queue-full drop count.
 - **How it was checked:** there is no frontend test framework. Each commit was linted and built, and the pages were checked in a browser against a backend serving alerts from the baseline recording replayed through the live engine.
 - **Gotcha:** environment variables set inline through `cmd /c "set X=... && ..."` didn't reach the server process. The backend silently opened the default `data/ids.db`, so the alert list was empty. A small `.cmd` script that sets the variables works.
+
+## 2026-12-13 — Content rules
+
+- **Checked before writing it down:** issue #10 claimed the web rules match server responses. Counting matches in both recordings showed every one was client traffic to port 8080, because the destination-port limit already excludes responses. The issue was corrected, with a comment.
+- **Held-out web recording first:** web attacks using different payloads, encodings and evasions, plus harmless look-alike searches the standard run doesn't use, were recorded and left unscored before any rule changed. The planned changes, with their exact patterns, were committed next. One limitation is stated in the plan: the same person wrote the held-out attacks and the patterns.
+- **One change during the build, before scoring:** the planned command-injection pattern would have matched `?a=1&id=5`, an ordinary query string with a parameter named like a Unix command. A command name followed by `=` no longer counts.
+- **Built:**
+  - Web rules check only HTTP requests, URL-decoded twice, with SQL comments treated as spaces.
+  - Their patterns match attack structure instead of keywords.
+  - The port-only rules are opt-in policy checks.
+  - Every rule declares its ATT&CK techniques. The evaluation now uses them, replacing its separate table, and dashboard and log alerts carry them.
+  - Migrations update existing databases, but only built-in rules still at their original default pattern.
+- **Results:** zero false positives on all three recordings. Attacks detected: 9 of 12, 4 of 6, and 5 of 5 held-out web. Every hand-written held-out web request (15 of 15) was caught by the right rule.
+- **The finding the headline hides:** per request, the rules matched only 43 of about 163 tampered `sqlmap` requests. The episode counts as detected only because the tool sends so many. The patterns were not tuned against those held-out requests; improving them needs a fresh held-out recording.
+- **Process slip:** I committed once with a failing test, because my command chain didn't stop when a test failed. I fixed it before pushing and switched to a commit helper that refuses to commit unless every test passes.
