@@ -54,3 +54,13 @@ One dated entry per decision or discovery. Newest at the bottom.
   - A test's tenth "target" was the attacker's own address, which is gratuitous ARP and rightly ignored.
   - Rebase-merging gives commits new IDs, so a document had referenced a commit that no longer exists on `main`. References in documents should use IDs from `main`.
 - **For live capture:** the default capture filter `ip` drops ARP before the engine sees it, so it has to include ARP when the behaviour detectors go live.
+
+## 2026-12-13 — Behaviour detectors in the live engine
+
+- **Migrations at start-up:** the app created tables with `create_all`, which never alters existing tables, so schema changes couldn't reach existing databases. Start-up now runs `alembic upgrade head`. First checked that the existing migration builds exactly the same schema as the models, so a database made by `create_all` can be marked at that revision and upgraded.
+- **Detector rows:** the three behaviour detectors are stored as rules of kind `behaviour`, so they can be listed and switched on or off. Their logic stays in code, and the API refuses any other change. The matcher loads only `content` rules: a behaviour row has no pattern or ports, so the matcher would treat it as a rule matching every packet.
+- **Commit order:** the per-packet rules were switched off only after the detectors ran live, in a separate migration. The pull request is never in a state where live capture has no scan, sweep or brute-force detection.
+- **Local packets:** the engine used to drop every packet sent by its own machine before inspecting it. On an attacked server that includes the server's half of every handshake, so brute force could never be detected. The connection tracker now sees all packets; the machine's own traffic still never raises an alert.
+- **JSON Lines alert log:** `data/alerts.jsonl`, with field names modelled on Suricata's `eve.json`. One line per new alert; write failures are counted, not raised.
+- **Test isolation:** the API test client was running app start-up against the real `data/ids.db`, and engine tests were writing to the real alert log. Both now use temporary locations.
+- **End-to-end check:** replaying the baseline recording through the live engine, as if it ran on the victim, gave exactly v2's behaviour alerts (port scan, host sweep, FTP brute force), **but only with automatic blocking off.** With the default settings, a benign menu search tripped the "critical" SQL rule and the benign host was blocked. An early nmap probe tripped the command-injection rule and the attacker was blocked, and because the engine ignores packets from blocked addresses, it missed the sweep and brute force that followed. Recorded for the safe-blocking work.
