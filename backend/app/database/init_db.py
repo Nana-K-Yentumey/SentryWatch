@@ -11,6 +11,7 @@ from app.database.base import Base
 from app.database.session import engine, SessionLocal
 from app.core.logging import ids_logger
 from app.core.config import settings
+from app.database.migrations import upgrade_database
 
 
 def create_tables() -> None:
@@ -61,8 +62,8 @@ def init_database() -> None:
     """
     Initialize the database.
 
-    Creates the database directory if needed, creates tables,
-    and performs any necessary initial setup.
+    Creates the database directory if needed, brings the schema up to date
+    with the Alembic migrations, and seeds the default user and rules.
     """
     # Ensure data directory exists
     data_dir = Path("data")
@@ -70,8 +71,7 @@ def init_database() -> None:
 
     ids_logger.info("Initializing database...")
 
-    # Create all tables
-    create_tables()
+    upgrade_database(engine)
 
     # Log existing tables
     tables = get_table_names()

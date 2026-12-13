@@ -180,7 +180,12 @@ def client(
     db_session: Session,
     mock_detector: MockDetectionEngine,
     auth_headers: dict,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> Generator[TestClient, None, None]:
+    # The app's start-up would otherwise migrate and seed the real database
+    # file; tests use the in-memory session below instead.
+    monkeypatch.setattr("app.main.init_database", lambda: None)
+
     def override_get_database():
         yield db_session
 
