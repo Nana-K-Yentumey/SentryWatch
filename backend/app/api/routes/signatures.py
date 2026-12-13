@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_database, Pagination
-from app.models.signature import Signature
+from app.models.signature import KIND_BEHAVIOUR, Signature
 from app.core.enums import SeverityLevel, ProtocolType
 from app.schemas.signature import (
     SignatureCreate,
@@ -21,6 +21,11 @@ from app.api.deps import get_detector
 from app.core.logging import ids_logger
 
 router = APIRouter()
+
+BEHAVIOUR_READ_ONLY = (
+    "This is a built-in behaviour detector: it can be switched on or off, but "
+    "its logic and thresholds are set in code (see docs/DETECTIONS.md)"
+)
 
 
 @router.get(
@@ -214,6 +219,7 @@ def update_signature(
     Raises:
         404: Signature not found
         400: Duplicate name
+        409: A behaviour detector field other than enabled was changed
     """
     signature = db.query(Signature).filter(Signature.id == signature_id).first()
     if not signature:
@@ -222,8 +228,14 @@ def update_signature(
             detail=f"Signature with ID {signature_id} not found",
         )
 
-    # Check for duplicate name if name is being changed
     update_data = signature_data.model_dump(exclude_unset=True)
+    if signature.kind == KIND_BEHAVIOUR and set(update_data) - {"enabled"}:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=BEHAVIOUR_READ_ONLY,
+        )
+
+    # Check for duplicate name if name is being changed
     if "name" in update_data and update_data["name"] != signature.name:
         existing = (
             db.query(Signature).filter(Signature.name == update_data["name"]).first()
@@ -270,12 +282,18 @@ def delete_signature(signature_id: str, db: Session = Depends(get_database)):
 
     Raises:
         404: Signature not found
+        409: Signature is a behaviour detector
     """
     signature = db.query(Signature).filter(Signature.id == signature_id).first()
     if not signature:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Signature with ID {signature_id} not found",
+        )
+    if signature.kind == KIND_BEHAVIOUR:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=BEHAVIOUR_READ_ONLY,
         )
 
     name = signature.name

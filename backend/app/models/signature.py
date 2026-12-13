@@ -5,11 +5,15 @@ Signatures define patterns to match against network traffic.
 Each signature contains matching criteria and metadata about the threat.
 """
 
-from sqlalchemy import Column, String, Boolean, Text, Enum
+from sqlalchemy import JSON, Column, String, Boolean, Text, Enum
 from sqlalchemy.orm import relationship
 
 from app.database.base import Base, TimestampMixin, IDMixin
 from app.core.enums import SeverityLevel, ProtocolType
+
+
+KIND_CONTENT = "content"
+KIND_BEHAVIOUR = "behaviour"
 
 
 class Signature(Base, IDMixin, TimestampMixin):
@@ -32,6 +36,10 @@ class Signature(Base, IDMixin, TimestampMixin):
         enabled: Whether the signature is active
         category: Category/type of threat (e.g., "scan", "exploit")
         reference: External reference (CVE, URL, etc.)
+        kind: "content" for a per-packet rule the matcher checks, or
+            "behaviour" for a built-in behaviour detector, whose logic is in
+            code and which can only be switched on or off
+        params: For behaviour detectors, the thresholds they run with
     """
 
     __tablename__ = "signatures"
@@ -98,6 +106,15 @@ class Signature(Base, IDMixin, TimestampMixin):
         doc="Threat category (e.g., scan, exploit, malware)",
     )
     reference = Column(String(500), nullable=True, doc="External reference (CVE, URL)")
+    kind = Column(
+        String(20),
+        default=KIND_CONTENT,
+        server_default=KIND_CONTENT,
+        nullable=False,
+        index=True,
+        doc="content (per-packet rule) or behaviour (built-in detector)",
+    )
+    params = Column(JSON, nullable=True, doc="Behaviour detector thresholds")
 
     # Relationship to alerts
     alerts = relationship(
@@ -126,6 +143,8 @@ class Signature(Base, IDMixin, TimestampMixin):
             "enabled": self.enabled,
             "category": self.category,
             "reference": self.reference,
+            "kind": self.kind,
+            "params": self.params,
             "created_at": self.created_at.isoformat() if self.created_at else None,  # type: ignore
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,  # type: ignore
         }

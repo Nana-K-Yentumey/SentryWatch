@@ -9,8 +9,8 @@ and their reasoning are documented in docs/DETECTIONS.md.
 """
 
 import ipaddress
-from dataclasses import dataclass
-from typing import Optional
+from dataclasses import asdict, dataclass
+from typing import Any, Optional
 
 from app.detection.connections import ConnectionEvent, ConnectionTable, EventKind
 from app.detection.models import Detection
@@ -53,6 +53,13 @@ class PortScanDetector:
 
     RULE = "Port scan"
     ATTCK_IDS = ("T1046",)
+    SEVERITY = "medium"
+    CATEGORY = "reconnaissance"
+    PROTOCOL = "tcp"
+    DESCRIPTION = (
+        "Many TCP ports tried on one host in a short time, mostly without "
+        "completing a connection."
+    )
 
     def __init__(self, config: PortScanConfig = PortScanConfig()):
         self._config = config
@@ -81,8 +88,8 @@ class PortScanDetector:
             timestamp=event.timestamp,
             detector=DETECTOR_KIND,
             rule=self.RULE,
-            category="reconnaissance",
-            severity="medium",
+            category=self.CATEGORY,
+            severity=self.SEVERITY,
             protocol="TCP",
             src_ip=event.client,
             src_port=None,
@@ -109,6 +116,13 @@ class HostSweepDetector:
 
     RULE = "Host sweep"
     ATTCK_IDS = ("T1018",)
+    SEVERITY = "medium"
+    CATEGORY = "reconnaissance"
+    PROTOCOL = "any"
+    DESCRIPTION = (
+        "Many hosts in one /24 network probed by pings, connection attempts "
+        "or ARP requests in a short time."
+    )
 
     def __init__(self, config: HostSweepConfig = HostSweepConfig()):
         self._config = config
@@ -131,8 +145,8 @@ class HostSweepDetector:
             timestamp=timestamp,
             detector=DETECTOR_KIND,
             rule=self.RULE,
-            category="reconnaissance",
-            severity="medium",
+            category=self.CATEGORY,
+            severity=self.SEVERITY,
             protocol=protocol,
             src_ip=source,
             src_port=None,
@@ -153,6 +167,13 @@ class BruteForceDetector:
 
     RULE = "Brute force"
     ATTCK_IDS = ("T1110.001",)
+    SEVERITY = "high"
+    CATEGORY = "brute-force"
+    PROTOCOL = "tcp"
+    DESCRIPTION = (
+        "Many completed connections to one login service (FTP, SSH, Telnet, "
+        "RDP) in a short time."
+    )
 
     def __init__(self, config: BruteForceConfig = BruteForceConfig()):
         self._config = config
@@ -175,8 +196,8 @@ class BruteForceDetector:
             timestamp=event.timestamp,
             detector=DETECTOR_KIND,
             rule=self.RULE,
-            category="brute-force",
-            severity="high",
+            category=self.CATEGORY,
+            severity=self.SEVERITY,
             protocol="TCP",
             src_ip=event.client,
             src_port=None,
@@ -241,6 +262,54 @@ class BehaviourDetector:
                     )
                 )
         return [detection for detection in found if detection is not None]
+
+
+@dataclass(frozen=True)
+class BehaviourRule:
+    """
+    How a behaviour detector is described to people and stored as a rule.
+
+    Attributes:
+        name: Rule name; detections use it as their rule
+        description: What the detector looks for
+        protocol: "tcp" or "any"
+        severity: Severity of its detections
+        category: Threat category
+        attck_ids: MITRE ATT&CK technique IDs it looks for
+        params: The thresholds it runs with
+    """
+
+    name: str
+    description: str
+    protocol: str
+    severity: str
+    category: str
+    attck_ids: tuple[str, ...]
+    params: dict[str, Any]
+
+
+def behaviour_rules() -> list[BehaviourRule]:
+    """Describe each behaviour detector with its default thresholds."""
+    detectors: list[tuple[Any, Any]] = [
+        (PortScanDetector, PortScanConfig()),
+        (HostSweepDetector, HostSweepConfig()),
+        (BruteForceDetector, BruteForceConfig()),
+    ]
+    return [
+        BehaviourRule(
+            name=detector.RULE,
+            description=detector.DESCRIPTION,
+            protocol=detector.PROTOCOL,
+            severity=detector.SEVERITY,
+            category=detector.CATEGORY,
+            attck_ids=detector.ATTCK_IDS,
+            params={
+                key: sorted(value) if isinstance(value, frozenset) else value
+                for key, value in asdict(config).items()
+            },
+        )
+        for detector, config in detectors
+    ]
 
 
 def _is_arp_probe_of_another_host(packet: ParsedPacket) -> bool:

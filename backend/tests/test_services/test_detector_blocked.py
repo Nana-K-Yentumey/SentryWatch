@@ -220,3 +220,21 @@ class TestLocalIpFilter:
         assert len(results) == 1
         assert detector._stats.packets_processed == 1
         assert detector._stats.packets_dropped_local == 0
+
+
+class TestContentRulesOnly:
+    def test_behaviour_rows_are_not_loaded_into_the_matcher(
+        self, detector: DetectionEngine, db_session: Session, signature: Signature
+    ):
+        from app.models.signature import KIND_BEHAVIOUR
+
+        db_session.add(Signature(
+            name="Port scan", protocol=ProtocolType.TCP, severity=SeverityLevel.MEDIUM,
+            enabled=True, kind=KIND_BEHAVIOUR,
+        ))
+        db_session.commit()
+
+        loaded = detector.load_signatures(db_session)
+
+        assert loaded == 1
+        assert [s.name for s in detector._signatures] == ["TCP Anything"]

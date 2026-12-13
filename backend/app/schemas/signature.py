@@ -6,7 +6,7 @@ related to signature management.
 """
 
 from pydantic import BaseModel, Field, field_validator
-from typing import Optional
+from typing import Any, Optional
 from datetime import datetime
 
 from app.core.enums import SeverityLevel, ProtocolType
@@ -122,6 +122,12 @@ class SignatureResponse(SignatureBase):
     """
 
     id: str = Field(..., description="Unique signature ID")
+    kind: str = Field(
+        "content", description="content (per-packet rule) or behaviour (built-in detector)"
+    )
+    params: Optional[dict[str, Any]] = Field(
+        None, description="Thresholds a behaviour detector runs with"
+    )
     created_at: datetime = Field(..., description="Creation timestamp")
     updated_at: datetime = Field(..., description="Last update timestamp")
 

@@ -17,7 +17,7 @@ from app.core.enums import SeverityLevel
 from app.core.logging import ids_logger
 from app.database.session import get_session
 from app.models.blocked_ip import BlockedIP
-from app.models.signature import Signature
+from app.models.signature import KIND_CONTENT, Signature
 from app.services.alert_manager import AlertManager
 from app.services.matcher import MatchResult, SignatureMatcher
 from app.services.parser import PacketParser
@@ -99,7 +99,10 @@ class DetectionEngine:
 
     def load_signatures(self, db: Session) -> int:
         """
-        Load enabled signatures from database.
+        Load the enabled content rules from the database.
+
+        Behaviour detector rows are left out: they have no pattern or ports,
+        so the matcher would treat each one as a rule matching every packet.
 
         Args:
             db: Database session
@@ -108,7 +111,11 @@ class DetectionEngine:
             int: Number of signatures loaded
         """
         with self._signatures_lock:
-            self._signatures = db.query(Signature).filter(Signature.enabled).all()
+            self._signatures = (
+                db.query(Signature)
+                .filter(Signature.enabled, Signature.kind == KIND_CONTENT)
+                .all()
+            )
             count = len(self._signatures)
 
         ids_logger.info(f"Loaded {count} signatures for detection")

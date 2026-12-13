@@ -1,3 +1,4 @@
+import pytest
 from fastapi.testclient import TestClient
 
 
@@ -157,3 +158,61 @@ class TestToggleSignature:
     def test_toggle_not_found(self, client: TestClient):
         resp = client.post("/api/v1/signatures/999/toggle")
         assert resp.status_code == 404
+
+
+@pytest.fixture
+def behaviour_signature(db_session):
+    from app.core.enums import ProtocolType, SeverityLevel
+    from app.models.signature import KIND_BEHAVIOUR, Signature
+
+    sig = Signature(
+        name="Port scan", protocol=ProtocolType.TCP, severity=SeverityLevel.MEDIUM,
+        enabled=True, kind=KIND_BEHAVIOUR, params={"min_ports": 15},
+    )
+    db_session.add(sig)
+    db_session.commit()
+    return sig
+
+
+class TestBehaviourDetectorRows:
+    def test_listed_with_kind_and_params(self, client, behaviour_signature):
+        resp = client.get(f"/api/v1/signatures/{behaviour_signature.id}")
+
+        assert resp.status_code == 200
+        assert resp.json()["kind"] == "behaviour"
+        assert resp.json()["params"] == {"min_ports": 15}
+
+    def test_content_rules_report_content_kind(self, client, sample_signature):
+        resp = client.get(f"/api/v1/signatures/{sample_signature.id}")
+
+        assert resp.json()["kind"] == "content"
+        assert resp.json()["params"] is None
+
+    def test_can_be_switched_off_by_update(self, client, behaviour_signature):
+        resp = client.put(
+            f"/api/v1/signatures/{behaviour_signature.id}", json={"enabled": False}
+        )
+
+        assert resp.status_code == 200
+        assert resp.json()["enabled"] is False
+
+    def test_can_be_toggled(self, client, behaviour_signature):
+        resp = client.post(f"/api/v1/signatures/{behaviour_signature.id}/toggle")
+
+        assert resp.status_code == 200
+        assert resp.json()["enabled"] is False
+
+    @pytest.mark.parametrize(
+        "change", [{"name": "Renamed"}, {"pattern": "x"}, {"severity": "low", "enabled": True}]
+    )
+    def test_other_changes_are_refused(self, client, behaviour_signature, change):
+        resp = client.put(f"/api/v1/signatures/{behaviour_signature.id}", json=change)
+
+        assert resp.status_code == 409
+        assert "behaviour detector" in resp.json()["detail"]
+
+    def test_cannot_be_deleted(self, client, behaviour_signature, db_session):
+        resp = client.delete(f"/api/v1/signatures/{behaviour_signature.id}")
+
+        assert resp.status_code == 409
+        assert db_session.get(type(behaviour_signature), behaviour_signature.id) is not None
