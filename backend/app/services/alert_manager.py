@@ -13,6 +13,7 @@ from app.models.alert import Alert
 from app.models.signature import Signature
 from app.core.enums import SeverityLevel, AlertStatus
 from app.detection.models import Detection
+from app.services.alert_log import AlertLog
 from app.services.parser import ParsedPacket, PacketParser
 from app.core.logging import ids_logger
 
@@ -31,9 +32,20 @@ class AlertManager:
     # Maximum payload snippet length to store
     MAX_SNIPPET_LENGTH = 500
 
-    def __init__(self, parser: Optional[PacketParser] = None):
-        """Initialize the alert manager."""
+    def __init__(
+        self,
+        parser: Optional[PacketParser] = None,
+        alert_log: Optional[AlertLog] = None,
+    ):
+        """
+        Initialize the alert manager.
+
+        Args:
+            parser: Packet parser (default: new instance)
+            alert_log: Where to also write each new alert, if anywhere
+        """
         self.parser = parser or PacketParser()
+        self.alert_log = alert_log
         ids_logger.debug("AlertManager initialized")
 
     def create_alert(
@@ -94,6 +106,8 @@ class AlertManager:
 
         db.add(alert)
         db.flush()  # Get the ID without committing
+        if self.alert_log is not None:
+            self.alert_log.write(alert, signature)
 
         ids_logger.info(
             f"Alert created: {signature.name} ({packet.source_ip} -> {packet.dest_ip})"

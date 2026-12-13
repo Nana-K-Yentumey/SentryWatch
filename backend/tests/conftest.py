@@ -146,6 +146,14 @@ def mock_detector() -> MockDetectionEngine:
 
 
 @pytest.fixture(autouse=True)
+def _isolate_alert_log(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
+    """Keep engines built in tests from appending to the real alert log."""
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "ALERT_LOG_FILE", str(tmp_path / "alerts.jsonl"))
+
+
+@pytest.fixture(autouse=True)
 def _patch_permissions(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(
         "app.core.permissions.verify_capture_permissions",

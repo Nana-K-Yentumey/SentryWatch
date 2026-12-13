@@ -53,6 +53,8 @@ class Settings(BaseSettings):
 
     # Alert settings
     ALERT_RETENTION_DAYS: int = 30
+    # Each new alert is also appended here as one JSON line; empty disables
+    ALERT_LOG_FILE: str = "data/alerts.jsonl"
 
     # Firewall (UFW) settings
     UFW_ENABLED: bool = True

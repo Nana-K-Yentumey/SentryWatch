@@ -8,6 +8,7 @@ This is the main service that coordinates all components.
 import queue
 import threading
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Optional
 
 from sqlalchemy.orm import Session
@@ -19,6 +20,7 @@ from app.database.session import get_session
 from app.models.blocked_ip import BlockedIP
 from app.detection.behaviour import BehaviourDetector
 from app.models.signature import KIND_BEHAVIOUR, KIND_CONTENT, Signature
+from app.services.alert_log import AlertLog
 from app.services.alert_manager import AlertManager
 from app.services.matcher import MatchResult, SignatureMatcher
 from app.services.parser import PacketParser
@@ -66,7 +68,7 @@ class DetectionEngine:
         self.sniffer = sniffer or PacketSniffer()
         self.parser = parser or PacketParser()
         self.matcher = matcher or SignatureMatcher()
-        self.alert_manager = alert_manager or AlertManager()
+        self.alert_manager = alert_manager or AlertManager(alert_log=_configured_alert_log())
 
         self.is_running = False
         self._signatures: list[Signature] = []
@@ -551,7 +553,15 @@ class DetectionEngine:
             "queue_size": self._packet_queue.qsize(),
             "connections_tracked": len(self.behaviour.connections),
             "connection_evictions": self.behaviour.connections.evictions,
+            "alert_log_failures": (
+                self.alert_manager.alert_log.failures if self.alert_manager.alert_log else 0
+            ),
         }
+
+
+def _configured_alert_log() -> Optional[AlertLog]:
+    """The JSON Lines alert log from settings, or None if it is switched off."""
+    return AlertLog(Path(settings.ALERT_LOG_FILE)) if settings.ALERT_LOG_FILE else None
 
 
 class DetectionStats:
