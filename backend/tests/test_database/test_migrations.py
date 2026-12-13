@@ -151,3 +151,54 @@ class TestBuiltInTechniques:
                 text("select attck_ids from signatures where name='XSS Attempt Detection'")
             ).scalar()
         assert json.loads(ids) == ["T1190"]
+
+
+def load_migration(name: str):
+    import importlib.util
+
+    path = Path(ALEMBIC_INI).parent / "alembic" / "versions" / name
+    spec = importlib.util.spec_from_file_location(path.stem, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class TestBuiltInWebRules:
+    def test_unedited_rules_get_the_new_patterns(self, tmp_path):
+        patterns = load_migration("a8e4c2f5b713_update_builtin_web_rules.py").PATTERNS
+        original, updated = patterns["SQL Injection Attempt"]
+        engine = sqlite_engine(tmp_path / "old.db")
+        make_old_style_database(engine)
+        with engine.begin() as connection:
+            connection.execute(
+                text("insert into signatures (id, name, protocol, severity, enabled, pattern, "
+                     "created_at, updated_at) values ('s3', 'SQL Injection Attempt', 'TCP', "
+                     "'CRITICAL', 1, :p, '2026-01-01', '2026-01-01')"),
+                {"p": original},
+            )
+
+        upgrade_database(engine)
+
+        with engine.connect() as connection:
+            row = connection.execute(
+                text("select pattern, applies_to from signatures where id='s3'")
+            ).one()
+        assert tuple(row) == (updated, "http_request")
+
+    def test_edited_rules_are_left_alone(self, tmp_path):
+        engine = sqlite_engine(tmp_path / "old.db")
+        make_old_style_database(engine)
+        with engine.begin() as connection:
+            connection.execute(text(
+                "insert into signatures (id, name, protocol, severity, enabled, pattern, "
+                "created_at, updated_at) values ('s3', 'SQL Injection Attempt', 'TCP', "
+                "'CRITICAL', 1, 'my own pattern', '2026-01-01', '2026-01-01')"
+            ))
+
+        upgrade_database(engine)
+
+        with engine.connect() as connection:
+            row = connection.execute(
+                text("select pattern, applies_to from signatures where id='s3'")
+            ).one()
+        assert tuple(row) == ("my own pattern", None)

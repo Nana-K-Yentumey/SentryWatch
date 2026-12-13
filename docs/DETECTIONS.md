@@ -163,3 +163,13 @@ Each rule file entry gets `attck_ids`. The live engine stores them on alerts, th
 - **Each packet is checked on its own:** a request split across TCP segments, or a form body sent in a later packet, is only checked for the part in the request packet.
 - **HTTPS is invisible.** Payload rules see nothing in encrypted traffic.
 - **Some encodings still get through:** for example `%u` Unicode escapes, overlong UTF-8, and HTML entities.
+
+## Changes to the plan
+
+### 1. Command names followed by `=` don't count (2026-12-13, during the build, before scoring)
+
+**Before:** the planned command-injection pattern treated `&` as a command separator, so a normal query string like `?a=1&id=5` would match: `&`, then `id`, a Unix command name.
+
+**After:** a command name followed by `=` doesn't count, because there it is a parameter name. The pattern gains `(?!\s*=)` after the command name.
+
+**Why:** found while reviewing the pattern before building it, not from any recording's results. Neither lab recording contains such a query string, so evaluation would never have shown it.
