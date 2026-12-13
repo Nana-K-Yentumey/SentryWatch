@@ -17,7 +17,8 @@ from app.core.enums import SeverityLevel
 from app.core.logging import ids_logger
 from app.database.session import get_session
 from app.models.blocked_ip import BlockedIP
-from app.models.signature import KIND_CONTENT, Signature
+from app.detection.behaviour import BehaviourDetector
+from app.models.signature import KIND_BEHAVIOUR, KIND_CONTENT, Signature
 from app.services.alert_manager import AlertManager
 from app.services.matcher import MatchResult, SignatureMatcher
 from app.services.parser import PacketParser
@@ -69,7 +70,10 @@ class DetectionEngine:
 
         self.is_running = False
         self._signatures: list[Signature] = []
+        # Rows for the behaviour detectors that are switched on, by rule name
+        self._behaviour_rows: dict[str, Signature] = {}
         self._signatures_lock = threading.Lock()
+        self.behaviour = BehaviourDetector()
         self._stats = DetectionStats()
 
         # In-memory set of this machine's own IPs.  Packets whose source
@@ -99,26 +103,30 @@ class DetectionEngine:
 
     def load_signatures(self, db: Session) -> int:
         """
-        Load the enabled content rules from the database.
+        Load the enabled content rules and behaviour detectors.
 
-        Behaviour detector rows are left out: they have no pattern or ports,
-        so the matcher would treat each one as a rule matching every packet.
+        Behaviour detector rows never reach the matcher: they have no
+        pattern or ports, so it would treat each one as a rule matching every
+        packet. They only choose which behaviour detectors report.
 
         Args:
             db: Database session
 
         Returns:
-            int: Number of signatures loaded
+            int: Number of content rules loaded
         """
+        enabled = db.query(Signature).filter(Signature.enabled).all()
+        content = [s for s in enabled if s.kind == KIND_CONTENT]
+        behaviour = {str(s.name): s for s in enabled if s.kind == KIND_BEHAVIOUR}
         with self._signatures_lock:
-            self._signatures = (
-                db.query(Signature)
-                .filter(Signature.enabled, Signature.kind == KIND_CONTENT)
-                .all()
-            )
-            count = len(self._signatures)
+            self._signatures = content
+            self._behaviour_rows = behaviour
+            self.behaviour.set_enabled(behaviour)
+            count = len(content)
 
-        ids_logger.info(f"Loaded {count} signatures for detection")
+        ids_logger.info(
+            f"Loaded {count} content rules and {len(behaviour)} behaviour detectors"
+        )
         return count
 
     def reload_signatures(self) -> int:
@@ -199,7 +207,8 @@ class DetectionEngine:
             db: Database session for storing alerts
 
         Returns:
-            list: List of matching results
+            list: Content rule matches. Behaviour detections are stored as
+            alerts but not returned.
         """
         # Drop packets from blocked sources before they enter the matching
         # pipeline. The in-memory set is the fast path; the authoritative
@@ -222,16 +231,32 @@ class DetectionEngine:
             self._stats.packets_dropped_blocked += 1
             return []
 
-        # Drop packets originating from this machine itself — we only
-        # want to process and alert on inbound traffic from the attack
-        # machine (source), not responses sent by the target host.
+        parsed = self.parser.parse(captured)
+
+        # Behaviour detection sees every packet, including this machine's
+        # own: when the IDS runs on an attacked server, the server's replies
+        # are half of every handshake, and without them no connection would
+        # ever count as established.
+        with self._signatures_lock:
+            behaviour_detections = self.behaviour.inspect(parsed)
+            behaviour_rows = self._behaviour_rows
+
+        # This machine's own traffic never raises alerts; only traffic from
+        # other hosts is checked against the content rules.
         if captured.source_ip in self._local_ips:
             self._stats.packets_dropped_local += 1
             return []
 
         self._stats.packets_processed += 1
 
-        parsed = self.parser.parse(captured)
+        for detection in behaviour_detections:
+            row = behaviour_rows.get(detection.rule)
+            if row is None or detection.src_ip in self._local_ips:
+                continue
+            self._stats.alerts_generated += 1
+            self.alert_manager.create_alert(
+                db=db, signature=row, packet=parsed, detection=detection
+            )
 
         with self._signatures_lock:
             matches = self.matcher.match_packet(parsed, self._signatures)
@@ -432,6 +457,10 @@ class DetectionEngine:
             ids_logger.warning("Detection engine already running")
             return False
 
+        # Each run starts with fresh behaviour state: connections and
+        # windows from an earlier run describe traffic that is long gone.
+        self.behaviour = BehaviourDetector()
+
         db = get_session()
         try:
             sig_count = self.load_signatures(db)
@@ -520,6 +549,8 @@ class DetectionEngine:
             "interface": self.sniffer.interface,
             "capture_filter": self.sniffer.filter,
             "queue_size": self._packet_queue.qsize(),
+            "connections_tracked": len(self.behaviour.connections),
+            "connection_evictions": self.behaviour.connections.evictions,
         }
 
 

@@ -12,6 +12,7 @@ from sqlalchemy import func, desc
 from app.models.alert import Alert
 from app.models.signature import Signature
 from app.core.enums import SeverityLevel, AlertStatus
+from app.detection.models import Detection
 from app.services.parser import ParsedPacket, PacketParser
 from app.core.logging import ids_logger
 
@@ -41,6 +42,7 @@ class AlertManager:
         signature: Signature,
         packet: ParsedPacket,
         aggregate: bool = True,
+        detection: Optional[Detection] = None,
     ) -> Alert:
         """
         Create a new alert or aggregate with existing.
@@ -50,15 +52,20 @@ class AlertManager:
             signature: Triggering signature
             packet: Matched packet
             aggregate: Whether to aggregate similar alerts
+            detection: The behaviour detection behind the alert, if any. Its
+                destination (a /24 network for a host sweep), ATT&CK IDs and
+                evidence are stored on the alert.
 
         Returns:
             Alert: Created or updated alert
         """
+        dest_ip = detection.dest_ip if detection else packet.dest_ip
+
         # Check for existing recent alert to aggregate
         if aggregate:
-            existing = self._find_aggregatable_alert(db, signature, packet)
+            existing = self._find_aggregatable_alert(db, signature, packet, dest_ip)
             if existing:
-                return self._aggregate_alert(db, existing)
+                return self._aggregate_alert(db, existing, detection)
 
         now = datetime.now(timezone.utc)
 
@@ -70,9 +77,9 @@ class AlertManager:
         alert = Alert(
             signature_id=signature.id,
             source_ip=packet.source_ip,
-            source_port=packet.source_port,
-            dest_ip=packet.dest_ip,
-            dest_port=packet.dest_port,
+            source_port=detection.src_port if detection else packet.source_port,
+            dest_ip=dest_ip,
+            dest_port=detection.dest_port if detection else packet.dest_port,
             protocol=packet.protocol,
             payload_snippet=payload_snippet,
             severity=signature.severity,
@@ -80,6 +87,9 @@ class AlertManager:
             timestamp=now,
             packet_count=1,
             raw_packet=packet.raw_hex[:2000],  # Limit raw packet storage
+            detector_kind=detection.detector if detection else "content",
+            attck_ids=list(detection.attck_ids) if detection else None,
+            evidence=detection.evidence if detection else None,
         )
 
         db.add(alert)
@@ -92,7 +102,7 @@ class AlertManager:
         return alert
 
     def _find_aggregatable_alert(
-        self, db: Session, signature: Signature, packet: ParsedPacket
+        self, db: Session, signature: Signature, packet: ParsedPacket, dest_ip: str
     ) -> Optional[Alert]:
         """
         Find an existing alert that can be aggregated.
@@ -114,14 +124,16 @@ class AlertManager:
             .filter(
                 Alert.signature_id == signature.id,
                 Alert.source_ip == packet.source_ip,
-                Alert.dest_ip == packet.dest_ip,
+                Alert.dest_ip == dest_ip,
                 Alert.timestamp >= window_start,
                 Alert.status == AlertStatus.NEW,
             )
             .first()
         )
 
-    def _aggregate_alert(self, db: Session, alert: Alert) -> Alert:
+    def _aggregate_alert(
+        self, db: Session, alert: Alert, detection: Optional[Detection] = None
+    ) -> Alert:
         """
         Aggregate a new packet into an existing alert.
 
@@ -134,6 +146,9 @@ class AlertManager:
         """
         alert.packet_count += 1  # type: ignore
         alert.timestamp = datetime.now(timezone.utc)  # type: ignore
+        if detection is not None:
+            # Keep the latest counts, e.g. how many ports a scan has touched.
+            alert.evidence = detection.evidence  # type: ignore
 
         ids_logger.debug(
             f"Alert aggregated: ID {alert.id}, count now {alert.packet_count}"

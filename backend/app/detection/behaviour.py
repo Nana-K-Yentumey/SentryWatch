@@ -9,6 +9,7 @@ and their reasoning are documented in docs/DETECTIONS.md.
 """
 
 import ipaddress
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from typing import Any, Optional
 
@@ -227,6 +228,18 @@ class BehaviourDetector:
         self._port_scan = PortScanDetector(port_scan)
         self._host_sweep = HostSweepDetector(host_sweep)
         self._brute_force = BruteForceDetector(brute_force)
+        self._enabled = frozenset(
+            (PortScanDetector.RULE, HostSweepDetector.RULE, BruteForceDetector.RULE)
+        )
+
+    def set_enabled(self, rules: Iterable[str]) -> None:
+        """
+        Choose which detectors report, by rule name.
+
+        Switched-off detectors still follow traffic, so switching one back on
+        doesn't start it with an empty history.
+        """
+        self._enabled = frozenset(rules)
 
     def inspect(self, packet: ParsedPacket) -> list[Detection]:
         """
@@ -261,7 +274,7 @@ class BehaviourDetector:
                         event.client, event.server, event.timestamp, "TCP"
                     )
                 )
-        return [detection for detection in found if detection is not None]
+        return [d for d in found if d is not None and d.rule in self._enabled]
 
 
 @dataclass(frozen=True)
