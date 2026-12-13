@@ -79,7 +79,7 @@ The scan and brute-force detectors need to know whether a TCP connection actuall
 
 **Why:** on the held-out recording, a second port scan (`port_scan_range`) started 15 s after the first, during the silent period, and produced no detection at all. The design intent was always that an ongoing incident keeps updating its alert, not that it goes quiet. Thresholds and windows are unchanged.
 
-**Effect on the held-out check:** the held-out recording had been scored once before this change ([behaviour-holdout.md](evaluation/behaviour-holdout.md) at commit `7da09a3`), so scores after this change are no longer on unseen data. Both sets of numbers are kept.
+**Effect on the held-out check:** the held-out recording had been scored once before this change ([behaviour-holdout.md](evaluation/behaviour-holdout.md) at commit `be10383`), so scores after this change are no longer on unseen data. Both sets of numbers are kept.
 
 ### 2. Count ARP requests as host-sweep probes (2026-12-13)
 
