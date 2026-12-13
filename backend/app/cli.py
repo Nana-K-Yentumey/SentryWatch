@@ -176,7 +176,7 @@ def _run_replay(
     rate = summary.packets_read / elapsed if elapsed > 0 else 0.0
     print(
         f"Replayed {summary.packets_read} packets "
-        f"({summary.packets_inspected} IP) from {capture} in {elapsed:.2f}s "
+        f"({summary.packets_inspected} IP or ARP) from {capture} in {elapsed:.2f}s "
         f"({rate:,.0f} packets/s), engine {engine}, {rule_count} content rules: "
         f"{summary.detections} detections",
         file=sys.stderr,

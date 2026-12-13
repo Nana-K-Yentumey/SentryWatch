@@ -232,6 +232,17 @@ class TestMatchPacket:
         assert len(results) == 2
 
 
+class TestArpPackets:
+    def test_any_protocol_rule_does_not_match_arp(self):
+        arp = make_packet(protocol="ARP", source_port=None, dest_port=None,
+                          payload_text=None, arp_op=1)
+
+        assert SignatureMatcher().match_packet(arp, [make_sig()]) == []
+
+    def test_any_protocol_rule_still_matches_ip(self):
+        assert len(SignatureMatcher().match_packet(make_packet(), [make_sig()])) == 1
+
+
 class TestTestSignature:
     def setup_method(self):
         self.matcher = SignatureMatcher()

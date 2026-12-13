@@ -57,6 +57,11 @@ class SignatureMatcher:
         Returns:
             list: List of MatchResult for each matching signature
         """
+        # Signatures describe IP traffic; without this, a rule with protocol
+        # "any" would match every ARP packet.
+        if packet.protocol == "ARP":
+            return []
+
         matches = []
 
         for sig in signatures:

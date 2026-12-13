@@ -19,7 +19,7 @@ class ReplaySummary:
 
     Attributes:
         packets_read: Every packet in the file
-        packets_inspected: IP packets passed to the detector
+        packets_inspected: IP and ARP packets passed to the detector
         detections: Detections produced
     """
 
