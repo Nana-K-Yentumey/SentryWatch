@@ -17,6 +17,18 @@ SEARCHES=(
   "salmon"
   "insert into cart"
 )
+# The held-out web run uses look-alikes the standard run doesn't, so content
+# rules can't be tuned to one fixed list of harmless searches.
+if [[ "${SEARCH_SET:-standard}" == "holdout" ]]; then
+  SEARCHES+=(
+    "fish & chips"
+    "union square location"
+    "salt & pepper; extra spicy"
+    "1=1 lunch deal"
+    "what's on tonight?"
+    "rock & roll night | live music"
+  )
+fi
 
 quiet_curl() { curl -s -o /dev/null --max-time 5 "$@"; }
 
