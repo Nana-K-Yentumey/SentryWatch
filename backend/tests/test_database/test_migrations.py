@@ -1,0 +1,100 @@
+"""Tests for bringing databases up to date with the Alembic migrations."""
+
+from pathlib import Path
+
+import pytest
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import create_engine, inspect, text
+from sqlalchemy.engine import Engine
+
+from app.database.base import Base
+from app.database.migrations import ALEMBIC_INI, FIRST_REVISION, upgrade_database
+
+
+def sqlite_engine(path: Path) -> Engine:
+    return create_engine(f"sqlite:///{path.as_posix()}")
+
+
+def schema(engine: Engine) -> dict:
+    inspector = inspect(engine)
+    tables = sorted(set(inspector.get_table_names()) - {"alembic_version"})
+    return {
+        table: (
+            sorted((c["name"], str(c["type"]), c["nullable"]) for c in inspector.get_columns(table)),
+            sorted(i["name"] for i in inspector.get_indexes(table)),
+        )
+        for table in tables
+    }
+
+
+def revision(engine: Engine) -> str:
+    with engine.connect() as connection:
+        return connection.execute(text("select version_num from alembic_version")).scalar()
+
+
+def make_old_style_database(engine: Engine) -> None:
+    """A database as create_all made it before migrations ran at start-up."""
+    config = Config(str(ALEMBIC_INI))
+    config.attributes["configure_logger"] = False
+    with engine.begin() as connection:
+        config.attributes["connection"] = connection
+        command.upgrade(config, FIRST_REVISION)
+        connection.execute(text("drop table alembic_version"))
+        connection.execute(text(
+            "insert into signatures (id, name, protocol, severity, enabled, created_at, updated_at) "
+            "values ('s1', 'ICMP Ping Sweep', 'ICMP', 'LOW', 1, '2026-01-01', '2026-01-01'), "
+            "('s2', 'XSS Attempt Detection', 'TCP', 'HIGH', 1, '2026-01-01', '2026-01-01')"
+        ))
+        connection.execute(text(
+            "insert into alerts (id, signature_id, source_ip, dest_ip, protocol, severity, "
+            "status, timestamp, packet_count, created_at, updated_at) values ('a1', 's2', "
+            "'10.0.0.1', '10.0.0.2', 'TCP', 'HIGH', 'NEW', '2026-01-01', 3, "
+            "'2026-01-01', '2026-01-01')"
+        ))
+
+
+@pytest.fixture
+def models_schema(tmp_path: Path) -> dict:
+    engine = sqlite_engine(tmp_path / "models.db")
+    Base.metadata.create_all(engine)
+    return schema(engine)
+
+
+class TestFreshDatabase:
+    def test_migrations_build_the_same_schema_as_the_models(self, tmp_path, models_schema):
+        engine = sqlite_engine(tmp_path / "fresh.db")
+
+        upgrade_database(engine)
+
+        assert schema(engine) == models_schema
+
+    def test_upgrading_twice_changes_nothing(self, tmp_path):
+        engine = sqlite_engine(tmp_path / "fresh.db")
+        upgrade_database(engine)
+        first = schema(engine)
+
+        upgrade_database(engine)
+
+        assert schema(engine) == first
+
+
+class TestOldStyleDatabase:
+    def test_is_marked_at_the_first_revision_and_upgraded(self, tmp_path, models_schema):
+        engine = sqlite_engine(tmp_path / "old.db")
+        make_old_style_database(engine)
+
+        upgrade_database(engine)
+
+        assert schema(engine) == models_schema
+        assert revision(engine) == FIRST_REVISION
+
+    def test_keeps_existing_data(self, tmp_path):
+        engine = sqlite_engine(tmp_path / "old.db")
+        make_old_style_database(engine)
+
+        upgrade_database(engine)
+
+        with engine.connect() as connection:
+            count = connection.execute(text("select packet_count from alerts where id='a1'")).scalar()
+        assert count == 3
