@@ -238,3 +238,21 @@ class TestContentRulesOnly:
 
         assert loaded == 1
         assert [s.name for s in detector._signatures] == ["TCP Anything"]
+
+
+class TestAutoBlockDefault:
+    def test_critical_match_does_not_block_by_default(
+        self, detector: DetectionEngine, db_session: Session
+    ):
+        db_session.add(Signature(
+            name="Critical anything", protocol=ProtocolType.ANY,
+            severity=SeverityLevel.CRITICAL, enabled=True,
+        ))
+        db_session.commit()
+        detector.load_signatures(db_session)
+
+        with patch("app.services.detector.settings.AUTO_BLOCK_CRITICAL", False):
+            detector.process_packet(make_captured(source_ip="10.0.0.77"), db_session)
+
+        assert db_session.query(BlockedIP).count() == 0
+        assert not detector.is_ip_blocked("10.0.0.77")

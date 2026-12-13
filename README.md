@@ -23,7 +23,7 @@ A signature-based Network Intrusion Detection System for small-scale business ne
 - **Extensible Signatures**: JSON-based signature definitions
 - **User Authentication**: JWT-based auth with Argon2 password hashing (register, login, token-protected endpoints)
 - **Bounded Packet Queue**: Captured packets are pushed onto a bounded queue and processed in batches by a dedicated writer thread — reduces SQLite lock contention under load
-- **UFW Firewall Integration**: Auto-block source IPs on critical alerts, plus manual block/unblock/list via API
+- **UFW Firewall Integration**: Manual block/unblock/list via API, and optional automatic blocking of sources of critical alerts (off by default; see [Auto-Blocking](#auto-blocking))
 - **Comprehensive Test Suite**: 174+ unit and integration tests
 
 ### Frontend (React/Vite)
@@ -83,9 +83,10 @@ Update `.env.local`:
 NETWORK_INTERFACE=eth0
 # Common names: eth0, ens33, enp0s3, wlan0
 
-# Firewall auto-blocking (requires ufw installed)
+# Firewall integration (requires ufw installed)
 UFW_ENABLED=false
-AUTO_BLOCK_CRITICAL=true
+# Automatic blocking is off by default; see "Auto-Blocking" before enabling it
+AUTO_BLOCK_CRITICAL=false
 ```
 
 ### 3. Initialize Backend Database
@@ -430,7 +431,9 @@ curl http://localhost:8000/api/v1/firewall/blocked \
 
 ### Auto-Blocking
 
-When `AUTO_BLOCK_CRITICAL=true` (default), any packet that triggers a **critical**-severity signature automatically records the source IP in the `blocked_ips` table. If `UFW_ENABLED=true` is also set, a `ufw deny from <ip>` command is executed on the host system as well.
+Automatic blocking is **off by default**. When `AUTO_BLOCK_CRITICAL=true`, any packet that triggers a **critical**-severity signature automatically records the source IP in the `blocked_ips` table. If `UFW_ENABLED=true` is also set, a `ufw deny from <ip>` command is executed on the host system as well.
+
+It's off by default because one false positive is enough to block an innocent host, and the engine stops inspecting blocked sources. Replaying the lab's baseline recording with it on, a menu search containing SQL words blocked the office client, and an early `nmap` probe blocked the attacker, which hid the rest of the attack from the IDS.
 
 ### Alert Log (JSON Lines)
 
