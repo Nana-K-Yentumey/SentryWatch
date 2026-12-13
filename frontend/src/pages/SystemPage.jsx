@@ -155,6 +155,9 @@ export default function SystemPage({ status }) {
               ['Packets processed', formatNumber(status?.packets_processed)],
               ['Alerts generated', formatNumber(status?.alerts_generated)],
               ['Packets dropped (queue full)', formatNumber(status?.packets_dropped_queue_full)],
+              ['Connections tracked', formatNumber(status?.connections_tracked)],
+              ['Connections evicted (table full)', formatNumber(status?.connection_evictions)],
+              ['Alert log write failures', formatNumber(status?.alert_log_failures)],
               ['Uptime', status ? formatDuration(status.uptime_seconds) : '—'],
               ['Started', status?.start_time ? formatTimestamp(status.start_time) : '—'],
             ]}
