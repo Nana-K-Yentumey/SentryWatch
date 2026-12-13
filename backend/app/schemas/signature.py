@@ -5,11 +5,37 @@ These schemas define the structure for API requests and responses
 related to signature management.
 """
 
-from pydantic import BaseModel, Field, field_validator
-from typing import Any, Optional
+import re
 from datetime import datetime
+from typing import Any, Optional
+
+from pydantic import BaseModel, Field, field_validator
 
 from app.core.enums import SeverityLevel, ProtocolType
+
+
+# TCP flag letters: FIN, SYN, RST, PSH, ACK, URG, ECE, CWR; optional
+# trailing "+" for "at least these flags".
+TCP_FLAGS_SETTING = re.compile(r"[FSRPAUEC]*\+?")
+
+
+def check_tcp_flags(value: Optional[str]) -> Optional[str]:
+    """
+    Check a TCP flags setting and return it without surrounding spaces.
+
+    Raises:
+        ValueError: If it holds anything but flag letters and an optional
+            trailing "+", or is a "+" with no flags
+    """
+    if value is None:
+        return None
+    setting = value.strip()
+    if not TCP_FLAGS_SETTING.fullmatch(setting) or setting == "+":
+        raise ValueError(
+            "tcp_flags may hold only the letters F, S, R, P, A, U, E, C, "
+            "optionally followed by '+'"
+        )
+    return setting
 
 
 class SignatureBase(BaseModel):
@@ -41,7 +67,12 @@ class SignatureBase(BaseModel):
         None, max_length=50, description="Destination port(s) to match"
     )
     tcp_flags: Optional[str] = Field(
-        None, max_length=20, description="TCP flags to match (e.g. 'S' for SYN-only)"
+        None,
+        max_length=20,
+        description=(
+            "TCP flags to match from F S R P A U E C: 'S' means exactly SYN, "
+            "'S+' means at least SYN; empty matches any. E and C are ignored."
+        ),
     )
     pattern: Optional[str] = Field(
         None, description="Regex pattern for payload matching"
@@ -67,6 +98,12 @@ class SignatureBase(BaseModel):
             except re.error as e:
                 raise ValueError(f"Invalid regex pattern: {e}")
         return v
+
+    @field_validator("tcp_flags")
+    @classmethod
+    def validate_tcp_flags(cls, v: Optional[str]) -> Optional[str]:
+        """Validate a TCP flags setting (see TCP_FLAGS_SETTING)."""
+        return check_tcp_flags(v)
 
 
 class SignatureCreate(SignatureBase):
@@ -112,6 +149,12 @@ class SignatureUpdate(BaseModel):
             except re.error as e:
                 raise ValueError(f"Invalid regex pattern: {e}")
         return v
+
+    @field_validator("tcp_flags")
+    @classmethod
+    def validate_tcp_flags(cls, v: Optional[str]) -> Optional[str]:
+        """Validate a TCP flags setting (see TCP_FLAGS_SETTING)."""
+        return check_tcp_flags(v)
 
 
 class SignatureResponse(SignatureBase):
