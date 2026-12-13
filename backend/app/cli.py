@@ -15,9 +15,9 @@ evaluate replays a labelled recording from lab/run_lab.py, scores the
 alerts against its attack episodes and writes a Markdown report to FILE
 or stdout.
 
---engine picks what runs: v1 is the per-packet content rules, as the live
-engine runs them; v2 adds the behaviour detectors (port scan, host sweep,
-brute force) and leaves out the content rules they replace.
+--engine picks what runs: v2 (the default) is what the live engine runs,
+the behaviour detectors (port scan, host sweep, brute force) plus the
+content rules they don't replace; v1 is the content rules alone.
 
 Exit codes:
     0  replay finished
@@ -60,7 +60,7 @@ ENGINES = {
     "v1": "content rules (per-packet signature matching)",
     "v2": "behaviour detectors and the content rules they don't replace",
 }
-DEFAULT_ENGINE = "v1"  # what the live engine runs
+DEFAULT_ENGINE = "v2"  # what the live engine runs
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -110,8 +110,9 @@ def _add_engine_argument(parser: argparse.ArgumentParser) -> None:
         "--engine",
         choices=sorted(ENGINES),
         default=DEFAULT_ENGINE,
-        help="v1: content rules; v2: behaviour detectors plus the content "
-        "rules they don't replace (default: %(default)s)",
+        help="v2: behaviour detectors plus the content rules they don't "
+        "replace, as the live engine runs; v1: content rules only "
+        "(default: %(default)s)",
     )
 
 

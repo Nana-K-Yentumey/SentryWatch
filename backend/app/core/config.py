@@ -39,7 +39,8 @@ class Settings(BaseSettings):
 
     # Network capture settings
     NETWORK_INTERFACE: str = "eth0"
-    CAPTURE_FILTER: str = "ip"  # BPF filter - capture all IP packets
+    # BPF filter: IP traffic, plus ARP so local host sweeps can be seen
+    CAPTURE_FILTER: str = "ip or arp"
     CAPTURE_TIMEOUT: int = 10  # seconds
     MAX_PACKET_BUFFER: int = 1000
 

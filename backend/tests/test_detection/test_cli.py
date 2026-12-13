@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from scapy.layers.inet import ICMP, IP, TCP
+from scapy.layers.inet import IP, TCP
 from scapy.utils import wrpcap
 
 from app.cli import EXIT_INPUT_ERROR, EXIT_OK, main
@@ -26,8 +26,8 @@ def _restore_logging():
 @pytest.fixture
 def pcap_file(tmp_path: Path) -> Path:
     packets = [
-        IP(src="172.28.0.10", dst="172.28.0.20") / ICMP(type=8),
-        IP(src="172.28.0.10", dst="172.28.0.20") / TCP(dport=22, flags="S"),
+        IP(src="172.28.0.10", dst="172.28.0.20") / TCP(dport=21, flags="S"),
+        IP(src="172.28.0.10", dst="172.28.0.20") / TCP(dport=23, flags="S"),
     ]
     for index, packet in enumerate(packets):
         packet.time = 1700000000 + index
@@ -142,17 +142,20 @@ class TestReplayAsAProgram:
 
 
 def make_recording(directory: Path) -> Path:
-    """A tiny labelled recording: a 3-port SYN scan and a benign ping."""
+    """A tiny labelled recording: a 20-port SYN scan and a benign FTP login."""
     attacker, victim, benign = "172.28.0.10", "172.28.0.20", "172.28.0.30"
-    packets = [IP(src=attacker, dst=victim) / TCP(dport=port, flags="S") for port in (21, 22, 80)]
-    packets.append(IP(src=benign, dst=victim) / ICMP(type=8))
+    packets = [
+        IP(src=attacker, dst=victim) / TCP(sport=40000, dport=port, flags="S")
+        for port in range(1000, 1020)
+    ]
+    packets.append(IP(src=benign, dst=victim) / TCP(sport=50000, dport=21, flags="S"))
     for index, packet in enumerate(packets):
-        packet.time = 1000 + index
+        packet.time = 1000 + index * 0.1
     directory.mkdir()
     wrpcap(str(directory / "capture.pcap"), packets)
     (directory / "labels.csv").write_text(
         "episode_id,name,attck_ids,src_ip,start_ts,end_ts,exit_code,evasion,description\n"
-        f"1,port_scan,T1046,{attacker},1000,1002.5,0,,scan\n"
+        f"1,port_scan,T1046,{attacker},1000,1002,0,,scan\n"
     )
     (directory / "manifest.json").write_text(
         json.dumps({"hosts": {"attacker": attacker, "victim": victim, "benign": benign}})
@@ -207,18 +210,18 @@ class TestEngineOption:
 
     def test_v1_runs_the_per_packet_rules(self, scan_capture, repo_rules_dir, capsys):
         rules = self.rules_fired(
-            capsys, "replay", str(scan_capture), "--rules-dir", str(repo_rules_dir)
+            capsys, "replay", str(scan_capture), "--rules-dir", str(repo_rules_dir),
+            "--engine", "v1",
         )
 
         assert "TCP SYN Scan Detection" in rules
         assert "Port scan" not in rules
 
-    def test_v2_runs_behaviour_detectors_instead_of_replaced_rules(
+    def test_v2_is_the_default_and_runs_behaviour_detectors(
         self, scan_capture, repo_rules_dir, capsys
     ):
         rules = self.rules_fired(
-            capsys, "replay", str(scan_capture), "--rules-dir", str(repo_rules_dir),
-            "--engine", "v2",
+            capsys, "replay", str(scan_capture), "--rules-dir", str(repo_rules_dir)
         )
 
         assert rules == {"Port scan"}
