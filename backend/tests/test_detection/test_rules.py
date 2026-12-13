@@ -47,8 +47,9 @@ class TestLoadEnabledSignatures:
     def test_repository_rules_load(self, repo_rules_dir: Path):
         signatures = load_enabled_signatures(repo_rules_dir)
 
-        # 15 rules, 3 of them switched off since behaviour detectors replace them.
-        assert len(signatures) == 12
+        # 15 rules: 3 replaced by behaviour detectors and 6 opt-in policy
+        # checks are switched off.
+        assert len(signatures) == 6
 
 
 class TestSkipReplaced:
@@ -66,6 +67,10 @@ class TestSkipReplaced:
         assert kept == ["Payload"]
 
     def test_repository_marks_three_rules_as_replaced(self, repo_rules_dir: Path):
-        kept = load_enabled_signatures(repo_rules_dir, skip_replaced=True)
+        rules = json.loads((repo_rules_dir / "default.json").read_text())["signatures"]
 
-        assert len(kept) == 12
+        replaced = {r["name"] for r in rules if r.get("replaced_by")}
+
+        assert replaced == {
+            "ICMP Ping Sweep", "TCP SYN Scan Detection", "SSH Brute Force Attempt",
+        }
