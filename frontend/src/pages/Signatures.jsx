@@ -5,7 +5,11 @@ import EmptyState from '../components/EmptyState';
 import Modal from '../components/Modal';
 import ConfirmModal from '../components/ConfirmModal';
 import SignatureForm from '../components/SignatureForm';
+import DetectorDetails from '../components/DetectorDetails';
 import { signaturesApi } from '../api/signatures';
+import { describeDetectorParams } from '../api/format';
+
+const isDetector = (sig) => sig.kind === 'behaviour';
 
 export default function Signatures() {
   const [filters, setFilters] = useState({ enabled: '', severity: '', category: '', search: '' });
@@ -17,6 +21,7 @@ export default function Signatures() {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState(null);
   const [editing, setEditing] = useState(null); // null = closed, {} = create, {...} = edit
+  const [viewing, setViewing] = useState(null); // a behaviour detector shown read-only
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleteError, setDeleteError] = useState(null);
 
@@ -55,6 +60,12 @@ export default function Signatures() {
   }, [searchInput]);
 
   const totalPages = result ? Math.max(1, Math.ceil(result.total / result.page_size)) : 1;
+
+  // Built-in detectors open read-only; content rules open the edit form.
+  function open(sig) {
+    if (isDetector(sig)) setViewing(sig);
+    else setEditing(sig);
+  }
 
   async function handleToggle(sig) {
     setBusyId(sig.id);
@@ -176,8 +187,19 @@ export default function Signatures() {
                           />
                         </label>
                       </td>
-                      <td className="is-clickable" onClick={() => setEditing(sig)}>
-                        <div style={{ fontWeight: 600 }}>{sig.name}</div>
+                      <td className="is-clickable" onClick={() => open(sig)}>
+                        <div style={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8 }}>
+                          {sig.name}
+                          {isDetector(sig) && (
+                            <span
+                              className="badge"
+                              style={{ color: 'var(--signal-active)', borderColor: 'var(--signal-active-dim)' }}
+                              title="Built-in behaviour detector: tracks patterns over time"
+                            >
+                              Built-in detector
+                            </span>
+                          )}
+                        </div>
                         {sig.description && (
                           <div className="cell-muted col-wrap" style={{ fontSize: 11.5, marginTop: 2 }}>{sig.description}</div>
                         )}
@@ -185,14 +207,28 @@ export default function Signatures() {
                       <td><SeverityBadge severity={sig.severity} /></td>
                       <td className="mono">{sig.protocol?.toUpperCase()}</td>
                       <td className="cell-muted">{sig.category || '—'}</td>
-                      <td className="mono cell-muted" style={{ maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {sig.dest_port ? `:${sig.dest_port} ` : ''}{sig.pattern ? `/${sig.pattern}/` : ''}
-                        {!sig.dest_port && !sig.pattern ? 'header only' : ''}
+                      <td
+                        className="mono cell-muted"
+                        style={{ maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis' }}
+                        title={isDetector(sig) ? describeDetectorParams(sig.params) : [sig.dest_port && `:${sig.dest_port}`, sig.pattern && `/${sig.pattern}/`].filter(Boolean).join(' ')}
+                      >
+                        {isDetector(sig) ? describeDetectorParams(sig.params) : (
+                          <>
+                            {sig.dest_port ? `:${sig.dest_port} ` : ''}{sig.pattern ? `/${sig.pattern}/` : ''}
+                            {!sig.dest_port && !sig.pattern ? 'header only' : ''}
+                          </>
+                        )}
                       </td>
                       <td>
                         <div style={{ display: 'flex', gap: 6 }}>
-                          <button className="btn btn--ghost btn--sm" onClick={() => setEditing(sig)}>Edit</button>
-                          <button className="btn btn--ghost btn--sm" onClick={() => { setDeleteTarget(sig); setDeleteError(null); }}>Delete</button>
+                          {isDetector(sig) ? (
+                            <button className="btn btn--ghost btn--sm" onClick={() => setViewing(sig)}>Details</button>
+                          ) : (
+                            <>
+                              <button className="btn btn--ghost btn--sm" onClick={() => setEditing(sig)}>Edit</button>
+                              <button className="btn btn--ghost btn--sm" onClick={() => { setDeleteTarget(sig); setDeleteError(null); }}>Delete</button>
+                            </>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -215,6 +251,12 @@ export default function Signatures() {
       {editing !== null && (
         <Modal title={editing.id ? `Edit ${editing.name}` : 'New signature'} onClose={() => setEditing(null)}>
           <SignatureForm initial={editing.id ? editing : null} onSubmit={handleFormSubmit} onCancel={() => setEditing(null)} />
+        </Modal>
+      )}
+
+      {viewing && (
+        <Modal title={viewing.name} onClose={() => setViewing(null)}>
+          <DetectorDetails signature={viewing} onClose={() => setViewing(null)} />
         </Modal>
       )}
 
