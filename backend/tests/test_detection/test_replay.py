@@ -18,7 +18,7 @@ ATTACKER, VICTIM = "172.28.0.10", "172.28.0.20"
 
 
 def recording() -> list:
-    """Three IP packets and one ARP packet, half a second apart."""
+    """Three IP packets and one ARP request, half a second apart."""
     packets = [
         Ether() / IP(src=ATTACKER, dst=VICTIM) / TCP(sport=40000, dport=22, flags="S"),
         Ether() / ARP(),
@@ -51,7 +51,7 @@ class TestReplayPcap:
         summary = replay_pcap(pcap_file, detector, detections.append)
 
         assert summary.packets_read == 4
-        assert summary.packets_inspected == 3
+        assert summary.packets_inspected == 4
         assert summary.detections == len(detections)
 
     def test_detections_carry_recorded_timestamps(

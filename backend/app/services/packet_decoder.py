@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import Optional
 
 from scapy.layers.inet import ICMP, IP, TCP, UDP
+from scapy.layers.l2 import ARP
 from scapy.packet import Packet, Raw
 
 from app.core.logging import ids_logger
@@ -25,7 +26,7 @@ class CapturedPacket:
     """
 
     timestamp: float
-    protocol: str  # TCP, UDP, ICMP
+    protocol: str  # TCP, UDP, ICMP, ARP or UNKNOWN
     source_ip: str
     source_port: Optional[int]
     dest_ip: str
@@ -35,6 +36,7 @@ class CapturedPacket:
     icmp_type: Optional[int]
     icmp_code: Optional[int]
     raw_packet: bytes  # Original packet for forensics
+    arp_op: Optional[int] = None  # 1 request, 2 reply; ARP packets only
 
 
 def decode_packet(packet: Packet) -> Optional[CapturedPacket]:
@@ -43,16 +45,19 @@ def decode_packet(packet: Packet) -> Optional[CapturedPacket]:
 
     The timestamp is the packet's own capture time, not the time it is
     decoded, so replaying a recording reproduces the original timing.
+    IPv4 and ARP packets are decoded; for ARP, source_ip and dest_ip are the
+    sender's address and the address asked about.
 
     Args:
         packet: Raw Scapy packet
 
     Returns:
-        CapturedPacket: Decoded packet, or None if it is not an IP packet
-        or cannot be decoded
+        CapturedPacket: Decoded packet, or None if it is neither IPv4 nor
+        ARP, or cannot be decoded
     """
     try:
-        # Only process IP packets
+        if packet.haslayer(ARP) and not packet.haslayer(IP):
+            return _decode_arp(packet)
         if not packet.haslayer(IP):
             return None
 
@@ -114,3 +119,21 @@ def decode_packet(packet: Packet) -> Optional[CapturedPacket]:
     except Exception as e:
         ids_logger.error(f"Error parsing packet: {e}")
         return None
+
+
+def _decode_arp(packet: Packet) -> CapturedPacket:
+    arp = packet[ARP]
+    return CapturedPacket(
+        timestamp=float(packet.time),
+        protocol="ARP",
+        source_ip=arp.psrc,
+        source_port=None,
+        dest_ip=arp.pdst,
+        dest_port=None,
+        payload=b"",
+        flags=None,
+        icmp_type=None,
+        icmp_code=None,
+        raw_packet=bytes(packet),
+        arp_op=int(arp.op),
+    )

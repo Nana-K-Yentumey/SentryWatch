@@ -59,7 +59,27 @@ class TestDecodePacket:
         assert decoded.source_port is None
         assert decoded.payload == b""
 
-    def test_non_ip_packet_is_ignored(self):
-        packet = with_time(Ether() / ARP())
+    def test_arp_request_is_decoded(self):
+        packet = with_time(Ether() / ARP(op=1, psrc="172.28.0.10", pdst="172.28.0.77"))
+
+        decoded = decode_packet(packet)
+
+        assert decoded is not None
+        assert decoded.protocol == "ARP"
+        assert (decoded.source_ip, decoded.dest_ip) == ("172.28.0.10", "172.28.0.77")
+        assert decoded.arp_op == 1
+        assert (decoded.source_port, decoded.dest_port, decoded.flags) == (None, None, None)
+        assert decoded.payload == b""
+
+    def test_arp_reply_keeps_its_operation(self):
+        packet = with_time(Ether() / ARP(op=2, psrc="172.28.0.20", pdst="172.28.0.10"))
+
+        assert decode_packet(packet).arp_op == 2
+
+    def test_ip_packets_have_no_arp_operation(self):
+        assert decode_packet(with_time(IP() / TCP())).arp_op is None
+
+    def test_other_non_ip_packets_are_ignored(self):
+        packet = with_time(Ether(type=0x88CC) / Raw(b"lldp"))
 
         assert decode_packet(packet) is None

@@ -34,6 +34,7 @@ class ParsedPacket:
     icmp_type: Optional[int]
     icmp_code: Optional[int]
     raw_hex: str  # Hex dump of raw packet
+    arp_op: Optional[int] = None  # 1 request, 2 reply; ARP packets only
 
     def to_dict(self) -> Dict[str, Any]:
         """Convert to dictionary for JSON serialization."""
@@ -93,6 +94,7 @@ class PacketParser:
             icmp_type=captured.icmp_type,
             icmp_code=captured.icmp_code,
             raw_hex=raw_hex,
+            arp_op=captured.arp_op,
         )
 
     def _decode_payload(self, payload: bytes) -> Optional[str]:

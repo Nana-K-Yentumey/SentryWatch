@@ -90,7 +90,7 @@ def _summary(score: Score, info: RunInfo) -> str:
          f"{score.true_positive_alerts} of {len(score.alerts)} ({_percent(score.precision)})"],
         ["False-positive alerts", str(len(score.alerts) - score.true_positive_alerts)],
         ["Median time to detect", _seconds(score.median_time_to_detect)],
-        ["Packets replayed", f"{info.replay.packets_read:,} ({info.replay.packets_inspected:,} IP)"],
+        ["Packets replayed", f"{info.replay.packets_read:,} ({info.replay.packets_inspected:,} IP or ARP)"],
         ["Per-packet detections", f"{info.replay.detections:,}"],
         ["Replay throughput", f"{rate:,.0f} packets/s"],
     ]
