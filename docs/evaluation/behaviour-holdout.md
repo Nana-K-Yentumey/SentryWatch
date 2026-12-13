@@ -1,19 +1,19 @@
 # Detection evaluation: holdout
 
-Generated 2026-12-12 21:41 UTC. Engine: v2, behaviour detectors and the content rules they don't replace, 12 enabled content rules.
+Generated 2026-12-13 01:36 UTC. Engine: v2, behaviour detectors and the content rules they don't replace, 12 enabled content rules.
 
 ## Summary
 
 | Measure | Result |
 |---|---|
-| Attack episodes detected (recall) | 3 of 6 (50%) |
-| Alerts raised | 18 |
-| Alerts that point at a real attack (precision) | 3 of 18 (17%) |
+| Attack episodes detected (recall) | 4 of 6 (67%) |
+| Alerts raised | 19 |
+| Alerts that point at a real attack (precision) | 4 of 19 (21%) |
 | False-positive alerts | 15 |
 | Median time to detect | 0.2 s |
-| Packets replayed | 8,142 (5,265 IP) |
-| Per-packet detections | 343 |
-| Replay throughput | 2,000 packets/s |
+| Packets replayed | 8,142 (8,142 IP or ARP) |
+| Per-packet detections | 346 |
+| Replay throughput | 1,795 packets/s |
 
 ## Attack episodes
 
@@ -22,7 +22,7 @@ Generated 2026-12-12 21:41 UTC. Engine: v2, behaviour detectors and the content 
 | 1 | `port_scan_connect` | T1046 | — | yes | 0.1 s | Port scan |
 | 2 | `port_scan_range` | T1046 | — | yes | 0.2 s | Port scan |
 | 3 | `port_scan_slow_20` | T1046 | low and slow: stays under per-second rate thresholds | **no** | — | — |
-| 4 | `host_sweep_tcp` | T1018 | — | **no** | — | — |
+| 4 | `host_sweep_tcp` | T1018 | — | yes | 0.1 s | Host sweep |
 | 5 | `ssh_bruteforce_2_threads` | T1110.001 | — | **no** | — | — |
 | 6 | `ftp_bruteforce_8_threads` | T1110.001 | — | yes | 0.3 s | Brute force, FTP Login Attempt |
 
@@ -37,6 +37,7 @@ Generated 2026-12-12 21:41 UTC. Engine: v2, behaviour detectors and the content 
 | SQL Injection Attempt | T1190 | 1 | 0 | 1 |
 | Port scan | T1046 | 1 | 1 | 0 |
 | RDP Connection Attempt | T1021.001 | 1 | 0 | 1 |
+| Host sweep | T1018 | 1 | 1 | 0 |
 | Brute force | T1110.001 | 1 | 1 | 0 |
 
 ## False positives by reason
