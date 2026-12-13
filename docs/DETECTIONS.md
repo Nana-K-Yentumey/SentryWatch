@@ -106,3 +106,60 @@ The scan and brute-force detectors need to know whether a TCP connection actuall
 - **Live capture needs a wider filter:** the live capture filter is `ip`, which drops ARP before it reaches the engine. It has to include ARP when the behaviour detectors move into the live engine.
 
 **Effect on the held-out check:** the held-out recording has already been scored, so this change is checked on seen data. Its numbers will be reported as such.
+
+# Content Rules
+
+Content rules match the bytes of a single packet. The baseline and v2 evaluations show they have three problems:
+
+- **Encoding defeats them.** Browsers and attack tools URL-encode payloads (`%3Cscript%3E`), and the rules only match raw text. The SQL injection rule never fired on any of `sqlmap`'s 45 requests, and the XSS and command-injection attacks were missed.
+- **They match keywords instead of attack structure.** The SQL rule's only matches in both recordings are a harmless menu search ("select from the menu").
+- **Port-only rules alert on any traffic to a port.** The Telnet, RDP, SMB, DNS and FTP rules fire on scan probes and on normal use. `FTP Login Attempt` alone matched about 250 packets per recording.
+
+The changes below were written down and committed **before** the rules were changed or scored. A held-out recording of web attacks with different payloads and evasions (`lab/captures/holdout-web`) was made at the same time and is scored once, afterwards.
+
+**Limitation:** the same person wrote the held-out attacks and these patterns, knowing which *kinds* of evasion the held-out set uses. To keep the check meaningful, the patterns handle general evasion classes (encoding, comments used as spaces, letter case) rather than the specific held-out payloads, and every result is reported. This check is still weaker than the behaviour detectors' held-out check.
+
+## Planned changes (2026-12-13)
+
+### 1. Web rules see the decoded HTTP request
+
+The four web-attack rules (SQL injection, XSS, directory traversal, command injection) get `"applies_to": "http_request"`. For these rules only:
+
+- **Request packets only:** a packet is checked only if its payload starts an HTTP request (`GET`, `POST`, `PUT`, `DELETE`, `HEAD`, `OPTIONS` or `PATCH`, then a space) and it is sent to one of the rule's ports.
+- **Decoded first:** before matching, the request is URL-decoded **twice** (catching double encoding), `+` becomes a space, and SQL comments (`/*…*/`) become spaces, because tools use them in place of spaces. Matching ignores letter case.
+- **Raw text is never matched,** so one payload can't match twice in two forms.
+
+### 2. Patterns match attack structure
+
+| Rule | New pattern (matched on the decoded request, ignoring case) |
+|---|---|
+| SQL injection | `['"]\s*(or\|and)\s+['"]?\w+['"]?\s*(=\|like)\s*['"]?\w+` (quote-broken tautology) **or** `\bunion\s+(all\s+)?select\b` **or** `;\s*(drop\|delete\|insert\|update\|alter\|create\|exec)\s` (stacked query) **or** `['"]\s*(--\|#)` (quote then comment) **or** `\b(sleep\|benchmark\|pg_sleep)\s*\(\|\bwaitfor\s+delay\b` (time-based) **or** `\b(and\|or)\s+\d+\s*=\s*\d+` (boolean) |
+| XSS | `<\s*script\b` **or** `<[^>]*\son[a-z]+\s*=` (event handler inside a tag) **or** `javascript\s*:` |
+| Directory traversal | `\.\.[/\\]` **or** `/etc/(passwd\|shadow)\b` **or** `\bwin\.ini\b` |
+| Command injection | `([;\|&\n` + "`" + `]\|\$\()\s*(\$\{ifs\}\s*)?(cat\|id\|whoami\|uname\|wget\|curl\|nc\|ncat\|bash\|sh\|python\|perl)\b` (separator then a command) **or** `\$\{ifs\}` **or** `/dev/tcp/` |
+
+"Select from the menu", "delete from my order" and "drop my table reservation" contain SQL words but none of these structures.
+
+### 3. Port-only rules become opt-in policy checks
+
+`Telnet Access Attempt`, `RDP Connection Attempt`, `SMB Connection Attempt`, `FTP Login Attempt`, `HTTP Basic Auth Detection` and `DNS Zone Transfer` are **switched off by default** and kept as opt-in policy checks:
+
+- **Telnet, RDP, SMB, FTP, Basic Auth:** they report that a protocol or authentication method is in use, which can matter for a policy (for example "no cleartext logins"), but it isn't an attack. Scans that touch these ports are reported by the port scan detector, and FTP password guessing by the brute-force detector.
+- **DNS Zone Transfer:** this rule only checks for TCP port 53, which normal DNS also uses. A real zone-transfer check needs to read the DNS query type, which the current text-based matching can't do.
+
+### 4. Rules declare their ATT&CK techniques
+
+Each rule file entry gets `attck_ids`. The live engine stores them on alerts, the dashboard links them, and the evaluation uses them, replacing the separate table in `app/evaluation/rule_techniques.py`.
+
+| Rule | ATT&CK |
+|---|---|
+| SQL injection, XSS, directory traversal | T1190 |
+| Command injection | T1190, T1059.004 |
+| Reverse shell | T1059.004 |
+| Nmap service detection | T1046 |
+
+### Known limits after these changes
+
+- **Each packet is checked on its own:** a request split across TCP segments, or a form body sent in a later packet, is only checked for the part in the request packet.
+- **HTTPS is invisible.** Payload rules see nothing in encrypted traffic.
+- **Some encodings still get through:** for example `%u` Unicode escapes, overlong UTF-8, and HTML entities.
