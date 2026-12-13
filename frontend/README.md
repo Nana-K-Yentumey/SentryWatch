@@ -7,7 +7,7 @@ A React dashboard for the [Network Intrusion Detection System backend](../backen
 - **Dashboard** — detection state, packet/alert counters, severity breakdown, recent alerts, top source IPs, most-triggered signatures, with one-click IP blocking wherever a source IP shows up
 - **Alerts** — paginated, filterable (severity, status, source IP) alert list; inline status updates; one-click block/unblock of an alert's source IP; delete; full alert detail view with payload snippet
 - **Signatures** — full CRUD on detection signatures, including enable/disable toggles, category and severity filters, and regex pattern validation feedback from the API
-- **Firewall** — list every currently-blocked IP, block or unblock one by hand, and see which blocks were automatic (critical-severity alerts auto-block their source IP)
+- **Firewall** — list every currently-blocked IP, block or unblock one by hand, and see which blocks were automatic (when automatic blocking is switched on, critical-severity alerts block their source IP)
 - **System** — start/stop the detection engine, reload signatures, view network interfaces and configuration, run alert cleanup, change your account password, and point the dashboard at a different backend URL
 - A persistent **pulse strip** showing at a glance whether the detection engine is currently running
 

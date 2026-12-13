@@ -58,7 +58,11 @@ class Settings(BaseSettings):
 
     # Firewall (UFW) settings
     UFW_ENABLED: bool = True
-    AUTO_BLOCK_CRITICAL: bool = True
+    # Off by default: blocking on a single "critical" rule match lets one
+    # false positive block an innocent host, and blocked sources are no
+    # longer inspected, so a mistaken block can also hide the rest of an
+    # attack (see docs/LOG.md, 2026-12-13). Alerting alone is the safe default.
+    AUTO_BLOCK_CRITICAL: bool = False
 
     # JWT settings
     SECRET_KEY: str = "change-me-to-a-secure-random-secret-key"
