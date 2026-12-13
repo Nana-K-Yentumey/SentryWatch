@@ -216,3 +216,30 @@ class TestBehaviourDetectorRows:
 
         assert resp.status_code == 409
         assert db_session.get(type(behaviour_signature), behaviour_signature.id) is not None
+
+
+class TestTcpFlagsValidation:
+    def make(self, client, tcp_flags):
+        return client.post(
+            "/api/v1/signatures",
+            json={"name": f"Flags {tcp_flags!r}", "protocol": "tcp", "tcp_flags": tcp_flags},
+        )
+
+    @pytest.mark.parametrize("flags", ["S", "SA", "S+", "FPU", "", "  S  "])
+    def test_valid_settings_are_accepted(self, client, flags):
+        resp = self.make(client, flags)
+
+        assert resp.status_code == 201
+        assert resp.json()["tcp_flags"] == flags.strip()
+
+    @pytest.mark.parametrize("flags", ["X", "s", "+", "S++", "S+A", "SYN"])
+    def test_invalid_settings_are_rejected(self, client, flags):
+        resp = self.make(client, flags)
+
+        assert resp.status_code == 422
+        assert "tcp_flags" in resp.text
+
+    def test_update_is_validated_too(self, client, sample_signature):
+        resp = client.put(f"/api/v1/signatures/{sample_signature.id}", json={"tcp_flags": "Q"})
+
+        assert resp.status_code == 422
