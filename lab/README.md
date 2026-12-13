@@ -26,7 +26,7 @@ Needs Docker with Compose v2 and Python 3.9+ (standard library only).
 python lab/run_lab.py --output-dir lab/captures/my-run
 ```
 
-The run takes about 15 minutes. It builds and starts the lab, starts the capture and normal traffic, waits 60 seconds, runs each attack with a 15-second gap, waits another 60 seconds, then stops everything. `--set holdout` runs the held-out variants instead (see below), `--only NAME ...` runs a subset of attacks, and `--keep-running` leaves the lab up afterwards.
+The run takes about 15 minutes. It builds and starts the lab, starts the capture and normal traffic, waits 60 seconds, runs each attack with a 15-second gap, waits another 60 seconds, then stops everything. `--set holdout` or `--set holdout-web` runs held-out variants instead (see below), `--only NAME ...` runs a subset of attacks, and `--keep-running` leaves the lab up afterwards.
 
 | File | Contents |
 |---|---|
@@ -37,7 +37,7 @@ The run takes about 15 minutes. It builds and starts the lab, starts the capture
 
 Episode times are read from the lab's own clock, the same clock that timestamps the captured packets, so labels and packets line up to within milliseconds.
 
-Only `captures/baseline/` and `captures/holdout/` are committed; other recordings are ignored by git.
+Only `captures/baseline/`, `captures/holdout/` and `captures/holdout-web/` are committed; other recordings are ignored by git.
 
 ## Attacks
 
@@ -68,6 +68,18 @@ Variants of the standard attacks with different tools, speeds and thread counts.
 | `host_sweep_tcp` | T1018 | TCP SYN sweep of the subnet on ports 22, 80 and 443 | |
 | `ssh_bruteforce_2_threads` | T1110.001 | 25 passwords against SSH, 2 threads | |
 | `ftp_bruteforce_8_threads` | T1110.001 | 40 passwords against FTP, 8 threads | |
+
+### Held-out web attacks (`--set holdout-web`)
+
+Web attacks with different payloads, encodings and evasions from the standard set. They were recorded before the content rules were rewritten, to check the new patterns on attacks they weren't written against. In held-out runs, the office client also searches for look-alikes the standard run doesn't use, such as "fish & chips", "union square location" and "1=1 lunch deal".
+
+| Scenario | ATT&CK | What it does | Evasion |
+|---|---|---|---|
+| `sql_injection_tampered` | T1190 | `sqlmap` with tamper scripts | `/**/` for spaces, `BETWEEN` for comparisons |
+| `sql_injection_manual` | T1190 | Tautology, `UNION`, stacked and time-based injection by hand | |
+| `xss_variants` | T1190 | Mixed-case tags, event handlers, `javascript:` links | Mixed case, double URL encoding |
+| `directory_traversal_variants` | T1190 | `....//`, encoded dots, Windows separators | Double URL encoding, backslashes |
+| `command_injection_variants` | T1190, T1059.004 | Newline separator, `$IFS`, backticks, download-and-run | `$IFS` instead of spaces |
 
 ## Normal traffic
 
