@@ -122,12 +122,31 @@ class TestMatchTCPFlags:
     def test_empty_signature_flags_matches_any(self):
         assert self.matcher._match_tcp_flags("SA", "") is True
 
+    def test_blank_signature_flags_match_any(self):
+        assert self.matcher._match_tcp_flags("PA", "  ") is True
+
     def test_single_flag_match(self):
         assert self.matcher._match_tcp_flags("S", "S") is True
 
     def test_multi_flag_match(self):
         assert self.matcher._match_tcp_flags("SA", "SA") is True
-        assert self.matcher._match_tcp_flags("SA", "S") is True
+        assert self.matcher._match_tcp_flags("SA", "AS") is True
+
+    def test_plain_setting_is_exact(self):
+        # A SYN rule must not fire on the SYN-ACK replies servers send.
+        assert self.matcher._match_tcp_flags("SA", "S") is False
+
+    def test_plus_setting_allows_extra_flags(self):
+        assert self.matcher._match_tcp_flags("SA", "S+") is True
+        assert self.matcher._match_tcp_flags("S", "S+") is True
+
+    def test_plus_setting_still_requires_its_flags(self):
+        assert self.matcher._match_tcp_flags("S", "SA+") is False
+
+    def test_ecn_flags_are_ignored(self):
+        # An ECN-capable SYN carries S, E and C.
+        assert self.matcher._match_tcp_flags("SEC", "S") is True
+        assert self.matcher._match_tcp_flags("S", "SEC") is True
 
     def test_flag_mismatch(self):
         assert self.matcher._match_tcp_flags("A", "S") is False
@@ -136,6 +155,7 @@ class TestMatchTCPFlags:
     def test_no_packet_flags(self):
         assert self.matcher._match_tcp_flags(None, "S") is False
         assert self.matcher._match_tcp_flags("", "S") is False
+        assert self.matcher._match_tcp_flags(None, "") is True
 
 
 class TestMatchSingle:

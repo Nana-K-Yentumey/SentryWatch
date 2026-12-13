@@ -15,6 +15,9 @@ from app.utils.regex_utils import pattern_matches
 from app.core.enums import ProtocolType
 from app.core.logging import ids_logger
 
+# Congestion-notification flags (ECE, CWR), ignored when matching TCP flags.
+ECN_FLAGS = frozenset("EC")
+
 
 @dataclass
 class MatchResult:
@@ -222,25 +225,35 @@ class SignatureMatcher:
         self, packet_flags: Optional[str], signature_flags: str
     ) -> bool:
         """
-        Check if packet TCP flags match signature flags.
+        Check if packet TCP flags match a signature's flags setting.
 
-        The signature flags string specifies which flag characters must be
-        present in the packet. Packet with none (no TCP flags) only matches
-        if signature_flags is empty.
+        - Empty setting: any flags match.
+        - Plain setting, e.g. "S": the packet's flags must be exactly these,
+          so "S" matches a SYN but not a SYN-ACK ("SA").
+        - Setting ending in "+", e.g. "S+": these flags must be present,
+          others may be too, so "S+" matches both "S" and "SA".
+
+        The ECN flags E and C are ignored on both sides: hosts that support
+        congestion notification add them to SYNs, and they say nothing
+        about what the connection is for.
 
         Args:
             packet_flags: TCP flags from packet (e.g. 'S', 'SA', 'A')
-            signature_flags: Required flag characters from signature
+            signature_flags: Flags setting from the signature
 
         Returns:
-            bool: True if all required flags are present
+            bool: True if the packet's flags fit the setting
         """
-        # No packet flags - only matches empty signature flags
-        if not packet_flags:
-            return not signature_flags
+        setting = signature_flags.strip()
+        if not setting:
+            return True
 
-        # Check each required character is present in packet flags
-        return packet_flags == signature_flags
+        at_least = setting.endswith("+")
+        required = set(setting.rstrip("+")) - ECN_FLAGS
+        present = set(packet_flags or "") - ECN_FLAGS
+        if at_least:
+            return required <= present
+        return present == required
 
     def test_signature(
         self, signature: Signature, test_packets: List[ParsedPacket]
