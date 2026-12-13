@@ -173,3 +173,11 @@ Each rule file entry gets `attck_ids`. The live engine stores them on alerts, th
 **After:** a command name followed by `=` doesn't count, because there it is a parameter name. The pattern gains `(?!\s*=)` after the command name.
 
 **Why:** found while reviewing the pattern before building it, not from any recording's results. Neither lab recording contains such a query string, so evaluation would never have shown it.
+
+## Results (2026-12-13)
+
+Built as planned, with the one change above. Scored before and after on all three recordings ([evaluation summary](evaluation/README.md#content-rules-phase-4)):
+
+- **No false positives on any recording,** down from 20, 16 and 4.
+- **Attacks detected:** 9 of 12 on the development recording, 4 of 6 held-out, and 5 of 5 held-out web.
+- **The weak spot:** per request, SQL injection detection caught only 43 of about 163 tampered `sqlmap` requests (26%). Structures such as `") AND (SELECT`, `BETWEEN`, `ORDER BY`, `CASE WHEN` and `RLIKE` aren't covered. The patterns weren't adjusted after seeing this, because that would tune them to the held-out data. A further change needs its own plan and a fresh held-out recording.

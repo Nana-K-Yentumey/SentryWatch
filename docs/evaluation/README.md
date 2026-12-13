@@ -22,6 +22,23 @@ Every result here comes from replaying a labelled lab recording through the dete
 
 *v2* runs the behaviour detectors ([DETECTIONS.md](../DETECTIONS.md)) and the content rules they don't replace. [Change 1](../DETECTIONS.md#changes) keeps reporting an attack while it continues; change 2 counts ARP requests as host-sweep probes. Only the first v2 row was scored on unseen held-out data.
 
+## Content rules (Phase 4)
+
+v2 engine before and after the content-rule changes planned in [DETECTIONS.md](../DETECTIONS.md#content-rules). Both sides use the same code and declare ATT&CK techniques the same way; "before" uses the rule file as it was just before the patterns were rewritten.
+
+| Recording | Before: attacks detected | Before: alerts that point at a real attack | After: attacks detected | After: alerts that point at a real attack |
+|---|---|---|---|---|
+| Development | 7 of 12 | 6 of 26 (23%) | **9 of 12** | **9 of 9 (100%)** |
+| Held-out | 4 of 6 | 3 of 19 (16%) | 4 of 6 | **3 of 3 (100%)** |
+| Held-out web (scored once, after the changes) | 3 of 5 | 2 of 6 (33%) | **5 of 5** | **4 of 4 (100%)** |
+
+Reports: `content-rules-before*.md` and `content-rules-after*.md` in this folder.
+
+- **No false positives remain** on any recording. The harmless searches built to look like attacks ("select from the menu", "fish & chips", "1=1 lunch deal") no longer trip any rule.
+- **Every hand-written held-out web attack request is caught by the right rule: 15 of 15.** That includes mixed-case tags, double encoding, `....//` traversal, `$IFS` and a newline used as a command separator.
+- **Per request, SQL injection detection is much weaker than these numbers suggest.** Of about 163 injection requests from the tampered `sqlmap` run, 43 (26%) were matched. The episode counts as detected because `sqlmap` sends many requests and some match. The missed ones use structures the patterns don't cover: a closing bracket before `AND`, `BETWEEN … AND …`, `ORDER BY`, `CASE WHEN` and `RLIKE`. A careful attacker who sends one well-chosen payload could get through. The patterns were **not** tuned against these held-out requests; improving them needs a fresh held-out recording to check against.
+- **Still missed by design:** slow scans, SSH guessing that tries several passwords per connection (#18), and web-login brute force.
+
 ## What the numbers mean
 
 - **The behaviour detectors raised no false positives** on either recording. Every remaining v2 false positive comes from content rules that are still running unchanged: rules that only check a port number (Telnet, RDP, SMB, DNS, FTP) firing on scan probes and normal FTP use, and a SQL rule matching a menu search.
