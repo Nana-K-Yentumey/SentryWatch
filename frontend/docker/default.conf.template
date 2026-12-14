@@ -1,0 +1,24 @@
+# Serves the dashboard and forwards API calls to the backend, so the
+# browser talks to one address and CORS never comes into play.
+# SENTRYWATCH_API is filled in at start-up (default: http://backend:8000).
+server {
+    listen 8080;
+    server_name _;
+    root /usr/share/nginx/html;
+
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "no-referrer" always;
+
+    location /api/ {
+        proxy_pass ${SENTRYWATCH_API};
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location / {
+        # The dashboard routes in the browser; unknown paths get the app.
+        try_files $uri /index.html;
+    }
+}
