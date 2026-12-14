@@ -81,6 +81,8 @@ What the demo does:
 
 CI builds both images and runs this demo on every change.
 
+**Live capture on Linux:** `compose.sensor.yml` runs SentryWatch as a sensor on a Linux host's network interface, as an ordinary user holding only `CAP_NET_RAW`. [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) covers both setups, what runs where, and why each privilege is there.
+
 ---
 
 ## Quick Start
