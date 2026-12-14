@@ -281,7 +281,7 @@ export default function SystemPage({ status }) {
                   className="input mono"
                   value={apiUrl}
                   onChange={(e) => { setApiUrl(e.target.value); setSavedNote(false); }}
-                  placeholder="http://localhost:8000"
+                  placeholder="Empty: the same address as this page"
                 />
                 <span className="field__hint">Where this dashboard sends requests. Saved locally in your browser.</span>
               </div>
