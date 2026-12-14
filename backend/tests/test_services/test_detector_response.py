@@ -242,3 +242,15 @@ class TestSettings:
             monkeypatch.delenv(name, raising=False)
 
         assert response_settings_from(Settings(_env_file=None)).enabled is False
+
+
+class TestReplayEngine:
+    def test_never_blocks_whatever_the_settings(self, monkeypatch):
+        monkeypatch.setattr("app.core.config.settings.AUTO_BLOCK_ENABLED", True)
+
+        engine = DetectionEngine.for_replay()
+
+        assert engine.response_policy.settings.enabled is False
+
+    def test_does_not_drop_packets_by_this_machines_addresses(self):
+        assert DetectionEngine.for_replay()._local_ips == set()

@@ -385,3 +385,44 @@ class TestCheckDetectionsCommand:
         recording = make_recording(tmp_path / "tiny")
 
         assert self.run(recording, tmp_path / "none.json", repo_rules_dir) == EXIT_INPUT_ERROR
+
+
+class TestLoadCaptureCommand:
+    @pytest.fixture
+    def database(self, db_session, monkeypatch):
+        """Point the command at the test database, already set up."""
+        from app.database.init_db import add_missing_behaviour_detectors
+
+        add_missing_behaviour_detectors(db_session)
+        db_session.commit()
+        monkeypatch.setattr(db_session, "close", lambda: None)
+        monkeypatch.setattr("app.database.init_db.init_database", lambda: None)
+        monkeypatch.setattr("app.database.session.SessionLocal", lambda: db_session)
+        return db_session
+
+    def test_alerts_carry_the_capture_times(self, tmp_path, database, capsys):
+        from app.models.alert import Alert
+
+        recording = make_recording(tmp_path / "tiny")
+
+        code = main(["load-capture", str(recording / "capture.pcap")])
+
+        (alert,) = database.query(Alert).all()
+        assert code == EXIT_OK
+        assert alert.source_ip == "172.28.0.10"
+        assert alert.timestamp.year == 1970  # the recording's packets are timed at 1000 s
+        assert "1 new alerts" in capsys.readouterr().err
+
+    def test_never_blocks(self, tmp_path, database, monkeypatch):
+        from app.models.blocked_ip import BlockedIP
+
+        monkeypatch.setattr("app.core.config.settings.AUTO_BLOCK_ENABLED", True)
+        recording = make_recording(tmp_path / "tiny")
+
+        main(["load-capture", str(recording / "capture.pcap")])
+
+        assert database.query(BlockedIP).count() == 0
+
+    def test_missing_capture_is_an_input_error(self, tmp_path, capsys):
+        assert main(["load-capture", str(tmp_path / "none.pcap")]) == EXIT_INPUT_ERROR
+        assert "not found" in capsys.readouterr().err

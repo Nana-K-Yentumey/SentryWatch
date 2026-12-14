@@ -509,6 +509,14 @@ python -m app.cli replay capture.pcap --output detections.jsonl
 - Every packet is inspected: unlike live capture, replay doesn't skip this machine's own traffic or blocked addresses, because neither applies to the recorded network.
 - Exit code `0` means success; `1` means the capture or rules couldn't be read, or the output couldn't be written.
 
+To see a capture's alerts in the dashboard instead, load it into the database:
+
+```bash
+python -m app.cli load-capture ../lab/captures/baseline/capture.pcap
+```
+
+This feeds every packet to the live detection engine, using the rules in the database. The alerts keep their original capture times, so they appear under the dates the traffic was recorded. Loading never blocks anything, whatever the automatic blocking settings say.
+
 ### Measuring Detection with the Attack Lab
 
 [`lab/`](lab/README.md) holds an isolated Docker network that records labelled traffic: real attack tools (`nmap`, `hydra`, `sqlmap`) run against a victim while an office client generates normal traffic. The `evaluate` command scores the detection rules against a recording:

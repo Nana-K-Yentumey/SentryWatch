@@ -23,7 +23,12 @@ from app.detection.models import Detection
 from app.models.blocked_ip import BlockedIP
 from app.models.signature import KIND_BEHAVIOUR, KIND_CONTENT, Signature
 from app.response.config import response_settings_from
-from app.response.policy import Decision, ResponsePolicy, evidence_is_established
+from app.response.policy import (
+    Decision,
+    ResponsePolicy,
+    ResponseSettings,
+    evidence_is_established,
+)
 from app.services.alert_log import AlertLog
 from app.services.alert_manager import AlertManager
 from app.services.matcher import MatchResult, SignatureMatcher
@@ -138,6 +143,21 @@ class DetectionEngine:
         self._queue_full_warned = False
 
         ids_logger.info("DetectionEngine initialized")
+
+    @classmethod
+    def for_replay(cls) -> "DetectionEngine":
+        """
+        An engine for loading a recording into the database.
+
+        It never blocks, whatever the settings say, because the recorded
+        addresses may be real ones. It also doesn't use this machine's
+        addresses to drop packets, because they describe the machine doing
+        the replay, not the network that was recorded.
+        """
+        engine = cls()
+        engine._local_ips = set()
+        engine.response_policy = ResponsePolicy(ResponseSettings(enabled=False))
+        return engine
 
     def load_signatures(self, db: Session) -> int:
         """
