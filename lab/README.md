@@ -26,7 +26,7 @@ Needs Docker with Compose v2 and Python 3.9+ (standard library only).
 python lab/run_lab.py --output-dir lab/captures/my-run
 ```
 
-The run takes about 15 minutes. It builds and starts the lab, starts the capture and normal traffic, waits 60 seconds, runs each attack with a 15-second gap, waits another 60 seconds, then stops everything. `--set holdout` or `--set holdout-web` runs held-out variants instead (see below), `--only NAME ...` runs a subset of attacks, and `--keep-running` leaves the lab up afterwards.
+The run takes about 15 minutes. It builds and starts the lab, starts the capture and normal traffic, waits 60 seconds, runs each attack with a 15-second gap, waits another 60 seconds, then stops everything. `--set holdout`, `--set holdout-web` or `--set holdout-sqli` runs held-out variants instead (see below), `--only NAME ...` runs a subset of attacks, and `--keep-running` leaves the lab up afterwards.
 
 | File | Contents |
 |---|---|
@@ -37,7 +37,7 @@ The run takes about 15 minutes. It builds and starts the lab, starts the capture
 
 Episode times are read from the lab's own clock, the same clock that timestamps the captured packets, so labels and packets line up to within milliseconds.
 
-Only `captures/baseline/`, `captures/holdout/` and `captures/holdout-web/` are committed; other recordings are ignored by git.
+Only `captures/baseline/` and the `captures/holdout*/` recordings are committed; other recordings are ignored by git.
 
 ## Attacks
 
@@ -80,6 +80,17 @@ Web attacks with different payloads, encodings and evasions from the standard se
 | `xss_variants` | T1190 | Mixed-case tags, event handlers, `javascript:` links | Mixed case, double URL encoding |
 | `directory_traversal_variants` | T1190 | `....//`, encoded dots, Windows separators | Double URL encoding, backslashes |
 | `command_injection_variants` | T1190, T1059.004 | Newline separator, `$IFS`, backticks, download-and-run | `$IFS` instead of spaces |
+
+### Held-out SQL injection (`--set holdout-sqli`)
+
+Recorded before the SQL injection rule's second revision, to check it on attacks it wasn't written against. The office client adds its own look-alikes, such as "order by price", "between 2 and 4 people" and "o'reilly's pub".
+
+| Scenario | ATT&CK | What it does | Evasion |
+|---|---|---|---|
+| `sqlmap_error_and_time` | T1190 | `sqlmap` error-based and time-based tests, level 3 | |
+| `sqlmap_randomcase_charencode` | T1190 | `sqlmap` boolean and UNION tests | Random keyword case, every character URL-encoded |
+| `sqlmap_login_form` | T1190 | `sqlmap` against the login form's POST body | Payload in the request body |
+| `sql_injection_manual_2` | T1190 | Hand-written: `') OR ('1'='1`, `ORDER BY`, `HAVING`, `IN (SELECT …)`, `ASCII(SUBSTRING(…))`, stacked `SELECT` | |
 
 ## Normal traffic
 

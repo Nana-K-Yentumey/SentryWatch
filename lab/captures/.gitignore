@@ -7,3 +7,5 @@
 !holdout/**
 !holdout-web/
 !holdout-web/**
+!holdout-sqli/
+!holdout-sqli/**

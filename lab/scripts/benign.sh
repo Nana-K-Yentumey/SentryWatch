@@ -28,6 +28,16 @@ if [[ "${SEARCH_SET:-standard}" == "holdout" ]]; then
     "what's on tonight?"
     "rock & roll night | live music"
   )
+elif [[ "${SEARCH_SET:-standard}" == "holdout-sqli" ]]; then
+  SEARCHES+=(
+    "order by price"
+    "case when it rains"
+    "between 2 and 4 people"
+    "o'reilly's pub"
+    "rock 'n' roll brunch"
+    "fish -- grilled or fried"
+    "\"best\" pasta (vegan)"
+  )
 fi
 
 quiet_curl() { curl -s -o /dev/null --max-time 5 "$@"; }

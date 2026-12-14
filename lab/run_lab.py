@@ -332,10 +332,73 @@ HOLDOUT_WEB_SCENARIOS = [
     ),
 ]
 
+# SQL injection kept aside to check changes to the SQL injection rule:
+# sqlmap techniques, evasions and an injection point the other sets don't use,
+# and hand-written payloads in structures the other sets don't use.
+HOLDOUT_SQLI_SCENARIOS = [
+    Scenario(
+        name="sqlmap_error_and_time",
+        attck_ids="T1190",
+        command=(
+            "timeout 150 sqlmap --batch --flush-session --level 3 --risk 2 "
+            f"--technique ET -u '{WEB}/search?q=salmon'"
+        ),
+        description="sqlmap error-based and time-based tests at a deeper level",
+    ),
+    Scenario(
+        name="sqlmap_randomcase_charencode",
+        attck_ids="T1190",
+        command=(
+            "timeout 150 sqlmap --batch --flush-session --level 2 --risk 1 "
+            "--technique BU --tamper randomcase,charencode "
+            f"-u '{WEB}/search?q=curry'"
+        ),
+        description="sqlmap with random keyword case and every character URL-encoded",
+        evasion="random case, full character encoding",
+    ),
+    Scenario(
+        name="sqlmap_login_form",
+        attck_ids="T1190",
+        command=(
+            "timeout 150 sqlmap --batch --flush-session --level 1 --risk 1 "
+            f"--technique BU --data 'username=admin&password=secret' -u '{WEB}/login'"
+        ),
+        description="sqlmap against the login form's POST body",
+        evasion="payload in the request body, which may arrive in a later packet",
+    ),
+    Scenario(
+        name="sql_injection_manual_2",
+        attck_ids="T1190",
+        command=" && ".join(
+            _get("/search", f"q={payload}")
+            for payload in (
+                "') OR ('1'='1",
+                "1 ORDER BY 3--",
+                "admin'/*",
+                "1' || '1'='1",
+                "1 HAVING 1=1--",
+                "' OR 1 IN (SELECT 1)--",
+                "1 AND ASCII(SUBSTRING(user(),1,1))>64",
+                "1;SELECT pg_sleep(5)",
+            )
+        ),
+        description="Hand-written injection in structures the other sets don't use",
+    ),
+]
+
 SCENARIO_SETS = {
     "standard": SCENARIOS,
     "holdout": HOLDOUT_SCENARIOS,
     "holdout-web": HOLDOUT_WEB_SCENARIOS,
+    "holdout-sqli": HOLDOUT_SQLI_SCENARIOS,
+}
+
+# Which harmless look-alike searches the office client adds in each set.
+SEARCH_SETS = {
+    "standard": "standard",
+    "holdout": "holdout",
+    "holdout-web": "holdout",
+    "holdout-sqli": "holdout-sqli",
 }
 
 
@@ -469,7 +532,7 @@ def record(output_dir: Path, scenarios: list[Scenario], scenario_set: str) -> No
     )
     time.sleep(2)  # let tcpdump open the interface before traffic starts
     started = lab_time()
-    search_set = "holdout" if scenario_set.startswith("holdout") else "standard"
+    search_set = SEARCH_SETS[scenario_set]
     compose(
         "exec", "-d", "-e", f"SEARCH_SET={search_set}", "benign",
         "bash", "/lab/scripts/benign.sh",
