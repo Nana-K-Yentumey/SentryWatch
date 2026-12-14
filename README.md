@@ -23,7 +23,7 @@ A signature-based Network Intrusion Detection System for small-scale business ne
 - **Extensible Signatures**: JSON-based signature definitions
 - **User Authentication**: JWT-based auth with Argon2 password hashing (register, login, token-protected endpoints)
 - **Bounded Packet Queue**: Captured packets are pushed onto a bounded queue and processed in batches by a dedicated writer thread — reduces SQLite lock contention under load
-- **UFW Firewall Integration**: Manual block/unblock/list via API, and optional automatic blocking of sources of critical alerts (off by default; see [Auto-Blocking](#auto-blocking))
+- **UFW Firewall Integration**: Manual block/unblock/list via API, and optional automatic blocking that only acts on evidence a spoofed address can't produce (off by default; see [Auto-Blocking](#auto-blocking))
 - **Comprehensive Test Suite**: 174+ unit and integration tests
 
 ### Frontend (React/Vite)
@@ -86,7 +86,7 @@ NETWORK_INTERFACE=eth0
 # Firewall integration (requires ufw installed)
 UFW_ENABLED=false
 # Automatic blocking is off by default; see "Auto-Blocking" before enabling it
-AUTO_BLOCK_CRITICAL=false
+AUTO_BLOCK_ENABLED=false
 ```
 
 ### 3. Initialize Backend Database
@@ -337,7 +337,7 @@ The UI polls the backend at configurable intervals (dashboards polls every 4–5
 | DELETE | `/api/v1/firewall/unblock/{ip}` | Remove a ufw deny rule for an IP |
 | GET    | `/api/v1/firewall/blocked`      | List all currently blocked IPs   |
 
-The firewall endpoints require a JWT Bearer token. On critical-severity alerts, the detection engine automatically calls `POST /api/v1/firewall/block` if `AUTO_BLOCK_CRITICAL=true`. The actual ufw command is only executed when `UFW_ENABLED=true`.
+The firewall endpoints require a JWT Bearer token. With automatic blocking switched on, the detection engine blocks sources itself under the rules in [Auto-Blocking](#auto-blocking); its blocks appear in `GET /api/v1/firewall/blocked` with an `expires_at` time. The ufw command only runs when `UFW_ENABLED=true`.
 
 ---
 
@@ -431,9 +431,23 @@ curl http://localhost:8000/api/v1/firewall/blocked \
 
 ### Auto-Blocking
 
-Automatic blocking is **off by default**. When `AUTO_BLOCK_CRITICAL=true`, any packet that triggers a **critical**-severity signature automatically records the source IP in the `blocked_ips` table. If `UFW_ENABLED=true` is also set, a `ufw deny from <ip>` command is executed on the host system as well.
+Automatic blocking is **off by default**. When switched on (`AUTO_BLOCK_ENABLED=true`), a detection blocks its source in UFW only if all of these hold:
 
-It's off by default because one false positive is enough to block an innocent host, and the engine stops inspecting blocked sources. Replaying the lab's baseline recording with it on, a menu search containing SQL words blocked the office client, and an early `nmap` probe blocked the attacker, which hid the rest of the attack from the IDS.
+- **Unspoofable evidence:** it comes from an **established TCP connection**, which a forged source address can't complete. Port scans and host sweeps therefore never cause a block.
+- **Serious enough:** its severity is at least `AUTO_BLOCK_MIN_SEVERITY` (default `high`).
+- **Not protected:** its source isn't the sensor itself, its gateway, or in `AUTO_BLOCK_ALLOWLIST`.
+- **Within the limit:** fewer than `AUTO_BLOCK_MAX_PER_MINUTE` (default 10) blocks were made in the last minute.
+
+How blocks are made:
+
+- **Rule first:** the rule goes first (`ufw insert 1 deny from <ip>`), so earlier `allow` rules can't override it.
+- **Only if applied:** a block is only recorded if UFW applied it.
+- **Expiry:** automatic blocks expire after `AUTO_BLOCK_TTL_SECONDS` (default one hour).
+- **Still inspected:** blocked sources keep being inspected and alerted on.
+
+The engine status counts every decision and its reason. The full rules, and how each defends against abuse, are in [docs/RESPONSE.md](docs/RESPONSE.md). The lab's `spoofing` recording checks them: a decoy scan forged from two innocent hosts never gets them blocked.
+
+The old `AUTO_BLOCK_CRITICAL=true` is still accepted, and means blocking switched on with a minimum severity of `critical`.
 
 ### Alert Log (JSON Lines)
 
