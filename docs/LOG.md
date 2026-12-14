@@ -101,3 +101,17 @@ One dated entry per decision or discovery. Newest at the bottom.
 - **Results:** zero false positives on all three recordings. Attacks detected: 9 of 12, 4 of 6, and 5 of 5 held-out web. Every hand-written held-out web request (15 of 15) was caught by the right rule.
 - **The finding the headline hides:** per request, the rules matched only 43 of about 163 tampered `sqlmap` requests. The episode counts as detected only because the tool sends so many. The patterns were not tuned against those held-out requests; improving them needs a fresh held-out recording.
 - **Process slip:** I committed once with a failing test, because my command chain didn't stop when a test failed. I fixed it before pushing and switched to a commit helper that refuses to commit unless every test passes.
+
+## 2026-12-14 — SQL injection, second revision
+
+- **Measure first:** evaluation reports now show requests caught per attack, so "attack detected" can no longer hide that most of an attack's requests went unrecognised.
+- **Fresh held-out recording before any design:** `sqlmap` error- and time-based tests, random case with full character encoding, the login form's POST body, hand-written payloads in new structures, and new SQL-like harmless searches.
+- **Designed only from already-scored data:** seven pattern parts, covering subqueries in conditions, `CASE WHEN`, numeric `BETWEEN`, `ORDER BY` probing, error-based functions and quote-bracket closes. Structures known only from the held-out set were deliberately left out.
+- **Result on the unseen recording:** `sqlmap` requests caught rose from about 40% to 97–99%, with no false positives.
+- **Still missed:**
+  - **Login-form POST bodies:** `sqlmap` sent every body in a separate packet from its headers, and each packet is checked on its own, so they were never seen. Fixing that needs stream reassembly.
+  - **Four held-out-only hand-written structures**, as intended.
+- **Found along the way:**
+  - **Decoder bug:** SQL-comment stripping could pair a `/*` in the query with the `*/` of an `Accept: */*` header and swallow the text in between. It's now limited to one line; re-scoring confirmed no result depended on it.
+  - **XSS gap:** the rule missed `<svg/onload=…>`, where a slash separates the tag name from the handler. Fixed from development data.
+- **Caught before committing:** one figure in the summary table was wrong ("23 of 45" instead of 14 of 45). Every figure was then checked against its report.
