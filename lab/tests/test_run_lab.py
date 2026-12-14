@@ -107,3 +107,7 @@ class TestScenarios:
 
         assert code == 2
         assert "names no attack" in capsys.readouterr().err
+
+
+def test_every_scenario_set_has_a_search_set():
+    assert set(run_lab.SEARCH_SETS) == set(run_lab.SCENARIO_SETS)
