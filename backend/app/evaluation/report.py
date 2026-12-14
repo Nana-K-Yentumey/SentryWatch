@@ -162,11 +162,13 @@ class ResponseSummary:
         blocks: Blocks the response policy would have made
         decisions: How many detections ended in each decision
         host_roles: Role of each lab address
+        min_severity: Minimum severity the simulation used
     """
 
     blocks: list[SimulatedBlock]
     decisions: dict[str, int]
     host_roles: dict[str, str]
+    min_severity: str = "high"
 
 
 def _response(summary: ResponseSummary) -> str:
@@ -174,8 +176,8 @@ def _response(summary: ResponseSummary) -> str:
     lines = [
         "## Response simulation",
         "",
-        "What automatic blocking would have done with its default settings switched "
-        "on (minimum severity high, established connections only; see "
+        "What automatic blocking would have done if switched on, with minimum "
+        f"severity {summary.min_severity} and established connections only (see "
         "`docs/RESPONSE.md`). Only gateway hosts are protected, as the lab sensor "
         "sits on the bridge.",
         "",

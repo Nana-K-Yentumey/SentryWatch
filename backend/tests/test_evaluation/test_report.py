@@ -118,6 +118,17 @@ class TestResponseSection:
         assert f"| {ATTACKER} | attacker | 01:00:00 | Brute force |" in report
         assert "| skipped: evidence could come from a spoofed address | 5 |" in report
 
+    def test_states_the_minimum_severity_used(self):
+        from app.evaluation.report import ResponseSummary
+
+        response = ResponseSummary(blocks=[], decisions={}, host_roles={}, min_severity="low")
+
+        report = render_report(score([], [], {}), self.info(response),
+                               datetime(2026, 12, 14, tzinfo=timezone.utc))
+
+        assert "with minimum severity low and established connections only" in report
+        assert "No address would be blocked." in report
+
     def test_section_is_left_out_without_a_simulation(self):
         report = render_report(score([], [], {}), self.info(None),
                                datetime(2026, 12, 14, tzinfo=timezone.utc))
