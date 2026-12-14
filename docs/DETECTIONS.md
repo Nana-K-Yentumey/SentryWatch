@@ -213,3 +213,12 @@ The other parts of the first revision stay as they are.
 **After:** a slash counts too (`<[^>]*[\s/]on[a-z]+\s*=`).
 
 **Why:** found while listing per-request results on the development recording, which has already been scored. No held-out data was used.
+
+### Results (2026-12-14)
+
+Built as planned. Scored on all four recordings ([summary](evaluation/README.md#sql-injection-second-revision)):
+
+- **On the unseen held-out SQL injection recording,** `sqlmap` requests caught rose from about 40% to 97–99%, with no false positives.
+- **Still missed:**
+  - POST bodies sent in a separate packet (needs stream reassembly).
+  - Four hand-written structures that only the held-out set contains: `'/*`, `||` comparisons, `HAVING`, and `ASCII(SUBSTRING(…))`.

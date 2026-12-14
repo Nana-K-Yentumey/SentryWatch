@@ -39,6 +39,29 @@ Reports: `content-rules-before*.md` and `content-rules-after*.md` in this folder
 - **Per request, SQL injection detection is much weaker than these numbers suggest.** Of about 163 injection requests from the tampered `sqlmap` run, 43 (26%) were matched. The episode counts as detected because `sqlmap` sends many requests and some match. The missed ones use structures the patterns don't cover: a closing bracket before `AND`, `BETWEEN … AND …`, `ORDER BY`, `CASE WHEN` and `RLIKE`. A careful attacker who sends one well-chosen payload could get through. The patterns were **not** tuned against these held-out requests; improving them needs a fresh held-out recording to check against.
 - **Still missed by design:** slow scans, SSH guessing that tries several passwords per connection (#18), and web-login brute force.
 
+## SQL injection, second revision
+
+Reports now include **requests caught**: for attacks that send HTTP requests, how many of the attacker's requests raised a detection for the attack's technique. This makes visible what "attack detected" hid in Phase 4.
+
+First revision → second revision (plus a decoder fix and one XSS fix, see [DETECTIONS.md](../DETECTIONS.md#sql-injection-second-revision-planned-2026-12-14)). Every recording keeps zero false positives.
+
+| Recording | Attack | Requests caught, first revision | Requests caught, second revision |
+|---|---|---|---|
+| Development | `sql_injection` (sqlmap) | 14 of 45 (31%) | **40 of 45 (89%)** |
+| Development | `xss` | 3 of 4 | **4 of 4** |
+| Held-out web (seen) | `sql_injection_tampered` (sqlmap, tamper scripts) | 43 of 171 (25%) | **165 of 171 (96%)** |
+| **Held-out SQL injection (unseen, scored once)** | `sqlmap_error_and_time` | 994 of 2366 (42%) | **2335 of 2366 (99%)** |
+| | `sqlmap_randomcase_charencode` | 63 of 175 (36%) | **169 of 175 (97%)** |
+| | `sqlmap_login_form` (POST body) | 1 of 41 | 1 of 41 |
+| | `sql_injection_manual_2` (hand-written) | 1 of 8 | 4 of 8 |
+
+Reports: `sqli-first-revision*.md` and `sqli-second-revision*.md` in this folder.
+
+- **It generalised:** on the unseen held-out recording, `sqlmap` requests caught went from about 40% to 97–99%, with its own SQL-like harmless searches ("order by price", "between 2 and 4 people", "o'reilly's pub") raising nothing.
+- **POST bodies are invisible:** `sqlmap` sent every login-form body in a separate packet from its headers, and each packet is checked on its own, so 40 of 41 requests went unseen. This limit was stated in advance; fixing it needs TCP stream reassembly.
+- **Four hand-written structures are still missed:** `admin'/*`, `1' || '1'='1`, `HAVING 1=1`, and `ASCII(SUBSTRING(…))>64`. These were the held-out-only structures deliberately left out of the revision, so the held-out check worked as intended.
+- **Some requests are uncatchable:** `sqlmap` also sends the parameter's original value and random numbers, which aren't attacks.
+
 ## What the numbers mean
 
 - **The behaviour detectors raised no false positives** on either recording. Every remaining v2 false positive comes from content rules that are still running unchanged: rules that only check a port number (Telnet, RDP, SMB, DNS, FTP) firing on scan probes and normal FTP use, and a SQL rule matching a menu search.
