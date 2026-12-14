@@ -37,6 +37,14 @@ class TestNormaliseHttpRequest:
 
         assert "1 union select" in text
 
+    def test_comment_doesnt_reach_into_the_headers(self):
+        text = normalise_http_request(
+            "GET /?q=admin'/* HTTP/1.1\r\nAccept: */*\r\nHost: shop\r\n\r\n"
+        )
+
+        assert "admin'/* HTTP/1.1" in text
+        assert "Host: shop" in text
+
     def test_newlines_survive(self):
         assert "1\nid" in normalise_http_request("GET /?h=1%0Aid HTTP/1.1")
 
