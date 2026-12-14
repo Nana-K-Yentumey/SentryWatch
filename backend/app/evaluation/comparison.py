@@ -99,13 +99,13 @@ def _summary(scores: dict[tuple[str, MatchRule], Score], columns: list) -> str:
         ["Alerts that point at a real attack"]
         + [
             f"{scores[c].true_positive_alerts} ({percent(scores[c].precision)})"
-            if scores[c].alerts else "—"
+            if scores[c].alerts
+            else "—"
             for c in columns
         ],
         ["False-positive alerts"]
         + [str(len(scores[c].alerts) - scores[c].true_positive_alerts) for c in columns],
-        ["Median time to detect"]
-        + [seconds(scores[c].median_time_to_detect) for c in columns],
+        ["Median time to detect"] + [seconds(scores[c].median_time_to_detect) for c in columns],
     ]
     return "## Summary\n\n" + table(["Measure"] + [_column_title(c) for c in columns], rows)
 
@@ -144,9 +144,8 @@ def _detecting_rules(scores: dict, tools: list[ToolRun], episodes: list[Episode]
                 for tool in tools
             ]
         )
-    return (
-        "## Rules that fired during each attack (any-alert score)\n\n"
-        + table(["Attack"] + [tool.name for tool in tools], rows)
+    return "## Rules that fired during each attack (any-alert score)\n\n" + table(
+        ["Attack"] + [tool.name for tool in tools], rows
     )
 
 
@@ -156,14 +155,18 @@ def _false_positives(scores: dict, tools: list[ToolRun]) -> str:
         "Suricata's severities 1, 2 and 3–4 are shown as high, medium and low."
     ]
     for tool in tools:
-        false = [s.alert for s in scores[(tool.name, MatchRule.ANY_ALERT)].alerts
-                 if not s.is_true_positive]
+        false = [
+            s.alert
+            for s in scores[(tool.name, MatchRule.ANY_ALERT)].alerts
+            if not s.is_true_positive
+        ]
         if not false:
             parts.append(f"**{tool.name}:** none.")
             continue
         by_severity = Counter(alert.severity for alert in false)
         severity_text = ", ".join(
-            f"{by_severity[level]} {level}" for level in ("critical", "high", "medium", "low")
+            f"{by_severity[level]} {level}"
+            for level in ("critical", "high", "medium", "low")
             if by_severity[level]
         )
         by_rule = Counter((alert.rule, alert.src_ip) for alert in false)

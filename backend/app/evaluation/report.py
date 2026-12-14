@@ -84,19 +84,28 @@ def table(header: list[str], rows: list[list[str]]) -> str:
 def _summary(score: Score, info: RunInfo) -> str:
     rate = info.replay.packets_read / info.replay_seconds if info.replay_seconds else 0.0
     rows = [
-        ["Attack episodes detected (recall)",
-         f"{score.detected_episodes} of {len(score.episodes)} ({percent(score.recall)})"],
+        [
+            "Attack episodes detected (recall)",
+            f"{score.detected_episodes} of {len(score.episodes)} ({percent(score.recall)})",
+        ],
         ["Alerts raised", str(len(score.alerts))],
-        ["Alerts that point at a real attack (precision)",
-         f"{score.true_positive_alerts} of {len(score.alerts)} ({percent(score.precision)})"],
+        [
+            "Alerts that point at a real attack (precision)",
+            f"{score.true_positive_alerts} of {len(score.alerts)} ({percent(score.precision)})",
+        ],
         ["False-positive alerts", str(len(score.alerts) - score.true_positive_alerts)],
         ["Median time to detect", seconds(score.median_time_to_detect)],
-        ["Web attack requests caught",
-         _requests_caught(
-             sum(r.requests_caught for r in score.episodes),
-             sum(r.requests for r in score.episodes),
-         )],
-        ["Packets replayed", f"{info.replay.packets_read:,} ({info.replay.packets_inspected:,} IP or ARP)"],
+        [
+            "Web attack requests caught",
+            _requests_caught(
+                sum(r.requests_caught for r in score.episodes),
+                sum(r.requests for r in score.episodes),
+            ),
+        ],
+        [
+            "Packets replayed",
+            f"{info.replay.packets_read:,} ({info.replay.packets_inspected:,} IP or ARP)",
+        ],
         ["Per-packet detections", f"{info.replay.detections:,}"],
         ["Replay throughput", f"{rate:,.0f} packets/s"],
     ]
@@ -107,19 +116,27 @@ def _episodes(score: Score) -> str:
     rows = []
     for result in score.episodes:
         episode = result.episode
-        rows.append([
-            str(episode.episode_id),
-            f"`{episode.name}`",
-            ", ".join(episode.attck_ids),
-            episode.evasion or "—",
-            "yes" if result.detected else "**no**",
-            seconds(result.time_to_detect),
-            _requests_caught(result.requests_caught, result.requests),
-            ", ".join(sorted(result.detecting_rules)) or "—",
-        ])
+        rows.append(
+            [
+                str(episode.episode_id),
+                f"`{episode.name}`",
+                ", ".join(episode.attck_ids),
+                episode.evasion or "—",
+                "yes" if result.detected else "**no**",
+                seconds(result.time_to_detect),
+                _requests_caught(result.requests_caught, result.requests),
+                ", ".join(sorted(result.detecting_rules)) or "—",
+            ]
+        )
     header = [
-        "#", "Attack", "ATT&CK", "Evasion", "Detected", "Time to detect",
-        "Requests caught", "Detected by",
+        "#",
+        "Attack",
+        "ATT&CK",
+        "Evasion",
+        "Detected",
+        "Time to detect",
+        "Requests caught",
+        "Detected by",
     ]
     return "## Attack episodes\n\n" + table(header, rows)
 
@@ -210,28 +227,29 @@ def _response(summary: ResponseSummary) -> str:
 
 
 def _method(info: RunInfo) -> str:
-    return "\n".join([
-        "## Method",
-        "",
-        "- **Replay:** every packet in the recording goes through the rules, in "
-        "capture order, timed by its capture time.",
-        "- **Alerts:** detections are folded into alerts as the live engine does: "
-        "same rule, source and destination, within "
-        f"{GROUPING_WINDOW_SECONDS} s of the alert's previous packet.",
-        "- **True positive:** an alert with a detection from the attack's source, "
-        f"between {GRACE_BEFORE_SECONDS:g} s before the attack started and "
-        f"{GRACE_AFTER_SECONDS:g} s after it ended, from a rule or detector that "
-        "declares one of the attack's ATT&CK techniques (sub-techniques match "
-        "their parent). Rules that declare none never count as detecting an attack.",
-        "- **False positive:** every other alert, including alerts on attack "
-        "traffic from a rule meant for a different technique.",
-        "- **Requests caught:** for attacks that send HTTP requests, how many of the "
-        "requests the attack's source sent during the attack raised a detection for "
-        "the attack's technique. An attack can count as detected while most of its "
-        "requests go unrecognised.",
-        "- **Recall** is the share of attack episodes with at least one "
-        "true-positive alert; **precision** is the share of alerts that are "
-        "true positives.",
-        "- **Throughput** is replay speed on the evaluation machine, not live "
-        "capture speed.",
-    ])
+    return "\n".join(
+        [
+            "## Method",
+            "",
+            "- **Replay:** every packet in the recording goes through the rules, in "
+            "capture order, timed by its capture time.",
+            "- **Alerts:** detections are folded into alerts as the live engine does: "
+            "same rule, source and destination, within "
+            f"{GROUPING_WINDOW_SECONDS} s of the alert's previous packet.",
+            "- **True positive:** an alert with a detection from the attack's source, "
+            f"between {GRACE_BEFORE_SECONDS:g} s before the attack started and "
+            f"{GRACE_AFTER_SECONDS:g} s after it ended, from a rule or detector that "
+            "declares one of the attack's ATT&CK techniques (sub-techniques match "
+            "their parent). Rules that declare none never count as detecting an attack.",
+            "- **False positive:** every other alert, including alerts on attack "
+            "traffic from a rule meant for a different technique.",
+            "- **Requests caught:** for attacks that send HTTP requests, how many of the "
+            "requests the attack's source sent during the attack raised a detection for "
+            "the attack's technique. An attack can count as detected while most of its "
+            "requests go unrecognised.",
+            "- **Recall** is the share of attack episodes with at least one "
+            "true-positive alert; **precision** is the share of alerts that are "
+            "true positives.",
+            "- **Throughput** is replay speed on the evaluation machine, not live capture speed.",
+        ]
+    )

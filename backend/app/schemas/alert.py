@@ -5,11 +5,12 @@ These schemas define the structure for API requests and responses
 related to alert management and querying.
 """
 
-from pydantic import BaseModel, Field
-from typing import Any, Optional
 from datetime import datetime
+from typing import Any, Optional
 
-from app.core.enums import SeverityLevel, AlertStatus
+from pydantic import BaseModel, Field
+
+from app.core.enums import AlertStatus, SeverityLevel
 
 
 class AlertBase(BaseModel):
@@ -32,12 +33,8 @@ class AlertResponse(AlertBase):
 
     id: str = Field(..., description="Unique alert ID")
     signature_id: str = Field(..., description="Triggering signature ID")
-    signature_name: Optional[str] = Field(
-        None, description="Name of triggering signature"
-    )
-    payload_snippet: Optional[str] = Field(
-        None, description="Excerpt of packet payload"
-    )
+    signature_name: Optional[str] = Field(None, description="Name of triggering signature")
+    payload_snippet: Optional[str] = Field(None, description="Excerpt of packet payload")
     status: AlertStatus = Field(..., description="Alert status")
     timestamp: datetime = Field(..., description="When alert was triggered")
     packet_count: int = Field(

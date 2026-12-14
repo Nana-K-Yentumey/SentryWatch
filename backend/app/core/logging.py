@@ -7,6 +7,7 @@ with support for file and console output, log rotation, and structured logging.
 
 import sys
 from pathlib import Path
+
 from loguru import logger
 
 from app.core.config import settings

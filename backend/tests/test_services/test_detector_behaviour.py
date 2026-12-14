@@ -26,8 +26,12 @@ def syn(dport: int, t: float, src=ATTACKER, dst=SERVER, sport=40000):
 def handshake(dport: int, t: float, sport: int):
     return [
         syn(dport, t, sport=sport),
-        captured(IP(src=SERVER, dst=ATTACKER) / TCP(sport=dport, dport=sport, flags="SA"), t + 0.001),
-        captured(IP(src=ATTACKER, dst=SERVER) / TCP(sport=sport, dport=dport, flags="A"), t + 0.002),
+        captured(
+            IP(src=SERVER, dst=ATTACKER) / TCP(sport=dport, dport=sport, flags="SA"), t + 0.001
+        ),
+        captured(
+            IP(src=ATTACKER, dst=SERVER) / TCP(sport=sport, dport=dport, flags="A"), t + 0.002
+        ),
     ]
 
 
@@ -110,10 +114,15 @@ class TestBehaviourAlerts:
     def test_content_alerts_are_marked_as_content(self, engine, db_session):
         from app.core.enums import ProtocolType, SeverityLevel
 
-        db_session.add(Signature(
-            name="Anything to 9999", protocol=ProtocolType.TCP, dest_port="9999",
-            severity=SeverityLevel.LOW, enabled=True,
-        ))
+        db_session.add(
+            Signature(
+                name="Anything to 9999",
+                protocol=ProtocolType.TCP,
+                dest_port="9999",
+                severity=SeverityLevel.LOW,
+                enabled=True,
+            )
+        )
         db_session.commit()
         engine.load_signatures(db_session)
 

@@ -35,9 +35,7 @@ class TestStatus:
         assert "detection_running" in data
         assert "packets_processed" in data
 
-    def test_get_status_reports_queue_full_drops(
-        self, client: TestClient, mock_detector
-    ):
+    def test_get_status_reports_queue_full_drops(self, client: TestClient, mock_detector):
         mock_detector._status["packets_dropped_queue_full"] = 7
 
         resp = client.get("/api/v1/system/status")

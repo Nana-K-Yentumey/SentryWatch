@@ -1,7 +1,6 @@
 import pytest
 from fastapi.testclient import TestClient
 
-
 SIG_PAYLOAD = {
     "name": "SQL Injection Test",
     "description": "Detects SQL injection attempts",
@@ -166,8 +165,12 @@ def behaviour_signature(db_session):
     from app.models.signature import KIND_BEHAVIOUR, Signature
 
     sig = Signature(
-        name="Port scan", protocol=ProtocolType.TCP, severity=SeverityLevel.MEDIUM,
-        enabled=True, kind=KIND_BEHAVIOUR, params={"min_ports": 15},
+        name="Port scan",
+        protocol=ProtocolType.TCP,
+        severity=SeverityLevel.MEDIUM,
+        enabled=True,
+        kind=KIND_BEHAVIOUR,
+        params={"min_ports": 15},
     )
     db_session.add(sig)
     db_session.commit()
@@ -189,9 +192,7 @@ class TestBehaviourDetectorRows:
         assert resp.json()["params"] is None
 
     def test_can_be_switched_off_by_update(self, client, behaviour_signature):
-        resp = client.put(
-            f"/api/v1/signatures/{behaviour_signature.id}", json={"enabled": False}
-        )
+        resp = client.put(f"/api/v1/signatures/{behaviour_signature.id}", json={"enabled": False})
 
         assert resp.status_code == 200
         assert resp.json()["enabled"] is False

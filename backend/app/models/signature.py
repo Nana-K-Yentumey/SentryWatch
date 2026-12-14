@@ -5,12 +5,11 @@ Signatures define patterns to match against network traffic.
 Each signature contains matching criteria and metadata about the threat.
 """
 
-from sqlalchemy import JSON, Column, String, Boolean, Text, Enum
+from sqlalchemy import JSON, Boolean, Column, Enum, String, Text
 from sqlalchemy.orm import relationship
 
-from app.database.base import Base, TimestampMixin, IDMixin
-from app.core.enums import SeverityLevel, ProtocolType
-
+from app.core.enums import ProtocolType, SeverityLevel
+from app.database.base import Base, IDMixin, TimestampMixin
 
 KIND_CONTENT = "content"
 KIND_BEHAVIOUR = "behaviour"
@@ -66,23 +65,13 @@ class Signature(Base, IDMixin, TimestampMixin):
     )
 
     # Network matching criteria
-    source_ip = Column(
-        String(50), nullable=True, doc="Source IP/CIDR to match (null = any)"
-    )
-    source_port = Column(
-        String(50), nullable=True, doc="Source port(s) to match (null = any)"
-    )
-    dest_ip = Column(
-        String(50), nullable=True, doc="Destination IP/CIDR to match (null = any)"
-    )
-    dest_port = Column(
-        String(50), nullable=True, doc="Destination port(s) to match (null = any)"
-    )
+    source_ip = Column(String(50), nullable=True, doc="Source IP/CIDR to match (null = any)")
+    source_port = Column(String(50), nullable=True, doc="Source port(s) to match (null = any)")
+    dest_ip = Column(String(50), nullable=True, doc="Destination IP/CIDR to match (null = any)")
+    dest_port = Column(String(50), nullable=True, doc="Destination port(s) to match (null = any)")
 
     # TCP flag matching
-    tcp_flags = Column(
-        String(20), nullable=True, doc="TCP flags to match (e.g. 'S' for SYN-only)"
-    )
+    tcp_flags = Column(String(20), nullable=True, doc="TCP flags to match (e.g. 'S' for SYN-only)")
 
     # Payload pattern matching
     pattern = Column(Text, nullable=True, doc="Regex pattern to match in payload")
@@ -124,14 +113,10 @@ class Signature(Base, IDMixin, TimestampMixin):
     attck_ids = Column(JSON, nullable=True, doc="MITRE ATT&CK technique IDs")
 
     # Relationship to alerts
-    alerts = relationship(
-        "Alert", back_populates="signature", cascade="all, delete-orphan"
-    )
+    alerts = relationship("Alert", back_populates="signature", cascade="all, delete-orphan")
 
     def __repr__(self) -> str:
-        return (
-            f"<Signature(id={self.id}, name='{self.name}', severity={self.severity})>"
-        )
+        return f"<Signature(id={self.id}, name='{self.name}', severity={self.severity})>"
 
     def to_dict(self) -> dict:
         """Convert signature to dictionary for JSON serialization."""

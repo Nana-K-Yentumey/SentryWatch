@@ -42,13 +42,20 @@ class TestAddMissingBehaviourDetectors:
         assert behaviour_rows(db_session)["Port scan"].enabled is False
 
     def test_leaves_a_content_rule_with_the_same_name_alone(self, db_session: Session):
-        db_session.add(Signature(
-            name="Port scan", protocol=ProtocolType.TCP, severity=SeverityLevel.LOW,
-            enabled=True,
-        ))
+        db_session.add(
+            Signature(
+                name="Port scan",
+                protocol=ProtocolType.TCP,
+                severity=SeverityLevel.LOW,
+                enabled=True,
+            )
+        )
         db_session.flush()
 
         added = add_missing_behaviour_detectors(db_session)
 
         assert added == 2
-        assert db_session.query(Signature).filter(Signature.name == "Port scan").one().kind == "content"
+        assert (
+            db_session.query(Signature).filter(Signature.name == "Port scan").one().kind
+            == "content"
+        )

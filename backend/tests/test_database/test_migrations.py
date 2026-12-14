@@ -4,11 +4,11 @@ import json
 from pathlib import Path
 
 import pytest
-from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.engine import Engine
 
+from alembic import command
 from app.database.base import Base
 from app.database.migrations import ALEMBIC_INI, FIRST_REVISION, upgrade_database
 
@@ -22,7 +22,9 @@ def schema(engine: Engine) -> dict:
     tables = sorted(set(inspector.get_table_names()) - {"alembic_version"})
     return {
         table: (
-            sorted((c["name"], str(c["type"]), c["nullable"]) for c in inspector.get_columns(table)),
+            sorted(
+                (c["name"], str(c["type"]), c["nullable"]) for c in inspector.get_columns(table)
+            ),
             sorted(i["name"] for i in inspector.get_indexes(table)),
         )
         for table in tables
@@ -42,17 +44,22 @@ def make_old_style_database(engine: Engine) -> None:
         config.attributes["connection"] = connection
         command.upgrade(config, FIRST_REVISION)
         connection.execute(text("drop table alembic_version"))
-        connection.execute(text(
-            "insert into signatures (id, name, protocol, severity, enabled, created_at, updated_at) "
-            "values ('s1', 'ICMP Ping Sweep', 'ICMP', 'LOW', 1, '2026-01-01', '2026-01-01'), "
-            "('s2', 'XSS Attempt Detection', 'TCP', 'HIGH', 1, '2026-01-01', '2026-01-01')"
-        ))
-        connection.execute(text(
-            "insert into alerts (id, signature_id, source_ip, dest_ip, protocol, severity, "
-            "status, timestamp, packet_count, created_at, updated_at) values ('a1', 's2', "
-            "'10.0.0.1', '10.0.0.2', 'TCP', 'HIGH', 'NEW', '2026-01-01', 3, "
-            "'2026-01-01', '2026-01-01')"
-        ))
+        connection.execute(
+            text(
+                "insert into signatures "
+                "(id, name, protocol, severity, enabled, created_at, updated_at) "
+                "values ('s1', 'ICMP Ping Sweep', 'ICMP', 'LOW', 1, '2026-01-01', '2026-01-01'), "
+                "('s2', 'XSS Attempt Detection', 'TCP', 'HIGH', 1, '2026-01-01', '2026-01-01')"
+            )
+        )
+        connection.execute(
+            text(
+                "insert into alerts (id, signature_id, source_ip, dest_ip, protocol, severity, "
+                "status, timestamp, packet_count, created_at, updated_at) values ('a1', 's2', "
+                "'10.0.0.1', '10.0.0.2', 'TCP', 'HIGH', 'NEW', '2026-01-01', 3, "
+                "'2026-01-01', '2026-01-01')"
+            )
+        )
 
 
 @pytest.fixture
@@ -171,9 +178,11 @@ class TestBuiltInWebRules:
         make_old_style_database(engine)
         with engine.begin() as connection:
             connection.execute(
-                text("insert into signatures (id, name, protocol, severity, enabled, pattern, "
-                     "created_at, updated_at) values ('s3', 'SQL Injection Attempt', 'TCP', "
-                     "'CRITICAL', 1, :p, '2026-01-01', '2026-01-01')"),
+                text(
+                    "insert into signatures (id, name, protocol, severity, enabled, pattern, "
+                    "created_at, updated_at) values ('s3', 'SQL Injection Attempt', 'TCP', "
+                    "'CRITICAL', 1, :p, '2026-01-01', '2026-01-01')"
+                ),
                 {"p": original},
             )
 
@@ -185,20 +194,23 @@ class TestBuiltInWebRules:
             ).one()
         # Later migrations move the rule on again; it ends at the latest revision.
         latest = load_migration("c7f2a4e8d091_sql_injection_second_revision.py").SECOND_REVISION
-        assert updated == load_migration(
-            "c7f2a4e8d091_sql_injection_second_revision.py"
-        ).FIRST_REVISION
+        assert (
+            updated
+            == load_migration("c7f2a4e8d091_sql_injection_second_revision.py").FIRST_REVISION
+        )
         assert tuple(row) == (latest, "http_request")
 
     def test_edited_rules_are_left_alone(self, tmp_path):
         engine = sqlite_engine(tmp_path / "old.db")
         make_old_style_database(engine)
         with engine.begin() as connection:
-            connection.execute(text(
-                "insert into signatures (id, name, protocol, severity, enabled, pattern, "
-                "created_at, updated_at) values ('s3', 'SQL Injection Attempt', 'TCP', "
-                "'CRITICAL', 1, 'my own pattern', '2026-01-01', '2026-01-01')"
-            ))
+            connection.execute(
+                text(
+                    "insert into signatures (id, name, protocol, severity, enabled, pattern, "
+                    "created_at, updated_at) values ('s3', 'SQL Injection Attempt', 'TCP', "
+                    "'CRITICAL', 1, 'my own pattern', '2026-01-01', '2026-01-01')"
+                )
+            )
 
         upgrade_database(engine)
 
@@ -214,11 +226,13 @@ class TestPolicyRules:
         engine = sqlite_engine(tmp_path / "old.db")
         make_old_style_database(engine)
         with engine.begin() as connection:
-            connection.execute(text(
-                "insert into signatures (id, name, protocol, severity, enabled, "
-                "created_at, updated_at) values ('s4', 'FTP Login Attempt', 'TCP', "
-                "'MEDIUM', 1, '2026-01-01', '2026-01-01')"
-            ))
+            connection.execute(
+                text(
+                    "insert into signatures (id, name, protocol, severity, enabled, "
+                    "created_at, updated_at) values ('s4', 'FTP Login Attempt', 'TCP', "
+                    "'MEDIUM', 1, '2026-01-01', '2026-01-01')"
+                )
+            )
 
         upgrade_database(engine)
 
@@ -238,9 +252,11 @@ class TestSqlInjectionSecondRevision:
         make_old_style_database(engine)
         with engine.begin() as connection:
             connection.execute(
-                text("insert into signatures (id, name, protocol, severity, enabled, pattern, "
-                     "created_at, updated_at) values ('s5', 'SQL Injection Attempt', 'TCP', "
-                     "'CRITICAL', 1, :p, '2026-01-01', '2026-01-01')"),
+                text(
+                    "insert into signatures (id, name, protocol, severity, enabled, pattern, "
+                    "created_at, updated_at) values ('s5', 'SQL Injection Attempt', 'TCP', "
+                    "'CRITICAL', 1, :p, '2026-01-01', '2026-01-01')"
+                ),
                 {"p": original},
             )
 
@@ -264,9 +280,11 @@ class TestXssSlashChange:
         with engine.begin() as connection:
             connection.execute(text("delete from signatures where name='XSS Attempt Detection'"))
             connection.execute(
-                text("insert into signatures (id, name, protocol, severity, enabled, pattern, "
-                     "created_at, updated_at) values ('s6', 'XSS Attempt Detection', 'TCP', "
-                     "'HIGH', 1, :p, '2026-01-01', '2026-01-01')"),
+                text(
+                    "insert into signatures (id, name, protocol, severity, enabled, pattern, "
+                    "created_at, updated_at) values ('s6', 'XSS Attempt Detection', 'TCP', "
+                    "'HIGH', 1, :p, '2026-01-01', '2026-01-01')"
+                ),
                 {"p": original},
             )
 

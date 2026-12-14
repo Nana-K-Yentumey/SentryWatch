@@ -5,8 +5,9 @@ This model stores parsed packet information for analysis and forensics.
 Note: In production, you might want to limit packet storage to reduce DB size.
 """
 
-from sqlalchemy import Column, Integer, String, Text, DateTime, Boolean
 from datetime import datetime, timezone
+
+from sqlalchemy import Boolean, Column, DateTime, Integer, String, Text
 
 from app.database.base import Base, IDMixin
 
@@ -43,25 +44,19 @@ class Packet(Base, IDMixin):
     )
 
     # Protocol info
-    protocol = Column(
-        String(10), nullable=False, index=True, doc="Protocol (TCP, UDP, ICMP)"
-    )
+    protocol = Column(String(10), nullable=False, index=True, doc="Protocol (TCP, UDP, ICMP)")
 
     # Source info
     source_ip = Column(String(50), nullable=False, index=True, doc="Source IP address")
     source_port = Column(Integer, nullable=True, doc="Source port (TCP/UDP only)")
 
     # Destination info
-    dest_ip = Column(
-        String(50), nullable=False, index=True, doc="Destination IP address"
-    )
+    dest_ip = Column(String(50), nullable=False, index=True, doc="Destination IP address")
     dest_port = Column(Integer, nullable=True, doc="Destination port (TCP/UDP only)")
 
     # Payload
     payload = Column(Text, nullable=True, doc="Packet payload (first N bytes)")
-    payload_size = Column(
-        Integer, default=0, nullable=False, doc="Original payload size in bytes"
-    )
+    payload_size = Column(Integer, default=0, nullable=False, doc="Original payload size in bytes")
 
     # TCP specific
     flags = Column(String(20), nullable=True, doc="TCP flags (SYN, ACK, FIN, etc.)")
@@ -90,7 +85,7 @@ class Packet(Base, IDMixin):
         """Convert packet to dictionary for JSON serialization."""
         return {
             "id": self.id,
-            "timestamp": self.timestamp.isoformat() if self.timestamp else None, # type: ignore
+            "timestamp": self.timestamp.isoformat() if self.timestamp else None,  # type: ignore
             "protocol": self.protocol,
             "source_ip": self.source_ip,
             "source_port": self.source_port,

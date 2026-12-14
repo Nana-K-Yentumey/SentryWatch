@@ -6,9 +6,10 @@ and common model mixins for shared functionality.
 """
 
 from datetime import datetime, timezone
+from uuid import uuid4
+
 from sqlalchemy import Column, DateTime, String
 from sqlalchemy.orm import DeclarativeBase
-from uuid import uuid4
 
 
 # Create the declarative base for all models

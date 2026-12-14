@@ -16,9 +16,17 @@ ON = ResponseSettings(enabled=True)
 
 def detection(severity: str = "high", src: str = ATTACKER, **evidence) -> Detection:
     return Detection(
-        timestamp=0.0, detector="behaviour", rule="Brute force", category=None,
-        severity=severity, protocol="TCP", src_ip=src, src_port=None,
-        dest_ip="10.0.0.2", dest_port=22, evidence=evidence,
+        timestamp=0.0,
+        detector="behaviour",
+        rule="Brute force",
+        category=None,
+        severity=severity,
+        protocol="TCP",
+        src_ip=src,
+        src_port=None,
+        dest_ip="10.0.0.2",
+        dest_port=22,
+        evidence=evidence,
     )
 
 
@@ -97,7 +105,10 @@ class TestOrderOfChecks:
         assert decide(policy, established=False) is Decision.NOT_ESTABLISHED
 
     def test_low_severity_is_reported_before_spoofability(self):
-        assert decide(ResponsePolicy(ON), detection("low"), established=False) is Decision.BELOW_SEVERITY
+        assert (
+            decide(ResponsePolicy(ON), detection("low"), established=False)
+            is Decision.BELOW_SEVERITY
+        )
 
 
 class TestSettings:

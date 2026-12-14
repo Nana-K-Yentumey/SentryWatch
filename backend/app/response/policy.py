@@ -131,4 +131,3 @@ class ResponsePolicy:
 def evidence_is_established(detection: Detection) -> bool:
     """Whether a behaviour detection says it rests on established connections."""
     return bool(detection.evidence.get("established"))
-

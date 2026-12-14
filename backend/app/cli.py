@@ -53,17 +53,17 @@ from app.detection import (
     DetectorSet,
     load_enabled_signatures,
 )
+from app.detection.connections import ConnectionTable
 from app.detection.replay import replay_pcap
 from app.evaluation.alerts import group_into_alerts
-from app.evaluation.recording import RecordingError, load_recording
-from app.evaluation.requests import RequestTally
-from app.evaluation.response_sim import ResponseSimulation
-from app.detection.connections import ConnectionTable
-from app.response.policy import SEVERITY_ORDER, ResponsePolicy, ResponseSettings
 from app.evaluation.comparison import ComparisonInput, ToolRun, render_comparison
 from app.evaluation.eve import EveError, read_eve_alerts
+from app.evaluation.recording import RecordingError, load_recording
 from app.evaluation.report import ResponseSummary, RunInfo, render_report
+from app.evaluation.requests import RequestTally
+from app.evaluation.response_sim import ResponseSimulation
 from app.evaluation.scoring import score
+from app.response.policy import SEVERITY_ORDER, ResponsePolicy, ResponseSettings
 
 EXIT_OK = 0
 EXIT_INPUT_ERROR = 1
@@ -101,9 +101,7 @@ def _build_parser() -> argparse.ArgumentParser:
     evaluate = commands.add_parser(
         "evaluate", help="Score detection against a labelled lab recording."
     )
-    evaluate.add_argument(
-        "recording", type=Path, help="directory written by lab/run_lab.py"
-    )
+    evaluate.add_argument("recording", type=Path, help="directory written by lab/run_lab.py")
     _add_engine_argument(evaluate)
     evaluate.add_argument(
         "--rules-dir",
@@ -111,9 +109,7 @@ def _build_parser() -> argparse.ArgumentParser:
         default=settings.SIGNATURES_DIR,
         help="directory holding default.json and custom.json (default: %(default)s)",
     )
-    evaluate.add_argument(
-        "--output", type=Path, help="write the Markdown report to this file"
-    )
+    evaluate.add_argument("--output", type=Path, help="write the Markdown report to this file")
     evaluate.add_argument(
         "--block-min-severity",
         choices=list(SEVERITY_ORDER),
@@ -125,9 +121,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "compare",
         help="Score SentryWatch and Suricata side by side on a lab recording.",
     )
-    compare.add_argument(
-        "recording", type=Path, help="directory written by lab/run_lab.py"
-    )
+    compare.add_argument("recording", type=Path, help="directory written by lab/run_lab.py")
     compare.add_argument(
         "--eve",
         type=Path,
@@ -141,9 +135,7 @@ def _build_parser() -> argparse.ArgumentParser:
         default=settings.SIGNATURES_DIR,
         help="directory holding default.json and custom.json (default: %(default)s)",
     )
-    compare.add_argument(
-        "--output", type=Path, help="write the Markdown report to this file"
-    )
+    compare.add_argument("--output", type=Path, help="write the Markdown report to this file")
 
     set_password = commands.add_parser(
         "set-password", help="Set a dashboard user's password, e.g. the admin's."
@@ -214,14 +206,10 @@ def _run_replay(
     started = time.perf_counter()
     try:
         if output is None:
-            summary = replay_pcap(
-                capture, detector, lambda d: _write_detection(sys.stdout, d)
-            )
+            summary = replay_pcap(capture, detector, lambda d: _write_detection(sys.stdout, d))
         else:
             with open(output, "w", encoding="utf-8", newline="\n") as stream:
-                summary = replay_pcap(
-                    capture, detector, lambda d: _write_detection(stream, d)
-                )
+                summary = replay_pcap(capture, detector, lambda d: _write_detection(stream, d))
     except Scapy_Exception as e:
         print(f"error: {capture} is not a readable capture file: {e}", file=sys.stderr)
         return EXIT_INPUT_ERROR
@@ -275,9 +263,7 @@ def _run_evaluate(
     tally = RequestTally(simulation)
     started = time.perf_counter()
     try:
-        summary = replay_pcap(
-            recording.capture_path, tally, detections.append
-        )
+        summary = replay_pcap(recording.capture_path, tally, detections.append)
     except Scapy_Exception as e:
         print(f"error: {recording.capture_path} is not readable: {e}", file=sys.stderr)
         return EXIT_INPUT_ERROR

@@ -72,5 +72,7 @@ class TestSkipReplaced:
         replaced = {r["name"] for r in rules if r.get("replaced_by")}
 
         assert replaced == {
-            "ICMP Ping Sweep", "TCP SYN Scan Detection", "SSH Brute Force Attempt",
+            "ICMP Ping Sweep",
+            "TCP SYN Scan Detection",
+            "SSH Brute Force Attempt",
         }

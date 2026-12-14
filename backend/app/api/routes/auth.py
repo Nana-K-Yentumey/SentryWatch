@@ -6,7 +6,7 @@ from app.api.deps import get_database
 from app.core.auth import create_access_token, hash_password, verify_password
 from app.core.logging import ids_logger
 from app.models.user import User
-from app.schemas.user import UserCreate, UserResponse, Token, PasswordChange
+from app.schemas.user import PasswordChange, Token, UserCreate, UserResponse
 
 router = APIRouter()
 
@@ -89,7 +89,9 @@ def get_me(
     "/me/password",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Change password",
-    description="Change the currently authenticated user's password. Requires the current password.",
+    description=(
+        "Change the currently authenticated user's password. Requires the current password."
+    ),
 )
 def change_password(
     payload: PasswordChange,

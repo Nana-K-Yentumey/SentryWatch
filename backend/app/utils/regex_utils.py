@@ -6,8 +6,8 @@ matching, and validation used in payload inspection.
 """
 
 import re
-from typing import Optional, Pattern, Match
 from functools import lru_cache
+from typing import Match, Optional, Pattern
 
 from app.core.logging import ids_logger
 
@@ -62,9 +62,7 @@ def is_valid_regex(pattern: str) -> bool:
         return False
 
 
-def match_pattern(
-    pattern: str, text: str, case_sensitive: bool = False
-) -> Optional[Match]:
+def match_pattern(pattern: str, text: str, case_sensitive: bool = False) -> Optional[Match]:
     r"""
     Match a regex pattern against text.
 

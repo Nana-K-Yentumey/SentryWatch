@@ -195,8 +195,10 @@ class TestHostSweep:
 
     def test_echo_replies_are_not_probes(self):
         detector = BehaviourDetector()
-        packets = [parse(IP(src=f"172.28.0.{h}", dst=ATTACKER) / ICMP(type=0), h * 0.1)
-                   for h in range(1, 21)]
+        packets = [
+            parse(IP(src=f"172.28.0.{h}", dst=ATTACKER) / ICMP(type=0), h * 0.1)
+            for h in range(1, 21)
+        ]
 
         assert run(detector, packets) == []
 
@@ -208,11 +210,7 @@ class TestHostSweep:
 
 class TestBruteForce:
     def logins(self, count: int, spacing: float, port: int = 22):
-        return [
-            p
-            for i in range(count)
-            for p in handshake(port, t=i * spacing, sport=41000 + i)
-        ]
+        return [p for i in range(count) for p in handshake(port, t=i * spacing, sport=41000 + i)]
 
     def test_fires_at_ten_connections_in_a_minute(self):
         detector = BehaviourDetector()
@@ -291,8 +289,9 @@ class TestHostSweepOverArp:
 
     def test_arp_and_pings_to_the_same_hosts_count_once(self):
         packets = [
-            p for h in range(1, 6) for p in (arp(f"172.28.0.{h}", h * 0.1),
-                                             ping(f"172.28.0.{h}", h * 0.1 + 0.01))
+            p
+            for h in range(1, 6)
+            for p in (arp(f"172.28.0.{h}", h * 0.1), ping(f"172.28.0.{h}", h * 0.1 + 0.01))
         ]
 
         assert run(BehaviourDetector(), packets) == []
@@ -314,8 +313,6 @@ class TestHostSweepOverArp:
         assert run(BehaviourDetector(), packets) == []
 
     def test_gratuitous_arp_is_ignored(self):
-        packets = [
-            arp(f"172.28.0.{h}", t=h * 0.05, src=f"172.28.0.{h}") for h in range(1, 21)
-        ]
+        packets = [arp(f"172.28.0.{h}", t=h * 0.05, src=f"172.28.0.{h}") for h in range(1, 21)]
 
         assert run(BehaviourDetector(), packets) == []

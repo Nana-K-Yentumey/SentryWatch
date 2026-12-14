@@ -53,9 +53,7 @@ def create_first_admin(db: Session, password: Optional[str] = None) -> Optional[
 def has_old_default_password(db: Session) -> bool:
     """Whether the admin account still has the password once seeded by default."""
     admin = db.query(User).filter(User.username == ADMIN_USERNAME).first()
-    return admin is not None and verify_password(
-        OLD_DEFAULT_PASSWORD, str(admin.hashed_password)
-    )
+    return admin is not None and verify_password(OLD_DEFAULT_PASSWORD, str(admin.hashed_password))
 
 
 def set_password(db: Session, username: str, password: str) -> None:

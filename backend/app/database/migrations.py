@@ -9,11 +9,11 @@ marked as being at that revision and then upgraded like any other.
 
 from pathlib import Path
 
-from alembic import command
 from alembic.config import Config
 from sqlalchemy import inspect
 from sqlalchemy.engine import Engine
 
+from alembic import command
 from app.core.logging import ids_logger
 
 ALEMBIC_INI = Path(__file__).resolve().parents[2] / "alembic.ini"

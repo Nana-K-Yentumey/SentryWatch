@@ -4,18 +4,19 @@ Alert manager service.
 Handles alert creation, storage, aggregation, and statistics.
 """
 
-from typing import Optional, Dict
 from datetime import datetime, timedelta, timezone
-from sqlalchemy.orm import Session
-from sqlalchemy import func, desc
+from typing import Dict, Optional
 
+from sqlalchemy import desc, func
+from sqlalchemy.orm import Session
+
+from app.core.enums import AlertStatus, SeverityLevel
+from app.core.logging import ids_logger
+from app.detection.models import Detection
 from app.models.alert import Alert
 from app.models.signature import Signature
-from app.core.enums import SeverityLevel, AlertStatus
-from app.detection.models import Detection
 from app.services.alert_log import AlertLog
-from app.services.parser import ParsedPacket, PacketParser
-from app.core.logging import ids_logger
+from app.services.parser import PacketParser, ParsedPacket
 
 
 class AlertManager:
@@ -82,9 +83,7 @@ class AlertManager:
         now = datetime.now(timezone.utc)
 
         # Create new alert
-        payload_snippet = self.parser.get_payload_snippet(
-            packet, self.MAX_SNIPPET_LENGTH
-        )
+        payload_snippet = self.parser.get_payload_snippet(packet, self.MAX_SNIPPET_LENGTH)
 
         alert = Alert(
             signature_id=signature.id,
@@ -109,9 +108,7 @@ class AlertManager:
         if self.alert_log is not None:
             self.alert_log.write(alert, signature)
 
-        ids_logger.info(
-            f"Alert created: {signature.name} ({packet.source_ip} -> {packet.dest_ip})"
-        )
+        ids_logger.info(f"Alert created: {signature.name} ({packet.source_ip} -> {packet.dest_ip})")
 
         return alert
 
@@ -164,9 +161,7 @@ class AlertManager:
             # Keep the latest counts, e.g. how many ports a scan has touched.
             alert.evidence = detection.evidence  # type: ignore
 
-        ids_logger.debug(
-            f"Alert aggregated: ID {alert.id}, count now {alert.packet_count}"
-        )
+        ids_logger.debug(f"Alert aggregated: ID {alert.id}, count now {alert.packet_count}")
 
         return alert
 
@@ -290,32 +285,19 @@ class AlertManager:
 
         # Alerts by status
         new_alerts = (
-            db.query(func.count(Alert.id))
-            .filter(Alert.status == AlertStatus.NEW)
-            .scalar()
-            or 0
+            db.query(func.count(Alert.id)).filter(Alert.status == AlertStatus.NEW).scalar() or 0
         )
 
         # Alerts by severity
         severity_counts = {}
         for severity in SeverityLevel:
-            count = (
-                db.query(func.count(Alert.id))
-                .filter(Alert.severity == severity)
-                .scalar()
-                or 0
-            )
+            count = db.query(func.count(Alert.id)).filter(Alert.severity == severity).scalar() or 0
             severity_counts[severity.value] = count
 
         # Alerts today
-        today_start = datetime.now(timezone.utc).replace(
-            hour=0, minute=0, second=0, microsecond=0
-        )
+        today_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
         alerts_today = (
-            db.query(func.count(Alert.id))
-            .filter(Alert.timestamp >= today_start)
-            .scalar()
-            or 0
+            db.query(func.count(Alert.id)).filter(Alert.timestamp >= today_start).scalar() or 0
         )
 
         # Top source IPs
@@ -329,9 +311,7 @@ class AlertManager:
 
         # Top triggered signatures
         top_sigs = (
-            db.query(
-                Alert.signature_id, Signature.name, func.count(Alert.id).label("count")
-            )
+            db.query(Alert.signature_id, Signature.name, func.count(Alert.id).label("count"))
             .join(Signature)
             .group_by(Alert.signature_id, Signature.name)
             .order_by(desc("count"))
@@ -349,8 +329,7 @@ class AlertManager:
             "alerts_today": alerts_today,
             "top_source_ips": [{"ip": ip, "count": count} for ip, count in top_sources],
             "top_signatures": [
-                {"id": sig_id, "name": name, "count": count}
-                for sig_id, name, count in top_sigs
+                {"id": sig_id, "name": name, "count": count} for sig_id, name, count in top_sigs
             ],
         }
 
@@ -367,11 +346,7 @@ class AlertManager:
         """
         cutoff = datetime.now(timezone.utc) - timedelta(days=days)
 
-        deleted = (
-            db.query(Alert)
-            .filter(Alert.timestamp < cutoff)
-            .delete(synchronize_session=False)
-        )
+        deleted = db.query(Alert).filter(Alert.timestamp < cutoff).delete(synchronize_session=False)
 
         ids_logger.info(f"Cleaned up {deleted} alerts older than {days} days")
         return deleted

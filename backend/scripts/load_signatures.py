@@ -12,13 +12,15 @@ Options:
     --clear     Clear existing signatures before loading
 """
 
-import sys
 import argparse
+import sys
 from pathlib import Path
 
 # Add parent directory to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+from app.core.config import settings
+from app.core.logging import ids_logger
 from app.database.init_db import init_database
 from app.database.session import get_session
 from app.models.signature import Signature
@@ -27,8 +29,6 @@ from app.services.signature_files import (
     create_signature_from_dict,
     load_signatures_from_file,
 )
-from app.core.config import settings
-from app.core.logging import ids_logger
 
 
 def clear_signatures(db) -> int:
@@ -88,9 +88,7 @@ def load_signatures(clear_existing: bool = False) -> dict:
                 try:
                     # Check if signature already exists
                     existing = (
-                        db.query(Signature)
-                        .filter(Signature.name == sig_data["name"])
-                        .first()
+                        db.query(Signature).filter(Signature.name == sig_data["name"]).first()
                     )
 
                     if existing:

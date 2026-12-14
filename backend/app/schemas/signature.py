@@ -11,8 +11,7 @@ from typing import Annotated, Any, Literal, Optional
 
 from pydantic import BaseModel, Field, StringConstraints, field_validator
 
-from app.core.enums import SeverityLevel, ProtocolType
-
+from app.core.enums import ProtocolType, SeverityLevel
 
 # TCP flag letters: FIN, SYN, RST, PSH, ACK, URG, ECE, CWR; optional
 # trailing "+" for "at least these flags".
@@ -35,8 +34,7 @@ def check_tcp_flags(value: Optional[str]) -> Optional[str]:
     setting = value.strip()
     if not TCP_FLAGS_SETTING.fullmatch(setting) or setting == "+":
         raise ValueError(
-            "tcp_flags may hold only the letters F, S, R, P, A, U, E, C, "
-            "optionally followed by '+'"
+            "tcp_flags may hold only the letters F, S, R, P, A, U, E, C, optionally followed by '+'"
         )
     return setting
 
@@ -48,24 +46,16 @@ class SignatureBase(BaseModel):
     Used as a foundation for create and update schemas.
     """
 
-    name: str = Field(
-        ..., min_length=1, max_length=255, description="Unique signature name"
-    )
+    name: str = Field(..., min_length=1, max_length=255, description="Unique signature name")
     description: Optional[str] = Field(
         None, max_length=1000, description="Detailed description of the threat"
     )
-    protocol: ProtocolType = Field(
-        default=ProtocolType.ANY, description="Protocol to match"
-    )
+    protocol: ProtocolType = Field(default=ProtocolType.ANY, description="Protocol to match")
     source_ip: Optional[str] = Field(
         None, max_length=50, description="Source IP/CIDR pattern (null = any)"
     )
-    source_port: Optional[str] = Field(
-        None, max_length=50, description="Source port(s) to match"
-    )
-    dest_ip: Optional[str] = Field(
-        None, max_length=50, description="Destination IP/CIDR pattern"
-    )
+    source_port: Optional[str] = Field(None, max_length=50, description="Source port(s) to match")
+    dest_ip: Optional[str] = Field(None, max_length=50, description="Destination IP/CIDR pattern")
     dest_port: Optional[str] = Field(
         None, max_length=50, description="Destination port(s) to match"
     )
@@ -77,9 +67,7 @@ class SignatureBase(BaseModel):
             "'S+' means at least SYN; empty matches any. E and C are ignored."
         ),
     )
-    pattern: Optional[str] = Field(
-        None, description="Regex pattern for payload matching"
-    )
+    pattern: Optional[str] = Field(None, description="Regex pattern for payload matching")
     severity: SeverityLevel = Field(
         default=SeverityLevel.MEDIUM, description="Threat severity level"
     )

@@ -18,12 +18,12 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.logging import ids_logger
 from app.database.session import get_session
-from app.models.blocked_ip import BlockedIP
 from app.detection.behaviour import BehaviourDetector
 from app.detection.models import Detection
+from app.models.blocked_ip import BlockedIP
+from app.models.signature import KIND_BEHAVIOUR, KIND_CONTENT, Signature
 from app.response.config import response_settings_from
 from app.response.policy import Decision, ResponsePolicy, evidence_is_established
-from app.models.signature import KIND_BEHAVIOUR, KIND_CONTENT, Signature
 from app.services.alert_log import AlertLog
 from app.services.alert_manager import AlertManager
 from app.services.matcher import MatchResult, SignatureMatcher
@@ -130,9 +130,7 @@ class DetectionEngine:
         self._blocked_lock = threading.Lock()
 
         # Bounded packet queue – decouples capture thread from DB writes
-        self._packet_queue: queue.Queue = queue.Queue(
-            maxsize=settings.MAX_PACKET_BUFFER
-        )
+        self._packet_queue: queue.Queue = queue.Queue(maxsize=settings.MAX_PACKET_BUFFER)
         self._writer_thread: Optional[threading.Thread] = None
         self._writer_stop_event = threading.Event()
         # True while the queue is overflowing, so the warning is logged
@@ -164,9 +162,7 @@ class DetectionEngine:
             self.behaviour.set_enabled(behaviour)
             count = len(content)
 
-        ids_logger.info(
-            f"Loaded {count} content rules and {len(behaviour)} behaviour detectors"
-        )
+        ids_logger.info(f"Loaded {count} content rules and {len(behaviour)} behaviour detectors")
         return count
 
     def reload_signatures(self) -> int:
@@ -236,9 +232,7 @@ class DetectionEngine:
         with self._blocked_lock:
             return ip in self._blocked_ips
 
-    def process_packet(
-        self, captured: CapturedPacket, db: Session
-    ) -> list[MatchResult]:
+    def process_packet(self, captured: CapturedPacket, db: Session) -> list[MatchResult]:
         """
         Process a single captured packet through the detection pipeline.
 
@@ -290,9 +284,7 @@ class DetectionEngine:
         for match in matches:
             if match.matched and match.signature:
                 self._stats.alerts_generated += 1
-                self.alert_manager.create_alert(
-                    db=db, signature=match.signature, packet=parsed
-                )
+                self.alert_manager.create_alert(db=db, signature=match.signature, packet=parsed)
                 self._respond(
                     db,
                     _content_detection(match.signature, parsed),
@@ -316,7 +308,9 @@ class DetectionEngine:
         )
         self._response_decisions[decision.name] += 1
         if decision is not Decision.BLOCK:
-            ids_logger.debug(f"No block for {detection.src_ip} ({detection.rule}): {decision.value}")
+            ids_logger.debug(
+                f"No block for {detection.src_ip} ({detection.rule}): {decision.value}"
+            )
             return
         if self._apply_block(db, detection.src_ip, f"Auto-block: {detection.rule}"):
             self.response_policy.record_block(now)
@@ -527,9 +521,7 @@ class DetectionEngine:
         try:
             sig_count = self.load_signatures(db)
             if sig_count == 0:
-                ids_logger.warning(
-                    "No signatures loaded - detection may be ineffective"
-                )
+                ids_logger.warning("No signatures loaded - detection may be ineffective")
             # Prime the in-memory blocked-IP set so that already-blocked
             # sources are filtered as soon as capture begins.
             self.load_blocked_ips(db)
@@ -552,8 +544,7 @@ class DetectionEngine:
         if success:
             ids_logger.info("Detection engine started")
             ids_logger.info(
-                f"Packet queue capacity: {settings.MAX_PACKET_BUFFER}, "
-                f"batch size: {_BATCH_SIZE}"
+                f"Packet queue capacity: {settings.MAX_PACKET_BUFFER}, batch size: {_BATCH_SIZE}"
             )
         else:
             self.is_running = False
@@ -604,9 +595,7 @@ class DetectionEngine:
             "packets_dropped_local": self._stats.packets_dropped_local,
             "packets_dropped_queue_full": self._stats.packets_dropped_queue_full,
             "blocked_ips": len(self._blocked_ips),
-            "start_time": (
-                self._stats.start_time.isoformat() if self._stats.start_time else None
-            ),
+            "start_time": (self._stats.start_time.isoformat() if self._stats.start_time else None),
             "uptime_seconds": self._stats.get_uptime_seconds(),
             "interface": self.sniffer.interface,
             "capture_filter": self.sniffer.filter,

@@ -6,15 +6,15 @@ including database sessions and service instances.
 """
 
 from typing import Generator, Optional
+
 from fastapi import Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.database.session import get_db
-from app.services.detector import DetectionEngine
 from app.services.alert_manager import AlertManager
-from app.services.parser import PacketParser
+from app.services.detector import DetectionEngine
 from app.services.matcher import SignatureMatcher
-
+from app.services.parser import PacketParser
 
 # ---------------------------------------------------------------------------
 # Detection engine singleton lifecycle

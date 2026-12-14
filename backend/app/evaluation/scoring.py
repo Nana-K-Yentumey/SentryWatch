@@ -7,8 +7,8 @@ from statistics import median
 from typing import Optional
 
 from app.evaluation.alerts import Alert
-from app.evaluation.requests import RequestRecord
 from app.evaluation.recording import Episode
+from app.evaluation.requests import RequestRecord
 
 # Packets can be captured slightly before the attack's recorded start (the
 # clock is read just before the tool launches) and replies can trail its end.
@@ -146,9 +146,7 @@ def score(
             result.detecting_rules.add(alert.rule)
             if result.first_detection is None or first < result.first_detection:
                 result.first_detection = first
-        verdict = TRUE_POSITIVE if matched else _false_positive_reason(
-            alert, episodes, host_roles
-        )
+        verdict = TRUE_POSITIVE if matched else _false_positive_reason(alert, episodes, host_roles)
         scored.append(ScoredAlert(alert, verdict))
     for result in results:
         _count_requests(result, requests)
@@ -178,11 +176,7 @@ def techniques_overlap(rule_ids: tuple[str, ...], episode_ids: tuple[str, ...]) 
 
 
 def _in_window(timestamp: float, episode: Episode) -> bool:
-    return (
-        episode.start - GRACE_BEFORE_SECONDS
-        <= timestamp
-        <= episode.end + GRACE_AFTER_SECONDS
-    )
+    return episode.start - GRACE_BEFORE_SECONDS <= timestamp <= episode.end + GRACE_AFTER_SECONDS
 
 
 def _first_match(
@@ -191,9 +185,7 @@ def _first_match(
     if match is MatchRule.ANY_ALERT:
         if episode.src_ip not in (alert.src_ip, alert.dest_ip):
             return None
-    elif alert.src_ip != episode.src_ip or not techniques_overlap(
-        techniques, episode.attck_ids
-    ):
+    elif alert.src_ip != episode.src_ip or not techniques_overlap(techniques, episode.attck_ids):
         return None
     return next((t for t in alert.detection_times if _in_window(t, episode)), None)
 

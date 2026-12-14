@@ -126,10 +126,16 @@ class ConnectionTable:
         self._expire_idle(packet.timestamp)
         flags = set(packet.flags or "")
         forward: ConnectionKey = (
-            packet.source_ip, packet.source_port, packet.dest_ip, packet.dest_port
+            packet.source_ip,
+            packet.source_port,
+            packet.dest_ip,
+            packet.dest_port,
         )
         reverse: ConnectionKey = (
-            packet.dest_ip, packet.dest_port, packet.source_ip, packet.source_port
+            packet.dest_ip,
+            packet.dest_port,
+            packet.source_ip,
+            packet.source_port,
         )
 
         if "S" in flags and "A" not in flags:

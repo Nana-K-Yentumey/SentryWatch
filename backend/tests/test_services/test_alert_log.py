@@ -16,9 +16,19 @@ from app.services.parser import ParsedPacket
 
 def packet(**overrides) -> ParsedPacket:
     fields = dict(
-        timestamp=1000.0, protocol="TCP", source_ip="172.28.0.10", source_port=40000,
-        dest_ip="172.28.0.20", dest_port=22, payload_text=None, payload_hex="",
-        payload_size=0, flags="S", icmp_type=None, icmp_code=None, raw_hex="",
+        timestamp=1000.0,
+        protocol="TCP",
+        source_ip="172.28.0.10",
+        source_port=40000,
+        dest_ip="172.28.0.20",
+        dest_port=22,
+        payload_text=None,
+        payload_hex="",
+        payload_size=0,
+        flags="S",
+        icmp_type=None,
+        icmp_code=None,
+        raw_hex="",
     )
     fields.update(overrides)
     return ParsedPacket(**fields)
@@ -27,8 +37,12 @@ def packet(**overrides) -> ParsedPacket:
 @pytest.fixture
 def scan_rule(db_session: Session) -> Signature:
     rule = Signature(
-        name="Port scan", protocol=ProtocolType.TCP, severity=SeverityLevel.MEDIUM,
-        enabled=True, category="reconnaissance", kind=KIND_BEHAVIOUR,
+        name="Port scan",
+        protocol=ProtocolType.TCP,
+        severity=SeverityLevel.MEDIUM,
+        enabled=True,
+        category="reconnaissance",
+        kind=KIND_BEHAVIOUR,
     )
     db_session.add(rule)
     db_session.commit()
@@ -37,9 +51,17 @@ def scan_rule(db_session: Session) -> Signature:
 
 def scan_detection(ports: int) -> Detection:
     return Detection(
-        timestamp=1000.0, detector="behaviour", rule="Port scan", category="reconnaissance",
-        severity="medium", protocol="TCP", src_ip="172.28.0.10", src_port=None,
-        dest_ip="172.28.0.20", dest_port=None, evidence={"distinct_ports": ports},
+        timestamp=1000.0,
+        detector="behaviour",
+        rule="Port scan",
+        category="reconnaissance",
+        severity="medium",
+        protocol="TCP",
+        src_ip="172.28.0.10",
+        src_port=None,
+        dest_ip="172.28.0.20",
+        dest_port=None,
+        evidence={"distinct_ports": ports},
         attck_ids=("T1046",),
     )
 
@@ -49,21 +71,19 @@ def lines(path: Path) -> list[dict]:
 
 
 class TestAlertLog:
-    def test_new_alert_is_written_as_an_eve_style_event(
-        self, db_session, scan_rule, tmp_path
-    ):
+    def test_new_alert_is_written_as_an_eve_style_event(self, db_session, scan_rule, tmp_path):
         log_path = tmp_path / "logs" / "alerts.jsonl"
         manager = AlertManager(alert_log=AlertLog(log_path))
 
-        alert = manager.create_alert(
-            db_session, scan_rule, packet(), detection=scan_detection(15)
-        )
+        alert = manager.create_alert(db_session, scan_rule, packet(), detection=scan_detection(15))
 
         (event,) = lines(log_path)
         assert event["event_type"] == "alert"
         assert event["alert_id"] == alert.id
         assert (event["src_ip"], event["dest_ip"], event["proto"]) == (
-            "172.28.0.10", "172.28.0.20", "TCP",
+            "172.28.0.10",
+            "172.28.0.20",
+            "TCP",
         )
         assert event["alert"] == {
             "signature": "Port scan",
@@ -90,8 +110,9 @@ class TestAlertLog:
         assert alert.evidence == {"distinct_ports": 40}
 
     def test_content_alerts_have_empty_attck_and_evidence(self, db_session, tmp_path):
-        rule = Signature(name="Telnet", protocol=ProtocolType.TCP, severity=SeverityLevel.LOW,
-                         enabled=True)
+        rule = Signature(
+            name="Telnet", protocol=ProtocolType.TCP, severity=SeverityLevel.LOW, enabled=True
+        )
         db_session.add(rule)
         db_session.commit()
         log_path = tmp_path / "alerts.jsonl"
@@ -119,8 +140,13 @@ class TestAlertLog:
 
 class TestContentAlertTechniques:
     def test_content_alert_stores_the_rules_attck_ids(self, db_session, tmp_path):
-        rule = Signature(name="Traversal", protocol=ProtocolType.TCP, severity=SeverityLevel.HIGH,
-                         enabled=True, attck_ids=["T1190"])
+        rule = Signature(
+            name="Traversal",
+            protocol=ProtocolType.TCP,
+            severity=SeverityLevel.HIGH,
+            enabled=True,
+            attck_ids=["T1190"],
+        )
         db_session.add(rule)
         db_session.commit()
 

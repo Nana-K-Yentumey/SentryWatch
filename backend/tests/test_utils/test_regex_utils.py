@@ -1,13 +1,13 @@
 import re
 
 from app.utils.regex_utils import (
+    build_keyword_pattern,
     compile_pattern,
+    extract_all_matches,
     is_valid_regex,
     match_pattern,
     pattern_matches,
-    extract_all_matches,
     sanitize_for_regex,
-    build_keyword_pattern,
 )
 
 

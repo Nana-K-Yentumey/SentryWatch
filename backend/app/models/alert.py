@@ -5,13 +5,14 @@ Alerts are generated when network traffic matches a signature.
 They contain details about the matched traffic and the triggering signature.
 """
 
-from sqlalchemy import JSON, Column, Integer, String, Text, DateTime, ForeignKey, Enum
-from sqlalchemy.orm import relationship
 from datetime import datetime, timezone
 from typing import Optional
 
-from app.database.base import Base, TimestampMixin, IDMixin
-from app.core.enums import SeverityLevel, AlertStatus
+from sqlalchemy import JSON, Column, DateTime, Enum, ForeignKey, Integer, String, Text
+from sqlalchemy.orm import relationship
+
+from app.core.enums import AlertStatus, SeverityLevel
+from app.database.base import Base, IDMixin, TimestampMixin
 
 
 class Alert(Base, IDMixin, TimestampMixin):
@@ -50,9 +51,7 @@ class Alert(Base, IDMixin, TimestampMixin):
     )
 
     # Packet information
-    source_ip = Column(
-        String(50), nullable=False, index=True, doc="Source IP of malicious traffic"
-    )
+    source_ip = Column(String(50), nullable=False, index=True, doc="Source IP of malicious traffic")
     source_port = Column(Integer, nullable=True, doc="Source port number")
     dest_ip = Column(
         String(50),
@@ -61,14 +60,10 @@ class Alert(Base, IDMixin, TimestampMixin):
         doc="Destination IP of malicious traffic",
     )
     dest_port = Column(Integer, nullable=True, doc="Destination port number")
-    protocol = Column(
-        String(10), nullable=False, doc="Network protocol (TCP, UDP, ICMP)"
-    )
+    protocol = Column(String(10), nullable=False, doc="Network protocol (TCP, UDP, ICMP)")
 
     # Payload data
-    payload_snippet = Column(
-        Text, nullable=True, doc="First portion of payload for analysis"
-    )
+    payload_snippet = Column(Text, nullable=True, doc="First portion of payload for analysis")
 
     # Alert metadata
     severity = Column(
@@ -91,9 +86,7 @@ class Alert(Base, IDMixin, TimestampMixin):
         index=True,
         doc="When the alert was triggered",
     )
-    packet_count = Column(
-        Integer, default=1, nullable=False, doc="Number of matching packets"
-    )
+    packet_count = Column(Integer, default=1, nullable=False, doc="Number of matching packets")
 
     # Additional context
     raw_packet = Column(Text, nullable=True, doc="Hex dump of raw packet for forensics")

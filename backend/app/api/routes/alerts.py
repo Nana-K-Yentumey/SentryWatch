@@ -4,22 +4,23 @@ Alert management API routes.
 Provides endpoints for viewing, filtering, and managing security alerts.
 """
 
-from typing import Optional
 from datetime import datetime
+from typing import Optional
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_database, get_alerts_manager, Pagination
-from app.services.alert_manager import AlertManager
-from app.schemas.alert import (
-    AlertResponse,
-    AlertList,
-    AlertStatusUpdate,
-    AlertStats,
-    SeverityLevel,
-    AlertStatus,
-)
+from app.api.deps import Pagination, get_alerts_manager, get_database
 from app.core.logging import ids_logger
+from app.schemas.alert import (
+    AlertList,
+    AlertResponse,
+    AlertStats,
+    AlertStatus,
+    AlertStatusUpdate,
+    SeverityLevel,
+)
+from app.services.alert_manager import AlertManager
 
 router = APIRouter()
 
@@ -32,22 +33,14 @@ router = APIRouter()
 )
 def get_alerts(
     pagination: Pagination = Depends(),
-    severity: Optional[SeverityLevel] = Query(
-        None, description="Filter by severity level"
-    ),
+    severity: Optional[SeverityLevel] = Query(None, description="Filter by severity level"),
     alert_status: Optional[AlertStatus] = Query(
         None, alias="status", description="Filter by alert status"
     ),
     source_ip: Optional[str] = Query(None, description="Filter by source IP address"),
-    dest_ip: Optional[str] = Query(
-        None, description="Filter by destination IP address"
-    ),
-    start_date: Optional[datetime] = Query(
-        None, description="Filter alerts after this datetime"
-    ),
-    end_date: Optional[datetime] = Query(
-        None, description="Filter alerts before this datetime"
-    ),
+    dest_ip: Optional[str] = Query(None, description="Filter by destination IP address"),
+    start_date: Optional[datetime] = Query(None, description="Filter alerts after this datetime"),
+    end_date: Optional[datetime] = Query(None, description="Filter alerts before this datetime"),
     db: Session = Depends(get_database),
     alert_manager: AlertManager = Depends(get_alerts_manager),
 ):

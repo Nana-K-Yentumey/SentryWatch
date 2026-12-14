@@ -51,9 +51,7 @@ def verify_capture_permissions() -> Tuple[bool, str]:
             # Try to check capabilities
             import subprocess
 
-            result = subprocess.run(
-                ["getcap", sys.executable], capture_output=True, text=True
-            )
+            result = subprocess.run(["getcap", sys.executable], capture_output=True, text=True)
             if "cap_net_raw" in result.stdout.lower():
                 ids_logger.info("CAP_NET_RAW capability detected")
                 return True, "CAP_NET_RAW capability available"
@@ -61,8 +59,7 @@ def verify_capture_permissions() -> Tuple[bool, str]:
             ids_logger.warning(f"Could not check capabilities: {e}")
 
     warning_msg = (
-        "Insufficient privileges for packet capture. "
-        "Run with sudo or set CAP_NET_RAW capability."
+        "Insufficient privileges for packet capture. Run with sudo or set CAP_NET_RAW capability."
     )
     ids_logger.warning(warning_msg)
     return False, warning_msg

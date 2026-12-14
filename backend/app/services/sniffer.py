@@ -5,13 +5,14 @@ This module handles raw packet capture from network interfaces.
 It provides both synchronous and asynchronous capture capabilities.
 """
 
-from typing import Optional, Callable, List
-from scapy.all import sniff, conf
 import threading
+from typing import Callable, List, Optional
+
+from scapy.all import conf, sniff
 
 from app.core.config import settings
 from app.core.logging import ids_logger
-from app.core.permissions import verify_capture_permissions, validate_interface
+from app.core.permissions import validate_interface, verify_capture_permissions
 from app.services.packet_decoder import CapturedPacket, decode_packet
 
 
@@ -28,9 +29,7 @@ class PacketSniffer:
         is_running: Whether the sniffer is currently active
     """
 
-    def __init__(
-        self, interface: Optional[str] = None, capture_filter: Optional[str] = None
-    ):
+    def __init__(self, interface: Optional[str] = None, capture_filter: Optional[str] = None):
         """
         Initialize the packet sniffer.
 
@@ -45,8 +44,7 @@ class PacketSniffer:
         self._packet_callback: Optional[Callable] = None
 
         ids_logger.info(
-            f"PacketSniffer initialized - Interface: {self.interface}, "
-            f"Filter: {self.filter}"
+            f"PacketSniffer initialized - Interface: {self.interface}, Filter: {self.filter}"
         )
 
     def verify_setup(self) -> tuple:
@@ -193,5 +191,3 @@ class PacketSniffer:
         ids_logger.info("Stopping packet capture...")
         self._stop_event.set()
         self.is_running = False
-
-

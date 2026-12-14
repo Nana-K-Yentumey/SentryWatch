@@ -9,10 +9,20 @@ from app.evaluation.eve import EveError, read_eve_alerts
 
 def event(timestamp="2026-12-12T20:49:58.500000+0000", **alert):
     return {
-        "timestamp": timestamp, "event_type": "alert", "proto": "TCP",
-        "src_ip": "172.28.0.10", "src_port": 40000, "dest_ip": "172.28.0.20", "dest_port": 8080,
-        "alert": {"signature_id": 2006446, "signature": "ET WEB_SERVER UNION SELECT",
-                  "category": "Web Application Attack", "severity": 1, **alert},
+        "timestamp": timestamp,
+        "event_type": "alert",
+        "proto": "TCP",
+        "src_ip": "172.28.0.10",
+        "src_port": 40000,
+        "dest_ip": "172.28.0.20",
+        "dest_port": 8080,
+        "alert": {
+            "signature_id": 2006446,
+            "signature": "ET WEB_SERVER UNION SELECT",
+            "category": "Web Application Attack",
+            "severity": 1,
+            **alert,
+        },
     }
 
 

@@ -6,7 +6,7 @@ import pytest
 from scapy.packet import Packet
 
 from app.services.packet_decoder import decode_packet
-from app.services.parser import ParsedPacket, PacketParser
+from app.services.parser import PacketParser, ParsedPacket
 
 REPO_RULES_DIR = Path(__file__).resolve().parents[2] / "app" / "signatures"
 

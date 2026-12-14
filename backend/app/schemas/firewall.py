@@ -1,7 +1,8 @@
+import ipaddress
 from datetime import datetime, timezone
 from typing import Optional
-import ipaddress
-from pydantic import BaseModel, Field, field_validator, field_serializer
+
+from pydantic import BaseModel, Field, field_serializer, field_validator
 
 
 class FirewallBlockRequest(BaseModel):

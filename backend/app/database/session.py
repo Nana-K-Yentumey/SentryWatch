@@ -5,13 +5,13 @@ Provides SQLAlchemy engine and session factory for database operations.
 Uses SQLite as the database backend.
 """
 
-from sqlalchemy import create_engine, event
-from sqlalchemy.orm import sessionmaker, Session
 from typing import Generator
+
+from sqlalchemy import create_engine, event
+from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import settings
 from app.core.logging import ids_logger
-
 
 # Create SQLAlchemy engine
 # SQLite-specific: check_same_thread=False allows multi-threaded access
@@ -30,6 +30,7 @@ def set_sqlite_pragma(dbapi_connection, connection_record):
     cursor.execute("PRAGMA journal_mode=WAL")
     cursor.execute("PRAGMA synchronous=NORMAL")
     cursor.close()
+
 
 # Create session factory
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
