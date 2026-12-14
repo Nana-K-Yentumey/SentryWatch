@@ -133,3 +133,25 @@ class TestTechniquesOverlap:
         assert techniques_overlap(("T1110.001",), ("T1110",))
         assert not techniques_overlap(("T1046",), ("T1018",))
         assert not techniques_overlap((), ("T1046",))
+
+
+class TestRequestCounts:
+    def test_counts_the_attackers_requests_during_the_episode(self):
+        from app.evaluation.requests import RequestRecord
+
+        requests = [
+            RequestRecord(101, ATTACKER, ("T1046",)),
+            RequestRecord(102, ATTACKER, ()),
+            RequestRecord(103, BENIGN, ("T1046",)),   # someone else
+            RequestRecord(300, ATTACKER, ("T1046",)),  # after the episode
+            RequestRecord(104, ATTACKER, ("T1110",)),  # wrong technique
+        ]
+
+        result = score([], [episode()], ROLES, requests).episodes[0]
+
+        assert (result.requests, result.requests_caught) == (3, 1)
+
+    def test_no_requests_means_zero_counts(self):
+        result = score([], [episode()], ROLES).episodes[0]
+
+        assert (result.requests, result.requests_caught) == (0, 0)

@@ -49,6 +49,7 @@ from app.detection import (
 from app.detection.replay import replay_pcap
 from app.evaluation.alerts import group_into_alerts
 from app.evaluation.recording import RecordingError, load_recording
+from app.evaluation.requests import RequestTally
 from app.evaluation.report import RunInfo, render_report
 from app.evaluation.scoring import score
 
@@ -202,10 +203,11 @@ def _run_evaluate(
         return EXIT_INPUT_ERROR
 
     detections: list[Detection] = []
+    tally = RequestTally(detector)
     started = time.perf_counter()
     try:
         summary = replay_pcap(
-            recording.capture_path, detector, detections.append
+            recording.capture_path, tally, detections.append
         )
     except Scapy_Exception as e:
         print(f"error: {recording.capture_path} is not readable: {e}", file=sys.stderr)
@@ -216,6 +218,7 @@ def _run_evaluate(
         group_into_alerts(detections),
         list(recording.episodes),
         recording.host_roles,
+        tally.records,
     )
     report = render_report(
         result,
