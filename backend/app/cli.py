@@ -9,7 +9,7 @@ Usage:
     python -m app.cli compare RECORDING_DIR --eve EVE.json [--output FILE]
     python -m app.cli load-capture CAPTURE.pcap
     python -m app.cli check-detections [RECORDING_DIR ...] [--write]
-    python -m app.cli evaluation-summary [--output FILE]
+    python -m app.cli evaluation-summary [--output FILE] [--check]
     python -m app.cli set-password USERNAME [--password-stdin]
 
 replay runs a recorded capture through the detection rules and writes one
@@ -45,7 +45,8 @@ Exit codes:
     1  the capture, recording or rules could not be read, the output not
        written, or the password not set
     2  invalid command-line arguments
-    3  check-detections found detection worse than the baseline
+    3  check-detections found detection worse than the baseline, or
+       evaluation-summary --check found the committed summary out of date
 """
 
 import argparse
@@ -87,7 +88,14 @@ from app.evaluation.report import ResponseSummary, RunInfo, render_report
 from app.evaluation.requests import RequestTally
 from app.evaluation.response_sim import ResponseSimulation
 from app.evaluation.scoring import Score, score
-from app.evaluation.summary import RESULTS_PATH, ScoredRecording, summarise, write_summary
+from app.evaluation.summary import (
+    RESULTS_PATH,
+    ScoredRecording,
+    read_summary,
+    same_results,
+    summarise,
+    write_summary,
+)
 from app.response.policy import SEVERITY_ORDER, ResponsePolicy, ResponseSettings
 
 EXIT_OK = 0
@@ -219,6 +227,11 @@ def _build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=settings.SIGNATURES_DIR,
         help="the current rules (default: %(default)s)",
+    )
+    summary.add_argument(
+        "--check",
+        action="store_true",
+        help="fail (exit code 3) if the committed summary differs from a fresh one",
     )
     summary.add_argument(
         "--original-rules-dir",
@@ -528,7 +541,9 @@ def _committed_recordings() -> list[Path]:
     return sorted(p.parent for p in DEFAULT_CAPTURES_DIR.glob("*/labels.csv"))
 
 
-def _run_evaluation_summary(output: Path, rules_dir: Path, original_rules_dir: Path) -> int:
+def _run_evaluation_summary(
+    output: Path, rules_dir: Path, original_rules_dir: Path, check: bool = False
+) -> int:
     """
     Score every committed recording with the original rules and with the
     current engine, and write the summary the evaluation page shows.
@@ -548,8 +563,23 @@ def _run_evaluation_summary(output: Path, rules_dir: Path, original_rules_dir: P
             ScoredRecording(recording, {engine: result for engine, (_, result) in runs.items()})
         )
         print(f"Scored {recording_dir.name}", file=sys.stderr)
+    summary = summarise(scored)
+    if check:
+        try:
+            committed = read_summary(output)
+        except ValueError as e:
+            print(f"error: {output} is not valid JSON: {e}", file=sys.stderr)
+            return EXIT_INPUT_ERROR
+        if committed is None or not same_results(committed, summary):
+            print(
+                f"{output} is out of date: run python -m app.cli evaluation-summary",
+                file=sys.stderr,
+            )
+            return EXIT_REGRESSION
+        print(f"{output} is up to date", file=sys.stderr)
+        return EXIT_OK
     try:
-        write_summary(summarise(scored), output)
+        write_summary(summary, output)
     except OSError as e:
         print(f"error: {e}", file=sys.stderr)
         return EXIT_INPUT_ERROR
@@ -688,7 +718,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.command == "load-capture":
         return _run_load_capture(args.capture)
     if args.command == "evaluation-summary":
-        return _run_evaluation_summary(args.output, args.rules_dir, args.original_rules_dir)
+        return _run_evaluation_summary(
+            args.output, args.rules_dir, args.original_rules_dir, args.check
+        )
     if args.command == "check-detections":
         return _run_check_detections(args.recordings, args.baseline, args.rules_dir, args.write)
     if args.command == "set-password":

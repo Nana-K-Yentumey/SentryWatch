@@ -142,6 +142,15 @@ def _counts(score: Score) -> dict[str, int]:
     }
 
 
+def same_results(first: dict[str, Any], second: dict[str, Any]) -> bool:
+    """Whether two summaries hold the same results, whenever they were made."""
+
+    def without_time(summary: dict[str, Any]) -> dict[str, Any]:
+        return {key: value for key, value in summary.items() if key != "generated"}
+
+    return without_time(first) == without_time(second)
+
+
 def write_summary(summary: dict[str, Any], path: Path = RESULTS_PATH) -> None:
     """Write the summary as JSON."""
     path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8", newline="\n")
