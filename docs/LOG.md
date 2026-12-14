@@ -115,3 +115,23 @@ One dated entry per decision or discovery. Newest at the bottom.
   - **Decoder bug:** SQL-comment stripping could pair a `/*` in the query with the `*/` of an `Accept: */*` header and swallow the text in between. It's now limited to one line; re-scoring confirmed no result depended on it.
   - **XSS gap:** the rule missed `<svg/onload=…>`, where a slash separates the tag name from the handler. Fixed from development data.
 - **Caught before committing:** one figure in the summary table was wrong ("23 of 45" instead of 14 of 45). Every figure was then checked against its report.
+
+## 2026-12-14 — Safe automatic blocking
+
+- **Rules first:** the blocking rules, settings and an abuse-and-defence table were committed in `docs/RESPONSE.md` before any code. A block needs all of these:
+  - evidence a spoofed address can't produce (an established TCP connection)
+  - severity of at least high
+  - a source that isn't protected
+  - room under a per-minute limit
+- **Two old faults fixed first:**
+  - **Rule order:** UFW rules were appended, so an earlier `allow` could override them. They're now inserted first.
+  - **Blind spot:** the engine stopped inspecting blocked sources, so a block hid the rest of an attack. Blocked sources are now inspected and alerted on.
+- **Built:**
+  - **Engine:** a response policy decides on every detection the engine alerts on, and every decision and its reason is counted.
+  - **Blocks:** a block is recorded only if UFW applied it. Automatic blocks expire after an hour, and their UFW rules are removed.
+  - **Firewall page:** shows when each block expires.
+- **Checked in the lab:** a new recording with an `nmap` decoy scan forged from the office client and the spare host. Evaluation now simulates the policy over a recording. Across all five recordings, no host other than the attacker would be blocked, even with the minimum severity lowered to low so the anti-spoofing rule is tested on its own. Under the old rule, the development recording blocked the office client.
+- **Honest limits:**
+  - **Simulation only:** the lab results simulate decisions and never run UFW. UFW handling and expiry are covered by unit tests.
+  - **Shared addresses:** blocking an address many people share, such as a NAT gateway, still blocks them all.
+- **Slip, caught:** I stashed work to compare a test failure against `main`, and restoring it clashed with a `data/` folder my own test run had created in the repo root. I checked every restored file against the stash before dropping it; nothing was lost. The failure itself was already on `main`: one migration test assumes it runs from `backend/`.
