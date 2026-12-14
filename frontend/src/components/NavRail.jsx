@@ -3,6 +3,11 @@ import { useAuth } from '../context/AuthContext';
 import './NavRail.css';
 
 const ICONS = {
+  evaluation: (
+    <svg viewBox="0 0 20 20" fill="none">
+      <path d="M3 16.5h14M5.5 13.5V9M10 13.5V5M14.5 13.5v-3" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
+  ),
   dashboard: (
     <svg viewBox="0 0 20 20" fill="none">
       <rect x="2.5" y="2.5" width="6" height="8" rx="1" stroke="currentColor" strokeWidth="1.4" />
@@ -52,6 +57,7 @@ const ITEMS = [
   { to: '/alerts', label: 'Alerts', icon: 'alerts' },
   { to: '/signatures', label: 'Signatures', icon: 'signatures' },
   { to: '/firewall', label: 'Firewall', icon: 'firewall' },
+  { to: '/evaluation', label: 'Evaluation', icon: 'evaluation' },
   { to: '/system', label: 'System', icon: 'system' },
 ];
 

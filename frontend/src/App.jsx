@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import NavRail from './components/NavRail';
 import PulseStrip from './components/PulseStrip';
@@ -10,6 +11,8 @@ import AlertDetail from './pages/AlertDetail';
 import Signatures from './pages/Signatures';
 import Firewall from './pages/Firewall';
 import SystemPage from './pages/SystemPage';
+// Loaded when opened: it brings the charting library, which no other page uses.
+const Evaluation = lazy(() => import('./pages/Evaluation'));
 import { usePolling } from './hooks/usePolling';
 import { systemApi } from './api/system';
 import { useAuth } from './context/AuthContext';
@@ -38,6 +41,14 @@ function Console() {
               <Route path="/alerts/:id" element={<AlertDetail />} />
               <Route path="/signatures" element={<Signatures />} />
               <Route path="/firewall" element={<Firewall />} />
+              <Route
+                path="/evaluation"
+                element={
+                  <Suspense fallback={null}>
+                    <Evaluation />
+                  </Suspense>
+                }
+              />
               <Route path="/system" element={<SystemPage status={status} />} />
             </Routes>
           </div>
