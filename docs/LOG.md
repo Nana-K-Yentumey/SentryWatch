@@ -233,3 +233,10 @@ These three weaknesses were known from the first audit. They were kept out of th
 - **Kept honest:** CI regenerates the results and fails if the committed file differs, so a rule change can't leave the page showing old numbers.
 - **Checked in the Docker demo:** the page, the tables, the chart, the tooltip and the table view.
 
+## 2026-12-14 — README and docs
+
+- **README:** down from 675 lines to about 110. It now has a results table (original rules, current engine, Suricata), a diagram, the one-command demo and an index of the docs. The reference material moved unchanged into `SETUP.md`, `USAGE.md` and `DEVELOPMENT.md`. The old project tree was out of date (it predated the detection, response and evaluation packages, and listed a `.env` in the repository), so it was rewritten rather than moved.
+- **New:** `ARCHITECTURE.md` (diagrams and the design decisions) and `EVALUATION.md` (method, metrics, dataset, results, known misses, limitations).
+- **Checked against the code:** the design notes once planned for byte counts in the connection table; it stores handshake state and timing, so the doc says that. The held-out recordings have all since informed changes, so the docs don't present current results on them as unseen.
+- **Checked:** every relative link and anchor across the repository's Markdown resolves. All three diagrams were rendered with Mermaid before committing, and the wide one was redrawn top to bottom so it stays readable on GitHub.
+
