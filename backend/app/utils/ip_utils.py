@@ -9,6 +9,8 @@ import ipaddress
 import socket
 from typing import Optional, Set
 
+from app.core.logging import ids_logger
+
 
 def get_local_ips() -> Set[str]:
     """
@@ -193,3 +195,24 @@ def normalize_ip(ip: str) -> Optional[str]:
         return str(ipaddress.ip_address(ip))
     except ValueError:
         return None
+
+
+def get_default_gateway() -> Optional[str]:
+    """
+    The IPv4 default gateway, if one can be found.
+
+    Returns:
+        str: Gateway address, or None if there is no default route or the
+        routing table can't be read
+    """
+    try:
+        from scapy.all import conf
+
+        gateway = conf.route.route("0.0.0.0")[2]
+    except Exception as e:  # scapy raises varied errors when routes can't be read
+        ids_logger.warning(
+            f"Could not read the default gateway, so automatic blocking won't protect it; "
+            f"add it to AUTO_BLOCK_ALLOWLIST: {e}"
+        )
+        return None
+    return gateway if gateway and gateway != "0.0.0.0" else None

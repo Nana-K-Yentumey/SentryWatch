@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Integer
+from sqlalchemy import Column, DateTime, String, Integer
 
 from app.database.base import Base, IDMixin, TimestampMixin
 
@@ -24,6 +24,12 @@ class BlockedIP(Base, IDMixin, TimestampMixin):
         nullable=False,
         doc="Number of critical alerts from this IP",
     )
+    expires_at = Column(
+        DateTime,
+        nullable=True,
+        index=True,
+        doc="When an automatic block ends; empty for manual blocks, which don't",
+    )
 
     def __repr__(self) -> str:
         return f"<BlockedIP(id={self.id}, ip='{self.ip_address}', reason='{self.reason}')>"
@@ -35,4 +41,5 @@ class BlockedIP(Base, IDMixin, TimestampMixin):
             "reason": self.reason,
             "alert_count": self.alert_count,
             "blocked_at": self.created_at.isoformat() if self.created_at else None,  # type: ignore
+            "expires_at": self.expires_at.isoformat() if self.expires_at else None,  # type: ignore
         }

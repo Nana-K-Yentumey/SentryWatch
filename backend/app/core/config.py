@@ -58,10 +58,17 @@ class Settings(BaseSettings):
 
     # Firewall (UFW) settings
     UFW_ENABLED: bool = True
-    # Off by default: blocking on a single "critical" rule match lets one
-    # false positive block an innocent host, and blocked sources are no
-    # longer inspected, so a mistaken block can also hide the rest of an
-    # attack (see docs/LOG.md, 2026-12-13). Alerting alone is the safe default.
+    # Automatic blocking: off by default. When on, a detection blocks its
+    # source only under the rules in docs/RESPONSE.md (established
+    # connections only, protected addresses, a per-minute limit, expiry).
+    AUTO_BLOCK_ENABLED: bool = False
+    AUTO_BLOCK_MIN_SEVERITY: str = "high"
+    AUTO_BLOCK_ALLOWLIST: list[str] = ["127.0.0.0/8", "::1/128"]
+    AUTO_BLOCK_MAX_PER_MINUTE: int = 10
+    AUTO_BLOCK_TTL_SECONDS: int = 3600
+    # Replaced by AUTO_BLOCK_ENABLED; still accepted so existing .env files
+    # keep working. True means AUTO_BLOCK_ENABLED with a minimum severity of
+    # critical.
     AUTO_BLOCK_CRITICAL: bool = False
 
     # JWT settings

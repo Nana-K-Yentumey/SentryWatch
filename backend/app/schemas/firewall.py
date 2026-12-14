@@ -33,12 +33,19 @@ class FirewallBlockResponse(BaseModel):
     reason: Optional[str] = None
     alert_count: int
     blocked_at: datetime = Field(..., validation_alias="created_at")
+    expires_at: Optional[datetime] = Field(
+        None, description="When an automatic block ends; empty for manual blocks"
+    )
 
     model_config = {"from_attributes": True}
 
     @field_serializer("blocked_at")
     def _serialize_blocked_at(self, value: datetime) -> str:
         return value.isoformat()
+
+    @field_serializer("expires_at")
+    def _serialize_expires_at(self, value: Optional[datetime]) -> Optional[str]:
+        return value.isoformat() if value else None
 
 
 class FirewallBlockList(BaseModel):
