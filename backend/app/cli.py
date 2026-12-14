@@ -7,6 +7,7 @@ Usage:
     python -m app.cli evaluate RECORDING_DIR [--engine v1|v2] [--rules-dir DIR]
                                              [--output FILE]
     python -m app.cli compare RECORDING_DIR --eve EVE.json [--output FILE]
+    python -m app.cli load-capture CAPTURE.pcap
     python -m app.cli check-detections [RECORDING_DIR ...] [--write]
     python -m app.cli set-password USERNAME [--password-stdin]
 
@@ -17,6 +18,10 @@ A summary goes to stderr.
 evaluate replays a labelled recording from lab/run_lab.py, scores the
 alerts against its attack episodes and writes a Markdown report to FILE
 or stdout.
+
+load-capture feeds a capture to the live detection engine, so its alerts
+appear in the dashboard's database (DATABASE_URL) with their original
+capture times. It never blocks anything.
 
 check-detections replays the lab recordings and fails (exit code 3) if
 any attack the committed baseline detects is missed, or false positives
@@ -49,6 +54,7 @@ from typing import Optional, TextIO
 
 from loguru import logger
 from scapy.error import Scapy_Exception
+from scapy.utils import PcapReader
 
 from app.core.config import settings
 from app.detection import (
@@ -81,6 +87,8 @@ from app.response.policy import SEVERITY_ORDER, ResponsePolicy, ResponseSettings
 EXIT_OK = 0
 EXIT_INPUT_ERROR = 1
 EXIT_REGRESSION = 3
+# Commit loaded alerts in batches, so a large capture isn't one transaction.
+_LOAD_COMMIT_EVERY = 1000
 
 _REPOSITORY = Path(__file__).resolve().parents[2]
 DEFAULT_CAPTURES_DIR = _REPOSITORY / "lab" / "captures"
@@ -115,6 +123,12 @@ def _build_parser() -> argparse.ArgumentParser:
         type=Path,
         help="write detections to this JSON Lines file instead of stdout",
     )
+
+    load = commands.add_parser(
+        "load-capture",
+        help="Replay a capture through the live engine into the dashboard's database.",
+    )
+    load.add_argument("capture", type=Path, help="pcap or pcapng file to load")
 
     evaluate = commands.add_parser(
         "evaluate", help="Score detection against a labelled lab recording."
@@ -481,6 +495,58 @@ def _measure(recording_dir: Path, rules_dir: Path) -> RecordingResult:
     )
 
 
+def _run_load_capture(capture: Path) -> int:
+    """
+    Feed every packet of a capture to the live detection engine, so its
+    alerts appear in the dashboard with their original capture times.
+    """
+    from app.core.startup_checks import InsecureSettingsError
+    from app.database.init_db import init_database
+    from app.database.session import SessionLocal
+    from app.models.alert import Alert
+    from app.services.detector import DetectionEngine
+    from app.services.packet_decoder import decode_packet
+
+    if not capture.is_file():
+        print(f"error: capture file not found: {capture}", file=sys.stderr)
+        return EXIT_INPUT_ERROR
+    try:
+        init_database()
+    except InsecureSettingsError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return EXIT_INPUT_ERROR
+
+    engine = DetectionEngine.for_replay()
+    db = SessionLocal()
+    packets = 0
+    try:
+        engine.load_signatures(db)
+        alerts_before = db.query(Alert).count()
+        with PcapReader(str(capture)) as reader:
+            for packet in reader:
+                captured = decode_packet(packet)
+                if captured is None:
+                    continue
+                engine.process_packet(captured, db)
+                packets += 1
+                if packets % _LOAD_COMMIT_EVERY == 0:
+                    db.commit()
+        db.commit()
+        new_alerts = db.query(Alert).count() - alerts_before
+    except (Scapy_Exception, OSError) as e:
+        db.rollback()
+        print(f"error: {capture} is not readable: {e}", file=sys.stderr)
+        return EXIT_INPUT_ERROR
+    finally:
+        db.close()
+    print(
+        f"Loaded {packets} packets from {capture} into {settings.DATABASE_URL}: "
+        f"{new_alerts} new alerts",
+        file=sys.stderr,
+    )
+    return EXIT_OK
+
+
 def _run_set_password(username: str, from_stdin: bool) -> int:
     """Set a user's password in the database named by DATABASE_URL."""
     from sqlalchemy.exc import SQLAlchemyError
@@ -547,6 +613,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     _show_only_warning_logs()
     if args.command == "replay":
         return _run_replay(args.capture, args.rules_dir, args.output, args.engine)
+    if args.command == "load-capture":
+        return _run_load_capture(args.capture)
     if args.command == "check-detections":
         return _run_check_detections(args.recordings, args.baseline, args.rules_dir, args.write)
     if args.command == "set-password":
