@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 
 from app.api.auth_deps import get_current_user
-from app.api.routes import alerts, auth, firewall, signatures, system
+from app.api.routes import alerts, auth, evaluation, firewall, signatures, system
 
 api_router = APIRouter()
 
@@ -34,5 +34,12 @@ api_router.include_router(
     firewall.router,
     prefix="/firewall",
     tags=["Firewall"],
+    dependencies=[Depends(get_current_user)],
+)
+
+api_router.include_router(
+    evaluation.router,
+    prefix="/evaluation",
+    tags=["Evaluation"],
     dependencies=[Depends(get_current_user)],
 )
