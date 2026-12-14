@@ -1,0 +1,60 @@
+{
+  "about": "Detection regression baseline; see docs/evaluation/README.md. Update with: python -m app.cli check-detections --write",
+  "recordings": {
+    "baseline": {
+      "episodes": 12,
+      "detected": [
+        "command_injection",
+        "directory_traversal",
+        "ftp_bruteforce",
+        "host_sweep_arp",
+        "host_sweep_icmp",
+        "port_scan_fast",
+        "service_scan",
+        "sql_injection",
+        "xss"
+      ],
+      "false_positives": 0
+    },
+    "holdout": {
+      "episodes": 6,
+      "detected": [
+        "ftp_bruteforce_8_threads",
+        "host_sweep_tcp",
+        "port_scan_connect",
+        "port_scan_range"
+      ],
+      "false_positives": 0
+    },
+    "holdout-sqli": {
+      "episodes": 4,
+      "detected": [
+        "sql_injection_manual_2",
+        "sqlmap_error_and_time",
+        "sqlmap_login_form",
+        "sqlmap_randomcase_charencode"
+      ],
+      "false_positives": 0
+    },
+    "holdout-web": {
+      "episodes": 5,
+      "detected": [
+        "command_injection_variants",
+        "directory_traversal_variants",
+        "sql_injection_manual",
+        "sql_injection_tampered",
+        "xss_variants"
+      ],
+      "false_positives": 0
+    },
+    "spoofing": {
+      "episodes": 3,
+      "detected": [
+        "decoy_scan",
+        "ftp_bruteforce_after_decoys",
+        "sql_injection_after_decoys"
+      ],
+      "false_positives": 2
+    }
+  }
+}

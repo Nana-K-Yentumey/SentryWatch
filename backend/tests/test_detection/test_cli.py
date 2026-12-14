@@ -12,7 +12,7 @@ from scapy.layers.inet import IP, TCP
 from scapy.packet import Raw
 from scapy.utils import wrpcap
 
-from app.cli import EXIT_INPUT_ERROR, EXIT_OK, main
+from app.cli import EXIT_INPUT_ERROR, EXIT_OK, EXIT_REGRESSION, main
 from app.core.logging import setup_logging
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -332,3 +332,56 @@ class TestCompareCommand:
 
         assert code == EXIT_INPUT_ERROR
         assert "missing.json" in capsys.readouterr().err
+
+
+class TestCheckDetectionsCommand:
+    def run(self, recording, baseline, rules_dir, *extra):
+        return main(
+            [
+                "check-detections",
+                str(recording),
+                "--baseline",
+                str(baseline),
+                "--rules-dir",
+                str(rules_dir),
+                *extra,
+            ]
+        )
+
+    def test_write_then_check_passes(self, tmp_path, repo_rules_dir, capsys):
+        recording = make_recording(tmp_path / "tiny")
+        baseline = tmp_path / "baseline.json"
+
+        assert self.run(recording, baseline, repo_rules_dir, "--write") == EXIT_OK
+        assert self.run(recording, baseline, repo_rules_dir) == EXIT_OK
+        assert "tiny: 1 of 1 attacks detected, 1 false positives" in capsys.readouterr().err
+
+    def test_fewer_detections_than_the_baseline_fail(self, tmp_path, repo_rules_dir, capsys):
+        recording = make_recording(tmp_path / "tiny")
+        baseline = tmp_path / "baseline.json"
+        baseline.write_text(
+            json.dumps(
+                {
+                    "recordings": {
+                        "tiny": {
+                            "episodes": 1,
+                            "detected": ["port_scan", "other"],
+                            "false_positives": 0,
+                        }
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
+
+        code = self.run(recording, baseline, repo_rules_dir)
+
+        err = capsys.readouterr().err
+        assert code == EXIT_REGRESSION
+        assert "WORSE: tiny: `other` is no longer detected" in err
+        assert "WORSE: tiny: false positives rose from 0 to 1" in err
+
+    def test_missing_baseline_is_an_input_error(self, tmp_path, repo_rules_dir):
+        recording = make_recording(tmp_path / "tiny")
+
+        assert self.run(recording, tmp_path / "none.json", repo_rules_dir) == EXIT_INPUT_ERROR
