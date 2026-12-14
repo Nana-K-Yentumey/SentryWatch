@@ -148,3 +148,54 @@ jobs:
         if: always()
         run: docker compose -f compose.demo.yml down --volumes
 
+  sensor:
+    name: Linux sensor smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # The runner's default Docker bridge: traffic is generated on it below.
+      SENTRYWATCH_INTERFACE: docker0
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build and start the sensor
+        run: docker compose -f compose.sensor.yml up --detach --build --wait --wait-timeout 300
+
+      - name: Start detection and check it captures as an ordinary user
+        run: |
+          api=http://127.0.0.1:8080/api/v1
+          password=$(docker compose -f compose.sensor.yml logs --no-color backend \
+            | grep -A2 "shown only now" | tail -n 1 | sed 's/^.*| *//' | tr -d ' \r')
+          echo "::add-mask::$password"
+          token=$(curl --fail --silent --show-error -X POST "$api/auth/login" \
+            -H "Content-Type: application/json" \
+            -d "{\"username\": \"admin\", \"password\": \"$password\"}" \
+            | python3 -c "import json, sys; print(json.load(sys.stdin)['access_token'])")
+          echo "::add-mask::$token"
+          curl --fail --silent --show-error -X POST "$api/system/detection/start" \
+            -H "Authorization: Bearer $token"
+          echo
+          # Traffic on docker0 from a short-lived container.
+          docker run --rm alpine:3 wget -q -O /dev/null http://example.com
+          sleep 3
+          curl --fail --silent --show-error "$api/system/status" -H "Authorization: Bearer $token" \
+            | python3 -c "
+          import json, sys
+          s = json.load(sys.stdin)
+          print({k: s[k] for k in ('detection_running', 'has_capture_permissions', 'packets_processed')})
+          assert s['detection_running'] and s['has_capture_permissions'], 'not capturing'
+          assert s['packets_processed'] > 0, 'no packets captured'
+          "
+          docker compose -f compose.sensor.yml exec -T backend id
+
+      - name: Show the sensor's logs
+        if: failure()
+        run: docker compose -f compose.sensor.yml logs --no-color
+
+      - name: Stop the sensor
+        if: always()
+        run: docker compose -f compose.sensor.yml down --volumes
+
