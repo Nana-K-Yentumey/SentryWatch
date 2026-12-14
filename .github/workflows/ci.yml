@@ -109,3 +109,42 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  demo:
+    name: Docker demo smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build and start the demo
+        run: docker compose -f compose.demo.yml up --detach --build --wait --wait-timeout 300
+
+      - name: Log in through the dashboard and check the alerts were loaded
+        run: |
+          password=$(docker compose -f compose.demo.yml logs --no-color backend \
+            | grep -A2 "shown only now" | tail -n 1 | sed 's/^.*| *//' | tr -d ' \r')
+          echo "::add-mask::$password"
+          token=$(curl --fail --silent --show-error -X POST http://127.0.0.1:8080/api/v1/auth/login \
+            -H "Content-Type: application/json" \
+            -d "{\"username\": \"admin\", \"password\": \"$password\"}" \
+            | python3 -c "import json, sys; print(json.load(sys.stdin)['access_token'])")
+          echo "::add-mask::$token"
+          alerts=$(curl --fail --silent --show-error http://127.0.0.1:8080/api/v1/alerts/stats \
+            -H "Authorization: Bearer $token" \
+            | python3 -c "import json, sys; print(json.load(sys.stdin)['total_alerts'])")
+          echo "Alerts loaded from the lab recordings: $alerts"
+          test "$alerts" -gt 0
+          curl --fail --silent --show-error --output /dev/null http://127.0.0.1:8080/
+
+      - name: Show the demo's logs
+        if: failure()
+        run: docker compose -f compose.demo.yml logs --no-color
+
+      - name: Stop the demo
+        if: always()
+        run: docker compose -f compose.demo.yml down --volumes
+
