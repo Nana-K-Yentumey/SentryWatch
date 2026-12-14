@@ -165,3 +165,19 @@ One dated entry per decision or discovery. Newest at the bottom.
   - **Wrong figures:** three figures in the first draft of the results were wrong. Every figure was then recomputed from the reports.
   - **Stash too wide:** a stash meant to set aside new code also took files under `lab/`. Nothing was lost, and the running Suricata job wasn't affected.
 
+## 2026-12-14 — Insecure defaults removed
+
+These three weaknesses were known from the first audit. They were kept out of the public issue list until fixed, because they were exploitable on any default install.
+
+- **Forgeable logins:** login tokens were signed with a `SECRET_KEY` default that is published in this repository, so anyone could forge a token for any user. The API now refuses to start with that default, or with a key under 32 characters, unless `DEBUG` is on.
+- **Any website could call the API:** CORS allowed every origin. Origins now come from `CORS_ORIGINS`, which defaults to the dashboard's dev address, and `*` is refused.
+- **Known admin password:** every new database got `admin` / `admin123`, and the password was written to the log. The first admin now gets `ADMIN_PASSWORD`, or a random password printed once and never logged. Older databases that still have `admin123` are refused until `python -m app.cli set-password admin` is run.
+- **Checked on the real server,** not only in tests:
+  - it refuses the default key
+  - the printed password logs in, and `admin123` doesn't
+  - the password isn't in the log file
+  - another site's request gets no CORS permission
+- **Found along the way:**
+  - **Hidden queries:** the app's database session doesn't flush automatically, so a query can miss a row added in the same session. The new account code flushes explicitly.
+  - **Short passwords:** passwords set through the API need only 6 characters. The login form uses the same check, so raising it would lock out existing short passwords. Left for later.
+
