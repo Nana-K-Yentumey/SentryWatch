@@ -240,3 +240,8 @@ These three weaknesses were known from the first audit. They were kept out of th
 - **Checked against the code:** the design notes once planned for byte counts in the connection table; it stores handshake state and timing, so the doc says that. The held-out recordings have all since informed changes, so the docs don't present current results on them as unseen.
 - **Checked:** every relative link and anchor across the repository's Markdown resolves. All three diagrams were rendered with Mermaid before committing, and the wide one was redrawn top to bottom so it stays readable on GitHub.
 
+## 2026-12-14 — Detections reference
+
+- **`DETECTIONS.md`:** now a reference, with one section per detection: logic, ATT&CK technique, severity, parameters, evidence, false-positive sources, known evasions and tests. The content rules are covered as fully as the behaviour detectors. The dated plans, changes and results moved unchanged into `DETECTION-HISTORY.md`, because they show each method was written down before its results.
+- **Found while writing it:** the Nmap service-detection and reverse-shell rules had no tests at all. A first draft of the reference claimed they did; checking every test reference against the files caught it. Both rules now have tests.
+
