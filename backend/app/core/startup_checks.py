@@ -16,6 +16,18 @@ class InsecureSettingsError(RuntimeError):
     """The settings would leave the API open to attack."""
 
 
+def cors_origins(settings: Settings) -> list[str]:
+    """
+    The browser origins allowed to call the API.
+
+    Returns:
+        list: ALLOWED_HOSTS if it is set (the old name), else CORS_ORIGINS
+    """
+    if settings.ALLOWED_HOSTS is not None:
+        return settings.ALLOWED_HOSTS
+    return settings.CORS_ORIGINS
+
+
 def insecure_settings(settings: Settings) -> list[str]:
     """
     Describe each setting that would leave the API open to attack.
@@ -37,6 +49,12 @@ def insecure_settings(settings: Settings) -> list[str]:
         problems.append(
             f"SECRET_KEY is shorter than {MIN_SECRET_KEY_LENGTH} characters. "
             "Set it to a longer random value."
+        )
+    if "*" in cors_origins(settings):
+        problems.append(
+            "CORS origins include '*', so any website a logged-in user visits can "
+            "call the API from their browser. Set CORS_ORIGINS to the dashboard's "
+            "address, e.g. [\"https://ids.example.com\"]"
         )
     return problems
 

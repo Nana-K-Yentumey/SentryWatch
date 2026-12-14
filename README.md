@@ -85,6 +85,10 @@ Update `.env.local`:
 #   python -c "import secrets; print(secrets.token_urlsafe(32))"
 SECRET_KEY=<paste the generated value here>
 
+# Addresses the dashboard is served from; browsers may call the API only
+# from these. The default is the Vite dev server. '*' is refused.
+CORS_ORIGINS=["http://localhost:5173","http://127.0.0.1:5173"]
+
 NETWORK_INTERFACE=eth0
 # Common names: eth0, ens33, enp0s3, wlan0
 
@@ -146,7 +150,7 @@ npm run dev
 
 The web interface will be available at `http://localhost:5173`.
 
-> **Note**: The frontend connects to the backend at `http://localhost:8000` by default. You can change this URL at runtime in the System page of the web UI.
+> **Note**: The frontend connects to the backend at `http://localhost:8000` by default. You can change this URL at runtime in the System page of the web UI. If you serve the dashboard from another address, add that address to the backend's `CORS_ORIGINS`.
 
 ### 6. Authenticate & Start Detection
 
