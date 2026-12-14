@@ -25,7 +25,7 @@ The scan and brute-force detectors need to know whether a TCP connection actuall
 - **What's tracked:** each TCP connection, keyed by client address and port and server address and port. A connection is only created by a SYN without ACK; packets for unknown connections create no state, so a flood of stray ACKs can't fill the table.
 - **States:** *attempted* (SYN seen), *answered* (SYN-ACK seen), *established* (the client's ACK after the SYN-ACK), *reset* or *closed*.
 - **Capacity:** at most 65,536 connections. When full, the least recently seen connection is evicted and the eviction is counted, because an attacker can try to exhaust an IDS's memory with fake connection attempts. Connections idle for more than 300 s are dropped.
-- **Why "established" matters:** completing a handshake needs replies to reach the source, so a spoofed source address can't establish a connection. Detections that require established connections are safe grounds for automatic blocking; detections built on bare SYNs or pings are not.
+- **Why "established" matters:** completing a handshake needs replies to reach the source, so a spoofed source address can't establish a connection. Detections that require established connections are safe grounds for automatic blocking; detections built on bare SYNs or pings are not. [RESPONSE.md](RESPONSE.md) has the blocking rules built on this, and how automatic blocking could be abused.
 
 ## Port scan
 
