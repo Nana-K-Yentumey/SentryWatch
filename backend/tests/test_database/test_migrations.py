@@ -183,7 +183,12 @@ class TestBuiltInWebRules:
             row = connection.execute(
                 text("select pattern, applies_to from signatures where id='s3'")
             ).one()
-        assert tuple(row) == (updated, "http_request")
+        # Later migrations move the rule on again; it ends at the latest revision.
+        latest = load_migration("c7f2a4e8d091_sql_injection_second_revision.py").SECOND_REVISION
+        assert updated == load_migration(
+            "c7f2a4e8d091_sql_injection_second_revision.py"
+        ).FIRST_REVISION
+        assert tuple(row) == (latest, "http_request")
 
     def test_edited_rules_are_left_alone(self, tmp_path):
         engine = sqlite_engine(tmp_path / "old.db")
@@ -222,3 +227,28 @@ class TestPolicyRules:
                 text("select enabled from signatures where id='s4'")
             ).scalar()
         assert enabled == 0
+
+
+class TestSqlInjectionSecondRevision:
+    def test_first_revision_rule_is_moved_on(self, tmp_path):
+        migration = load_migration("c7f2a4e8d091_sql_injection_second_revision.py")
+        first_web = load_migration("a8e4c2f5b713_update_builtin_web_rules.py").PATTERNS
+        original = first_web["SQL Injection Attempt"][0]
+        engine = sqlite_engine(tmp_path / "old.db")
+        make_old_style_database(engine)
+        with engine.begin() as connection:
+            connection.execute(
+                text("insert into signatures (id, name, protocol, severity, enabled, pattern, "
+                     "created_at, updated_at) values ('s5', 'SQL Injection Attempt', 'TCP', "
+                     "'CRITICAL', 1, :p, '2026-01-01', '2026-01-01')"),
+                {"p": original},
+            )
+
+        upgrade_database(engine)
+
+        with engine.connect() as connection:
+            pattern = connection.execute(
+                text("select pattern from signatures where id='s5'")
+            ).scalar()
+        assert migration.FIRST_REVISION == first_web["SQL Injection Attempt"][1]
+        assert pattern == migration.SECOND_REVISION
