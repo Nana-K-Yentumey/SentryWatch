@@ -181,3 +181,13 @@ These three weaknesses were known from the first audit. They were kept out of th
   - **Hidden queries:** the app's database session doesn't flush automatically, so a query can miss a row added in the same session. The new account code flushes explicitly.
   - **Short passwords:** passwords set through the API need only 6 characters. The login form uses the same check, so raising it would lock out existing short passwords. Left for later.
 
+## 2026-12-14 — CI
+
+- **Detection regression check:** `check-detections` replays every committed recording and fails if an attack the baseline detects is missed, or false alarms rise. Attacks are compared by name, so a new detection can't hide a lost one. Tested by switching off the SQL injection rule: the check named the one attack that stopped being detected.
+- **Lint:** ruff, with a chosen rule set: errors, likely bugs, import order and modern syntax. Style rewrites the codebase doesn't follow, such as `Optional[X]` to `X | None`, are switched off rather than applied everywhere. Ruff found four re-raised errors that dropped their cause and ten invalid escape sequences; those fixes are a commit of their own. The formatting is one mechanical commit.
+- **Types:** strict mypy on the detection package. It already passed; only two constructors it calls needed a return annotation.
+- **Workflow:** three jobs (backend, detection, frontend), actions pinned to commit SHAs, read-only permissions.
+- **Not yet:**
+  - **Docker smoke test:** the plan's smoke test of the Docker demo waits for the packaging work, because there are no images yet.
+  - **Dependency updates:** automated update PRs (Dependabot) were left out for now.
+
