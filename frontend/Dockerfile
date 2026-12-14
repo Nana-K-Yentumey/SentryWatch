@@ -1,7 +1,8 @@
 # SentryWatch dashboard, served by nginx with the API behind it.
 #
 # Build:  docker build -t sentrywatch-frontend frontend
-# Set SENTRYWATCH_API to the backend's address (default http://backend:8000).
+# Set SENTRYWATCH_API to the backend's address (default http://backend:8000)
+# and SENTRYWATCH_LISTEN to where nginx listens (default 8080).
 
 FROM node:24-alpine AS build
 WORKDIR /src
@@ -13,7 +14,8 @@ ENV VITE_API_BASE_URL=""
 RUN npm run build
 
 FROM nginxinc/nginx-unprivileged:1.29-alpine
-ENV SENTRYWATCH_API=http://backend:8000
+ENV SENTRYWATCH_API=http://backend:8000 \
+    SENTRYWATCH_LISTEN=8080
 # The image's start-up fills in only these variables, leaving nginx's own.
 ENV NGINX_ENVSUBST_FILTER=^SENTRYWATCH_
 COPY docker/default.conf.template /etc/nginx/templates/default.conf.template
