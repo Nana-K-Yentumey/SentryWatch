@@ -53,6 +53,8 @@ from app.evaluation.requests import RequestTally
 from app.evaluation.response_sim import ResponseSimulation
 from app.detection.connections import ConnectionTable
 from app.response.policy import SEVERITY_ORDER, ResponsePolicy, ResponseSettings
+from app.evaluation.comparison import ComparisonInput, ToolRun, render_comparison
+from app.evaluation.eve import EveError, read_eve_alerts
 from app.evaluation.report import ResponseSummary, RunInfo, render_report
 from app.evaluation.scoring import score
 
@@ -111,6 +113,29 @@ def _build_parser() -> argparse.ArgumentParser:
         default=ResponseSettings().min_severity,
         help="minimum severity for the automatic-blocking simulation; lower it to "
         "check that the other rules alone stop unsafe blocks (default: %(default)s)",
+    )
+    compare = commands.add_parser(
+        "compare",
+        help="Score SentryWatch and Suricata side by side on a lab recording.",
+    )
+    compare.add_argument(
+        "recording", type=Path, help="directory written by lab/run_lab.py"
+    )
+    compare.add_argument(
+        "--eve",
+        type=Path,
+        required=True,
+        help="Suricata's eve.json for the recording, from lab/run_suricata.py; "
+        "a run.json beside it adds Suricata's version, rules and timings",
+    )
+    compare.add_argument(
+        "--rules-dir",
+        type=Path,
+        default=settings.SIGNATURES_DIR,
+        help="directory holding default.json and custom.json (default: %(default)s)",
+    )
+    compare.add_argument(
+        "--output", type=Path, help="write the Markdown report to this file"
     )
     return parser
 
@@ -273,6 +298,80 @@ def _run_evaluate(
     return EXIT_OK
 
 
+def _run_compare(
+    recording_dir: Path, eve_path: Path, rules_dir: Path, output: Optional[Path]
+) -> int:
+    """Score SentryWatch (engine v2) and Suricata on one recording."""
+    try:
+        recording = load_recording(recording_dir)
+        suricata_alerts = group_into_alerts(read_eve_alerts(eve_path))
+        suricata_run = _read_suricata_run(eve_path.parent / "run.json")
+    except (RecordingError, EveError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return EXIT_INPUT_ERROR
+
+    detector, rule_count, _ = _build_engine(DEFAULT_ENGINE, rules_dir)
+    if detector is None:
+        print(f"error: no enabled rules found in {rules_dir}", file=sys.stderr)
+        return EXIT_INPUT_ERROR
+    detections: list[Detection] = []
+    started = time.perf_counter()
+    try:
+        summary = replay_pcap(recording.capture_path, detector, detections.append)
+    except Scapy_Exception as e:
+        print(f"error: {recording.capture_path} is not readable: {e}", file=sys.stderr)
+        return EXIT_INPUT_ERROR
+    elapsed = time.perf_counter() - started
+
+    report = render_comparison(
+        ComparisonInput(
+            recording_name=recording_dir.resolve().name,
+            episodes=list(recording.episodes),
+            host_roles=recording.host_roles,
+            packets=summary.packets_read,
+            tools=[
+                ToolRun(
+                    name="SentryWatch",
+                    alerts=group_into_alerts(detections),
+                    processing_seconds=elapsed,
+                    wall_seconds=None,
+                    setup=f"engine {DEFAULT_ENGINE}, {rule_count} enabled content rules "
+                    "plus the behaviour detectors",
+                ),
+                ToolRun(
+                    name="Suricata",
+                    alerts=suricata_alerts,
+                    processing_seconds=suricata_run.get("suricata_elapsed_seconds"),
+                    wall_seconds=suricata_run.get("wall_seconds"),
+                    setup=_describe_suricata_run(suricata_run),
+                ),
+            ],
+        )
+    )
+    return EXIT_OK if _write_report(report, output) else EXIT_INPUT_ERROR
+
+
+def _read_suricata_run(path: Path) -> dict:
+    """The run.json lab/run_suricata.py writes, or an empty dict if there is none."""
+    if not path.is_file():
+        return {}
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise EveError(f"{path}: {e}") from e
+
+
+def _describe_suricata_run(run: dict) -> str:
+    if not run:
+        return "no run.json found, so version, rules and timings are unknown"
+    return (
+        f"version {run.get('suricata_version')}, ET Open rules downloaded "
+        f"{run.get('rules_downloaded')} ({run.get('rules_enabled'):,} enabled; "
+        f"sids {', '.join(map(str, run.get('excluded_sids', [])))} left out), "
+        f"HOME_NET {run.get('home_net')}"
+    )
+
+
 def _write_report(report: str, output: Optional[Path]) -> bool:
     """
     Write a report to a file, or to standard output if none is given.
@@ -308,6 +407,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     _show_only_warning_logs()
     if args.command == "replay":
         return _run_replay(args.capture, args.rules_dir, args.output, args.engine)
+    if args.command == "compare":
+        return _run_compare(args.recording, args.eve, args.rules_dir, args.output)
     if args.command == "evaluate":
         return _run_evaluate(
             args.recording, args.rules_dir, args.output, args.engine, args.block_min_severity

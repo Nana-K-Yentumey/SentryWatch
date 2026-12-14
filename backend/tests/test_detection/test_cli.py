@@ -6,6 +6,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from typing import Optional
+
 import pytest
 from scapy.layers.inet import IP, TCP
 from scapy.packet import Raw
@@ -230,3 +232,55 @@ class TestEngineOption:
         )
 
         assert rules == {"Port scan"}
+
+
+class TestCompareCommand:
+    def write_eve(self, directory: Path, run: Optional[dict] = None) -> Path:
+        # One Suricata alert on the scan (1000.5 s), with no ATT&CK metadata.
+        eve = directory / "eve.json"
+        eve.write_text(json.dumps({
+            "timestamp": "1970-01-01T00:16:40.500000+0000", "event_type": "alert",
+            "proto": "TCP", "src_ip": "172.28.0.10", "src_port": 40000,
+            "dest_ip": "172.28.0.20", "dest_port": 1005,
+            "alert": {"signature_id": 2010935, "signature": "ET SCAN Suspicious inbound",
+                      "category": "Attempted Recon", "severity": 2},
+        }) + "\n", encoding="utf-8")
+        if run is not None:
+            (directory / "run.json").write_text(json.dumps(run), encoding="utf-8")
+        return eve
+
+    def test_scores_both_tools_both_ways(self, tmp_path: Path, repo_rules_dir: Path):
+        recording = make_recording(tmp_path / "tiny")
+        eve = self.write_eve(tmp_path, {
+            "suricata_version": "8.0.8", "rules_downloaded": "2026-12-14",
+            "rules_enabled": 53737, "excluded_sids": [2200074], "home_net": "[172.28.0.20]",
+            "wall_seconds": 100.0, "suricata_elapsed_seconds": 5.0,
+        })
+        report = tmp_path / "report.md"
+
+        code = main(["compare", str(recording), "--eve", str(eve),
+                     "--rules-dir", str(repo_rules_dir), "--output", str(report)])
+
+        text = report.read_text(encoding="utf-8")
+        assert code == EXIT_OK
+        assert ("| Attacks detected | 1 of 1 | 1 of 1 | 0 of 1 | 1 of 1 |") in text
+        assert "version 8.0.8" in text and "53,737 enabled" in text
+        assert "| Suricata | 5.0 s | 4 packets/s | 100.0 s |" in text
+
+    def test_runs_without_run_json(self, tmp_path: Path, repo_rules_dir: Path):
+        recording = make_recording(tmp_path / "tiny")
+        report = tmp_path / "report.md"
+
+        code = main(["compare", str(recording), "--eve", str(self.write_eve(tmp_path)),
+                     "--rules-dir", str(repo_rules_dir), "--output", str(report)])
+
+        assert code == EXIT_OK
+        assert "no run.json found" in report.read_text(encoding="utf-8")
+
+    def test_unreadable_eve_is_an_input_error(self, tmp_path: Path, capsys):
+        recording = make_recording(tmp_path / "tiny")
+
+        code = main(["compare", str(recording), "--eve", str(tmp_path / "missing.json")])
+
+        assert code == EXIT_INPUT_ERROR
+        assert "missing.json" in capsys.readouterr().err
