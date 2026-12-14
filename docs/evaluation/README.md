@@ -83,3 +83,29 @@ python -m app.cli check-detections --write    # record an improvement as the new
 ```
 
 The check exits with code 3 in two cases: an attack the baseline detects is no longer detected, or a recording raises more false positives. It names the attack or recording. A newly detected attack doesn't make up for a lost one, because the check compares attacks by name, not by count. Improvements never fail the check, but it asks for them to be recorded with `--write`, so the baseline only ever moves forward on purpose. CI runs it on every change.
+
+## In the dashboard
+
+The **Evaluation** page shows these results inside the product. It compares two things on every committed recording:
+
+- **The original rules:** the rule files SentryWatch started from, run as they were. They live in [original-rules/](original-rules/README.md), and reproduce the original development result exactly.
+- **The current engine.**
+
+Its data is `backend/app/evaluation/results.json`:
+
+```bash
+cd backend
+python -m app.cli evaluation-summary            # regenerate after changing rules or recordings
+python -m app.cli evaluation-summary --check    # fail if the committed file is out of date (CI runs this)
+```
+
+Across the 30 attacks:
+
+| | Original rules | Current engine |
+|---|---|---|
+| Attacks detected | 22 | 25 |
+| Alerts that point at a real attack | 21 of 261 (8%) | 22 of 24 (92%) |
+| False alarms | 240 | 2 |
+
+The original rules count a few more scans and password-guessing runs as detected, because they alert on every ping and every packet to an SSH or FTP port, and so overlap some attacks by chance. The page says so next to the numbers.
+

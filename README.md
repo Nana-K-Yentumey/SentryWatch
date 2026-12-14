@@ -72,6 +72,7 @@ Missed it, or recreated the containers? Set a new one with `docker compose -f co
 What the demo does:
 
 - **Loads the recordings:** the five lab recordings go into a new database at first start (24 alerts), each alert dated when its traffic was recorded.
+- **Shows the measured results:** the **Evaluation** page compares the original rules with the current engine on those recordings.
 - **Nothing live:** it captures no live traffic and never blocks anything.
 - **Locked down:**
   - Only the dashboard is published, and only on this machine (`127.0.0.1:8080`). nginx forwards its API calls to the backend, which has no port of its own.
@@ -327,6 +328,8 @@ ids-project/
 | **Alerts**       | `/alerts`     | Paginated alert table with severity/status/source IP filters, inline status change, and delete                         |
 | **Alert Detail** | `/alerts/:id` | Full alert details, payload snippet, connection info, signature info, status change                                    |
 | **Signatures**   | `/signatures` | Signature CRUD table with enable/disable toggle, edit modal, create modal, category/severity filters                   |
+| **Firewall**     | `/firewall`   | Blocked addresses, manual block and unblock, and when automatic blocks expire                                          |
+| **Evaluation**   | `/evaluation` | Measured results on the lab recordings: original rules against the current engine, by ATT&CK technique, by recording and false alarms by rule |
 | **System**       | `/system`     | Detection engine start/stop, reload signatures, network info, config display, alert cleanup, backend URL configuration |
 
 The UI polls the backend at configurable intervals (dashboards polls every 4–5s). Polling pauses automatically when the browser tab is hidden.
