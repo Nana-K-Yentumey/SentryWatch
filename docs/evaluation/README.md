@@ -71,3 +71,15 @@ Reports: `sqli-first-revision*.md` and `sqli-second-revision*.md` in this folder
   - **SSH password guessing:** Hydra tried several passwords per connection, so it opened 9 connections in 51 s on the development recording, one under the threshold. This blind spot was documented before testing, and the threshold was not lowered to fit the result.
   - **Slow scans** (one port every 3–6 s): below the rate threshold, as documented.
   - **Web attacks** (XSS, command injection, web-form brute force): URL-encoded payloads defeat the content rules, and no detector counts web logins. These are content-rule problems, not behaviour ones.
+
+## Regression check
+
+[`regression-baseline.json`](regression-baseline.json) records, for each committed recording, which attacks the engine detects and how many false-positive alerts it raises. To compare a change with it:
+
+```bash
+cd backend
+python -m app.cli check-detections            # every recording in lab/captures
+python -m app.cli check-detections --write    # record an improvement as the new baseline
+```
+
+The check exits with code 3 in two cases: an attack the baseline detects is no longer detected, or a recording raises more false positives. It names the attack or recording. A newly detected attack doesn't make up for a lost one, because the check compares attacks by name, not by count. Improvements never fail the check, but it asks for them to be recorded with `--write`, so the baseline only ever moves forward on purpose. CI runs it on every change.

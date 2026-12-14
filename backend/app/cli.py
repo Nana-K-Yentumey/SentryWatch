@@ -7,6 +7,7 @@ Usage:
     python -m app.cli evaluate RECORDING_DIR [--engine v1|v2] [--rules-dir DIR]
                                              [--output FILE]
     python -m app.cli compare RECORDING_DIR --eve EVE.json [--output FILE]
+    python -m app.cli check-detections [RECORDING_DIR ...] [--write]
     python -m app.cli set-password USERNAME [--password-stdin]
 
 replay runs a recorded capture through the detection rules and writes one
@@ -16,6 +17,10 @@ A summary goes to stderr.
 evaluate replays a labelled recording from lab/run_lab.py, scores the
 alerts against its attack episodes and writes a Markdown report to FILE
 or stdout.
+
+check-detections replays the lab recordings and fails (exit code 3) if
+any attack the committed baseline detects is missed, or false positives
+rise; --write records the run as the new baseline.
 
 compare scores SentryWatch and Suricata side by side on a recording (see
 docs/COMPARISON.md). set-password sets a dashboard user's password in the
@@ -30,6 +35,7 @@ Exit codes:
     1  the capture, recording or rules could not be read, the output not
        written, or the password not set
     2  invalid command-line arguments
+    3  check-detections found detection worse than the baseline
 """
 
 import argparse
@@ -59,6 +65,13 @@ from app.evaluation.alerts import group_into_alerts
 from app.evaluation.comparison import ComparisonInput, ToolRun, render_comparison
 from app.evaluation.eve import EveError, read_eve_alerts
 from app.evaluation.recording import RecordingError, load_recording
+from app.evaluation.regression import (
+    BaselineError,
+    RecordingResult,
+    compare,
+    load_baseline,
+    save_baseline,
+)
 from app.evaluation.report import ResponseSummary, RunInfo, render_report
 from app.evaluation.requests import RequestTally
 from app.evaluation.response_sim import ResponseSimulation
@@ -67,6 +80,11 @@ from app.response.policy import SEVERITY_ORDER, ResponsePolicy, ResponseSettings
 
 EXIT_OK = 0
 EXIT_INPUT_ERROR = 1
+EXIT_REGRESSION = 3
+
+_REPOSITORY = Path(__file__).resolve().parents[2]
+DEFAULT_CAPTURES_DIR = _REPOSITORY / "lab" / "captures"
+DEFAULT_BASELINE = _REPOSITORY / "docs" / "evaluation" / "regression-baseline.json"
 
 ENGINES = {
     "v1": "content rules (per-packet signature matching)",
@@ -136,6 +154,34 @@ def _build_parser() -> argparse.ArgumentParser:
         help="directory holding default.json and custom.json (default: %(default)s)",
     )
     compare.add_argument("--output", type=Path, help="write the Markdown report to this file")
+
+    check = commands.add_parser(
+        "check-detections",
+        help="Fail if detection got worse on the lab recordings than the baseline.",
+    )
+    check.add_argument(
+        "recordings",
+        type=Path,
+        nargs="*",
+        help="directories written by lab/run_lab.py (default: every committed recording)",
+    )
+    check.add_argument(
+        "--baseline",
+        type=Path,
+        default=DEFAULT_BASELINE,
+        help="committed baseline results (default: %(default)s)",
+    )
+    check.add_argument(
+        "--rules-dir",
+        type=Path,
+        default=settings.SIGNATURES_DIR,
+        help="directory holding default.json and custom.json (default: %(default)s)",
+    )
+    check.add_argument(
+        "--write",
+        action="store_true",
+        help="write this run's results as the new baseline instead of checking",
+    )
 
     set_password = commands.add_parser(
         "set-password", help="Set a dashboard user's password, e.g. the admin's."
@@ -375,6 +421,66 @@ def _describe_suricata_run(run: dict) -> str:
     )
 
 
+def _run_check_detections(
+    recordings: list[Path], baseline_path: Path, rules_dir: Path, write: bool
+) -> int:
+    """Replay recordings and compare detection with the committed baseline."""
+    checking_all = not recordings
+    if checking_all:
+        recordings = sorted(p.parent for p in DEFAULT_CAPTURES_DIR.glob("*/labels.csv"))
+    results: dict[str, RecordingResult] = {}
+    for recording_dir in recordings:
+        try:
+            results[recording_dir.resolve().name] = _measure(recording_dir, rules_dir)
+        except (RecordingError, Scapy_Exception, ValueError) as e:
+            print(f"error: {recording_dir}: {e}", file=sys.stderr)
+            return EXIT_INPUT_ERROR
+
+    for name, result in results.items():
+        print(
+            f"{name}: {len(result.detected)} of {result.episodes} attacks detected, "
+            f"{result.false_positives} false positives",
+            file=sys.stderr,
+        )
+    if write:
+        save_baseline(baseline_path, results)
+        print(f"Wrote {baseline_path}", file=sys.stderr)
+        return EXIT_OK
+
+    try:
+        baseline = load_baseline(baseline_path)
+    except BaselineError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return EXIT_INPUT_ERROR
+    if not checking_all:
+        # Recordings named on the command line are compared on their own.
+        baseline = {name: baseline[name] for name in results if name in baseline}
+    outcome = compare(baseline, results)
+    for line in outcome.improvements:
+        print(f"better: {line}", file=sys.stderr)
+    for line in outcome.regressions:
+        print(f"WORSE: {line}", file=sys.stderr)
+    if outcome.improvements and not outcome.regressions:
+        print("Detection improved; record it with --write.", file=sys.stderr)
+    return EXIT_REGRESSION if outcome.regressions else EXIT_OK
+
+
+def _measure(recording_dir: Path, rules_dir: Path) -> RecordingResult:
+    """Run engine v2 on a recording and score it, as evaluate does."""
+    recording = load_recording(recording_dir)
+    detector, _, _ = _build_engine(DEFAULT_ENGINE, rules_dir)
+    if detector is None:
+        raise ValueError(f"no enabled rules found in {rules_dir}")
+    detections: list[Detection] = []
+    replay_pcap(recording.capture_path, detector, detections.append)
+    result = score(group_into_alerts(detections), list(recording.episodes), recording.host_roles)
+    return RecordingResult(
+        episodes=len(result.episodes),
+        detected=tuple(sorted(r.episode.name for r in result.episodes if r.detected)),
+        false_positives=len(result.alerts) - result.true_positive_alerts,
+    )
+
+
 def _run_set_password(username: str, from_stdin: bool) -> int:
     """Set a user's password in the database named by DATABASE_URL."""
     from sqlalchemy.exc import SQLAlchemyError
@@ -441,6 +547,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     _show_only_warning_logs()
     if args.command == "replay":
         return _run_replay(args.capture, args.rules_dir, args.output, args.engine)
+    if args.command == "check-detections":
+        return _run_check_detections(args.recordings, args.baseline, args.rules_dir, args.write)
     if args.command == "set-password":
         return _run_set_password(args.username, args.password_stdin)
     if args.command == "compare":
