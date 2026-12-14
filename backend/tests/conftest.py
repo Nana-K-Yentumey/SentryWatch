@@ -108,7 +108,7 @@ class MockDetectionEngine:
             "signatures_loaded": 0,
             "packets_processed": 0,
             "alerts_generated": 0,
-            "packets_dropped_blocked": 0,
+            "packets_from_blocked_sources": 0,
             "packets_dropped_queue_full": 0,
             "connections_tracked": 0,
             "connection_evictions": 0,
