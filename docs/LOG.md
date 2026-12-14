@@ -191,3 +191,9 @@ These three weaknesses were known from the first audit. They were kept out of th
   - **Docker smoke test:** the plan's smoke test of the Docker demo waits for the packaging work, because there are no images yet.
   - **Dependency updates:** automated update PRs (Dependabot) were left out for now.
 
+## 2026-12-14 — Recordings in the dashboard
+
+- **Capture time first:** alerts were stamped, and grouped within 60 s, by the clock at the moment the engine handled a packet. Live, that is the capture time; for a replay it would put every alert at the replay time and group packets hours apart. Alerts now use the packet's capture time, which is what the evaluation already assumed.
+- **`load-capture`:** feeds a recording to the live engine, so the dashboard shows exactly the alerts live capture would have raised. The engine it uses never blocks, and doesn't drop packets by the replaying machine's own addresses. The development recording loads as 9 alerts, matching its evaluation report. Checked in the dashboard: the alerts appear under 12 December, when the traffic was recorded.
+- **Found while checking:** the API sent alert, rule and user times without a timezone, so browsers outside UTC would have shown them shifted by their offset. It went unnoticed because this machine runs on UTC. All response times are now marked as UTC.
+
