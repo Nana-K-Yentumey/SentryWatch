@@ -84,10 +84,10 @@ class DetectionEngine:
         # (source machine) is relevant for detection.
         self._local_ips: set[str] = get_local_ips()
 
-        # In-memory blocked-IP set. Kept in sync with the blocked_ips
-        # table so the capture thread can drop offending packets without
-        # touching the database on every packet.  Guarded by
-        # _blocked_lock; _reload_blocked_ips swaps in a fresh copy.
+        # In-memory blocked-IP set, kept in sync with the blocked_ips table
+        # so the engine can tell a source is already blocked without a
+        # database query per packet. Blocked sources are still inspected.
+        # Guarded by _blocked_lock; reload_blocked_ips swaps in a fresh copy.
         self._blocked_ips: set[str] = set()
         self._blocked_lock = threading.Lock()
 
@@ -212,26 +212,11 @@ class DetectionEngine:
             list: Content rule matches. Behaviour detections are stored as
             alerts but not returned.
         """
-        # Drop packets from blocked sources before they enter the matching
-        # pipeline. The in-memory set is the fast path; the authoritative
-        # check is an indexed SELECT against blocked_ips, ensuring correctness
-        # even when the in-memory set is stale (e.g. in the few-millisecond
-        # window between a manual block firing the UFW rule and the route
-        # handler calling reload_blocked_ips()).
+        # Blocked sources are inspected like any other. A firewall block
+        # doesn't stop the sensor capturing their packets, and ignoring them
+        # would only hide what a blocked attacker keeps trying.
         if self.is_ip_blocked(captured.source_ip):
-            self._stats.packets_dropped_blocked += 1
-            return []
-        if self._is_blocked_in_db(db, captured.source_ip):
-            # Refresh the in-memory set so subsequent packets from this IP
-            # take the fast path instead of re-hitting the DB.
-            try:
-                self.load_blocked_ips(db)
-            except Exception as e:
-                ids_logger.warning(
-                    f"In-memory blocked set refresh failed after DB hit: {e}"
-                )
-            self._stats.packets_dropped_blocked += 1
-            return []
+            self._stats.packets_from_blocked_sources += 1
 
         parsed = self.parser.parse(captured)
 
@@ -279,31 +264,6 @@ class DetectionEngine:
 
         return matches
 
-    def _is_blocked_in_db(self, db: Session, ip: Optional[str]) -> bool:
-        """
-        Authoritative check against the blocked_ips table.
-
-        Used as a fallback when the in-memory set misses so that the
-        "IDS will not process packets from blocked IPs" guarantee holds
-        even during the reload race window. Hits a unique indexed column,
-        so this is a fast point lookup.
-        """
-        if not ip:
-            return False
-        try:
-            return (
-                db.query(BlockedIP)
-                .filter(BlockedIP.ip_address == ip)
-                .first()
-                is not None
-            )
-        except Exception as e:
-            # If the DB is unreachable we fail open (allow the packet),
-            # matching the original behavior — a downed DB should not turn
-            # the IDS into an open door for the wider network.
-            ids_logger.error(f"Blocked-IP DB check failed for {ip}: {e}")
-            return False
-
     def _auto_block_ip(self, db: Session, ip: str, reason: str) -> None:
         """Block an IP via ufw and record in database if not already blocked."""
         from app.services import firewall as fw
@@ -342,23 +302,11 @@ class DetectionEngine:
         """
         Sniffer callback – push packet onto the bounded queue.
 
-        This is a *fast-path* drop for packets whose source IP is already in
-        the in-memory blocked set. It is not authoritative — the final,
-        DB-backed check happens in process_packet() so the guarantee holds
-        even during the reload race window (a few packets may slip past
-        this in-memory filter before reload_blocked_ips() runs, but they
-        will be rejected in the writer thread before matching/alerting).
-
         If the queue is full the packet is dropped and counted, because a
         dropped packet is traffic the IDS never inspected. A warning is
         logged once per burst of drops to avoid log spam.
         """
         if not self.is_running:
-            return
-
-        # Fast path: in-memory check, no DB round-trip.
-        if self.is_ip_blocked(captured.source_ip):
-            self._stats.packets_dropped_blocked += 1
             return
 
         try:
@@ -540,7 +488,7 @@ class DetectionEngine:
             "signatures_loaded": sig_count,
             "packets_processed": self._stats.packets_processed,
             "alerts_generated": self._stats.alerts_generated,
-            "packets_dropped_blocked": self._stats.packets_dropped_blocked,
+            "packets_from_blocked_sources": self._stats.packets_from_blocked_sources,
             "packets_dropped_local": self._stats.packets_dropped_local,
             "packets_dropped_queue_full": self._stats.packets_dropped_queue_full,
             "blocked_ips": len(self._blocked_ips),
@@ -570,7 +518,7 @@ class DetectionStats:
     def __init__(self):
         self.packets_processed: int = 0
         self.alerts_generated: int = 0
-        self.packets_dropped_blocked: int = 0
+        self.packets_from_blocked_sources: int = 0
         self.packets_dropped_local: int = 0
         self.packets_dropped_queue_full: int = 0
         self.start_time: Optional[datetime] = None
@@ -586,7 +534,7 @@ class DetectionStats:
         """Reset all statistics."""
         self.packets_processed = 0
         self.alerts_generated = 0
-        self.packets_dropped_blocked = 0
+        self.packets_from_blocked_sources = 0
         self.packets_dropped_local = 0
         self.packets_dropped_queue_full = 0
         self.start_time = None
