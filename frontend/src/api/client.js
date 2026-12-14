@@ -1,4 +1,6 @@
-const DEFAULT_BASE_URL = 'http://localhost:8000';
+// The API's address. Builds served next to the API (the Docker image) set
+// VITE_API_BASE_URL to "" so requests go to the page's own address.
+const DEFAULT_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000';
 const TOKEN_KEY = 'ids_auth_token';
 
 function getBaseUrl() {
@@ -35,7 +37,8 @@ class ApiError extends Error {
 
 async function request(path, { method = 'GET', params, body } = {}) {
   const base = getBaseUrl().replace(/\/$/, '');
-  const url = new URL(`${base}${path}`);
+  // An empty base means the page's own address.
+  const url = new URL(`${base}${path}`, window.location.origin);
 
   if (params) {
     Object.entries(params).forEach(([key, value]) => {
