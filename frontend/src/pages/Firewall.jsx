@@ -100,6 +100,7 @@ export default function Firewall() {
                   <th>Reason</th>
                   <th>Alerts</th>
                   <th>Blocked</th>
+                  <th>Expires</th>
                   <th></th>
                 </tr>
               </thead>
@@ -111,6 +112,12 @@ export default function Firewall() {
                     <td className="mono cell-muted">{entry.alert_count}</td>
                     <td className="cell-muted" title={formatTimestamp(entry.blocked_at)}>
                       {formatRelativeTime(entry.blocked_at)}
+                    </td>
+                    <td
+                      className="cell-muted"
+                      title={entry.expires_at ? 'Automatic blocks expire' : 'Manual blocks stay until removed'}
+                    >
+                      {entry.expires_at ? formatTimestamp(entry.expires_at) : 'Never (manual)'}
                     </td>
                     <td>
                       <button
