@@ -26,10 +26,18 @@ def request(query: str, encode: bool = True, path: str = "/search") -> ParsedPac
     """A GET request to port 8080 whose query string is sent URL-encoded."""
     query = quote(query, safe="=&") if encode else query
     return ParsedPacket(
-        timestamp=0.0, protocol="TCP", source_ip="10.0.0.1", source_port=40000,
-        dest_ip="10.0.0.2", dest_port=8080,
+        timestamp=0.0,
+        protocol="TCP",
+        source_ip="10.0.0.1",
+        source_port=40000,
+        dest_ip="10.0.0.2",
+        dest_port=8080,
         payload_text=f"GET {path}?{query} HTTP/1.1\r\nHost: shop\r\n\r\n",
-        payload_hex="", payload_size=0, flags="PA", icmp_type=None, icmp_code=None,
+        payload_hex="",
+        payload_size=0,
+        flags="PA",
+        icmp_type=None,
+        icmp_code=None,
         raw_hex="",
     )
 

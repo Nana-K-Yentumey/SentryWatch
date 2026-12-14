@@ -6,14 +6,15 @@ Handles database creation, table setup, and initial data seeding.
 
 import sys
 from pathlib import Path
+
 from sqlalchemy import inspect
 from sqlalchemy.orm import Session
 
-from app.database.base import Base
-from app.database.session import engine, SessionLocal
-from app.core.logging import ids_logger
 from app.core.config import settings
+from app.core.logging import ids_logger
+from app.database.base import Base
 from app.database.migrations import upgrade_database
+from app.database.session import SessionLocal, engine
 
 
 def create_tables() -> None:
@@ -24,7 +25,7 @@ def create_tables() -> None:
     it only creates tables that don't exist.
     """
     # Import all models to register them with Base
-    from app.models import signature, alert, packet, user, blocked_ip  # noqa: F401
+    from app.models import alert, blocked_ip, packet, signature, user  # noqa: F401
 
     ids_logger.info("Creating database tables...")
     Base.metadata.create_all(bind=engine)
@@ -148,12 +149,13 @@ def seed_default_signatures() -> int:
     Returns:
         int: Number of signatures loaded
     """
+    import json
+
     from app.models.signature import Signature
     from app.services.signature_files import (
         SIGNATURE_FILE_NAMES,
         create_signature_from_dict,
     )
-    import json
 
     db = SessionLocal()
     try:
@@ -170,7 +172,7 @@ def seed_default_signatures() -> int:
             if not filepath.exists():
                 continue
 
-            with open(filepath, "r") as f:
+            with open(filepath) as f:
                 data = json.load(f)
 
             for sig_data in data.get("signatures", []):
@@ -262,7 +264,7 @@ def reset_database() -> None:
 
     WARNING: This will delete all data! Use with caution.
     """
-    from app.models import signature, alert, packet, user, blocked_ip  # noqa: F401
+    from app.models import alert, blocked_ip, packet, signature, user  # noqa: F401
 
     ids_logger.warning("Resetting database - all data will be deleted!")
     Base.metadata.drop_all(bind=engine)

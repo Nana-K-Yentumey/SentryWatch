@@ -31,7 +31,7 @@ def load_signatures_from_file(filepath: Path) -> list:
         return []
 
     try:
-        with open(filepath, "r") as f:
+        with open(filepath) as f:
             data = json.load(f)
 
         signatures = data.get("signatures", [])
@@ -75,18 +75,14 @@ def create_signature_from_dict(data: dict) -> Signature:
     return Signature(
         name=data["name"],
         description=data.get("description"),
-        protocol=protocol_map.get(
-            data.get("protocol", "any").lower(), ProtocolType.ANY
-        ),
+        protocol=protocol_map.get(data.get("protocol", "any").lower(), ProtocolType.ANY),
         source_ip=data.get("source_ip"),
         source_port=data.get("source_port"),
         dest_ip=data.get("dest_ip"),
         dest_port=data.get("dest_port"),
         tcp_flags=data.get("tcp_flags"),
         pattern=data.get("pattern"),
-        severity=severity_map.get(
-            data.get("severity", "medium").lower(), SeverityLevel.MEDIUM
-        ),
+        severity=severity_map.get(data.get("severity", "medium").lower(), SeverityLevel.MEDIUM),
         enabled=data.get("enabled", True),
         category=data.get("category"),
         reference=data.get("reference"),

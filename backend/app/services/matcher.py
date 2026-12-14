@@ -5,16 +5,15 @@ Core matching logic that compares parsed packets against signatures.
 Handles IP matching, port matching, protocol matching, and payload pattern matching.
 """
 
-from typing import Optional, List
 from dataclasses import dataclass
+from typing import List, Optional
 
+from app.core.logging import ids_logger
 from app.models.signature import Signature
 from app.services.http_request import APPLIES_TO_HTTP_REQUEST, request_text_for_rules
 from app.services.parser import ParsedPacket
 from app.utils.ip_utils import ip_matches_pattern
 from app.utils.regex_utils import pattern_matches
-from app.core.enums import ProtocolType
-from app.core.logging import ids_logger
 
 # Congestion-notification flags (ECE, CWR), ignored when matching TCP flags.
 ECN_FLAGS = frozenset("EC")
@@ -48,9 +47,7 @@ class SignatureMatcher:
         """Initialize the signature matcher."""
         ids_logger.debug("SignatureMatcher initialized")
 
-    def match_packet(
-        self, packet: ParsedPacket, signatures: List[Signature]
-    ) -> List[MatchResult]:
+    def match_packet(self, packet: ParsedPacket, signatures: List[Signature]) -> List[MatchResult]:
         """
         Match a packet against all provided signatures.
 
@@ -77,8 +74,7 @@ class SignatureMatcher:
             if result.matched:
                 matches.append(result)
                 ids_logger.debug(
-                    f"Packet matched signature: {sig.name} "
-                    f"({packet.source_ip} -> {packet.dest_ip})"
+                    f"Packet matched signature: {sig.name} ({packet.source_ip} -> {packet.dest_ip})"
                 )
 
         return matches
@@ -144,9 +140,7 @@ class SignatureMatcher:
             match_details["tcp_flags"] = True
 
         # All checks passed - we have a match!
-        return MatchResult(
-            matched=True, signature=signature, match_details=match_details
-        )
+        return MatchResult(matched=True, signature=signature, match_details=match_details)
 
     def _match_protocol(self, packet_protocol: str, signature_protocol: str) -> bool:
         """
@@ -165,9 +159,7 @@ class SignatureMatcher:
 
         return packet_protocol.lower() == signature_protocol.lower()
 
-    def _match_port(
-        self, packet_port: Optional[int], signature_port: Optional[str]
-    ) -> bool:
+    def _match_port(self, packet_port: Optional[int], signature_port: Optional[str]) -> bool:
         """
         Check if packet port matches signature port specification.
 
@@ -228,9 +220,7 @@ class SignatureMatcher:
         # Use regex utility for pattern matching
         return pattern_matches(pattern, payload, case_sensitive=False)
 
-    def _match_tcp_flags(
-        self, packet_flags: Optional[str], signature_flags: str
-    ) -> bool:
+    def _match_tcp_flags(self, packet_flags: Optional[str], signature_flags: str) -> bool:
         """
         Check if packet TCP flags match a signature's flags setting.
 
@@ -262,9 +252,7 @@ class SignatureMatcher:
             return required <= present
         return present == required
 
-    def test_signature(
-        self, signature: Signature, test_packets: List[ParsedPacket]
-    ) -> dict:
+    def test_signature(self, signature: Signature, test_packets: List[ParsedPacket]) -> dict:
         """
         Test a signature against sample packets.
 

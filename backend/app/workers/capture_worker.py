@@ -5,15 +5,15 @@ Provides a standalone worker that can run packet capture
 in a separate process or as a background task.
 """
 
-import time
 import signal
 import sys
+import time
 from typing import Optional
 
-from app.services.detector import DetectionEngine
-from app.database.init_db import init_database
 from app.core.config import settings
 from app.core.logging import ids_logger
+from app.database.init_db import init_database
+from app.services.detector import DetectionEngine
 
 
 class CaptureWorker:

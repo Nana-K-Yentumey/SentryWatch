@@ -40,7 +40,10 @@ class TestRenderReport:
         report = make_report()
 
         assert report.startswith("# Detection evaluation: baseline\n")
-        assert "Generated 2026-12-12 09:30 UTC. Engine: content rules, 15 enabled content rules." in report
+        assert (
+            "Generated 2026-12-12 09:30 UTC. Engine: content rules, 15 enabled content rules."
+            in report
+        )
 
     def test_summary_shows_recall_precision_and_throughput(self):
         report = make_report()
@@ -81,7 +84,9 @@ class TestRequestsCaught:
         ]
         result = score([], episodes, {ATTACKER: "attacker"}, requests)
         info = RunInfo(
-            recording_name="web", engine="content rules", rule_count=6,
+            recording_name="web",
+            engine="content rules",
+            rule_count=6,
             replay=ReplaySummary(packets_read=10, packets_inspected=10, detections=2),
             replay_seconds=1.0,
         )
@@ -95,9 +100,12 @@ class TestRequestsCaught:
 class TestResponseSection:
     def info(self, response):
         return RunInfo(
-            recording_name="r", engine="v2", rule_count=6,
+            recording_name="r",
+            engine="v2",
+            rule_count=6,
             replay=ReplaySummary(packets_read=1, packets_inspected=1, detections=1),
-            replay_seconds=1.0, response=response,
+            replay_seconds=1.0,
+            response=response,
         )
 
     def test_lists_blocks_and_counts_innocent_hosts(self):
@@ -105,14 +113,17 @@ class TestResponseSection:
         from app.evaluation.response_sim import SimulatedBlock
 
         response = ResponseSummary(
-            blocks=[SimulatedBlock(ATTACKER, 3600.0, "Brute force"),
-                    SimulatedBlock(BENIGN, 3700.0, "SQL Injection Attempt")],
+            blocks=[
+                SimulatedBlock(ATTACKER, 3600.0, "Brute force"),
+                SimulatedBlock(BENIGN, 3700.0, "SQL Injection Attempt"),
+            ],
             decisions={"BLOCK": 2, "NOT_ESTABLISHED": 5},
             host_roles={ATTACKER: "attacker", BENIGN: "benign"},
         )
 
-        report = render_report(score([], [], {}), self.info(response),
-                               datetime(2026, 12, 14, tzinfo=timezone.utc))
+        report = render_report(
+            score([], [], {}), self.info(response), datetime(2026, 12, 14, tzinfo=timezone.utc)
+        )
 
         assert "**Hosts other than the attacker that would be blocked: 1**" in report
         assert f"| {ATTACKER} | attacker | 01:00:00 | Brute force |" in report
@@ -123,14 +134,16 @@ class TestResponseSection:
 
         response = ResponseSummary(blocks=[], decisions={}, host_roles={}, min_severity="low")
 
-        report = render_report(score([], [], {}), self.info(response),
-                               datetime(2026, 12, 14, tzinfo=timezone.utc))
+        report = render_report(
+            score([], [], {}), self.info(response), datetime(2026, 12, 14, tzinfo=timezone.utc)
+        )
 
         assert "with minimum severity low and established connections only" in report
         assert "No address would be blocked." in report
 
     def test_section_is_left_out_without_a_simulation(self):
-        report = render_report(score([], [], {}), self.info(None),
-                               datetime(2026, 12, 14, tzinfo=timezone.utc))
+        report = render_report(
+            score([], [], {}), self.info(None), datetime(2026, 12, 14, tzinfo=timezone.utc)
+        )
 
         assert "## Response simulation" not in report

@@ -47,18 +47,15 @@ class TestContentRuleDetector:
         parsed = parse(packet)
         signatures = load_enabled_signatures(repo_rules_dir)
 
-        expected = [
-            m.signature.name for m in SignatureMatcher().match_packet(parsed, signatures)
-        ]
+        expected = [m.signature.name for m in SignatureMatcher().match_packet(parsed, signatures)]
         actual = [d.rule for d in repo_detector.inspect(parsed)]
 
         assert actual == expected
 
-    def test_detection_describes_the_packet_and_rule(
-        self, repo_detector: ContentRuleDetector
-    ):
+    def test_detection_describes_the_packet_and_rule(self, repo_detector: ContentRuleDetector):
         parsed = parse(
-            IP(src=ATTACKER, dst=VICTIM) / TCP(sport=40000, dport=8080, flags="PA")
+            IP(src=ATTACKER, dst=VICTIM)
+            / TCP(sport=40000, dport=8080, flags="PA")
             / Raw(b"GET /files?f=../../etc/passwd HTTP/1.1\r\n"),
             timestamp=1234.5,
         )
@@ -80,11 +77,11 @@ class TestContentRuleDetector:
 
         assert ContentRuleDetector([]).inspect(parsed) == []
 
-    def test_detection_serialises_to_plain_types(
-        self, repo_detector: ContentRuleDetector
-    ):
+    def test_detection_serialises_to_plain_types(self, repo_detector: ContentRuleDetector):
         parsed = parse(
-            IP(src=ATTACKER, dst=VICTIM) / TCP(sport=40000, dport=8080, flags="PA") / Raw(b"GET /files?f=../../etc/passwd HTTP/1.1\r\n")
+            IP(src=ATTACKER, dst=VICTIM)
+            / TCP(sport=40000, dport=8080, flags="PA")
+            / Raw(b"GET /files?f=../../etc/passwd HTTP/1.1\r\n")
         )
 
         record = repo_detector.inspect(parsed)[0].to_dict()
@@ -115,6 +112,8 @@ class TestDeclaredTechniques:
             / Raw(b"GET /x?f=../../etc/passwd HTTP/1.1\r\n")
         )
 
-        traversal = next(d for d in repo_detector.inspect(packet) if d.rule == "Directory Traversal Attempt")
+        traversal = next(
+            d for d in repo_detector.inspect(packet) if d.rule == "Directory Traversal Attempt"
+        )
 
         assert traversal.attck_ids == ("T1190",)

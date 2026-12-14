@@ -39,9 +39,7 @@ def make_captured() -> CapturedPacket:
 
 
 class TestQueueFullDrops:
-    def test_packets_beyond_capacity_are_counted(
-        self, running_detector: DetectionEngine
-    ):
+    def test_packets_beyond_capacity_are_counted(self, running_detector: DetectionEngine):
         for _ in range(4):
             running_detector._on_packet_captured(make_captured())
 

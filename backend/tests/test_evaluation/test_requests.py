@@ -7,9 +7,19 @@ from app.services.parser import ParsedPacket
 
 def packet(text: str, t: float = 1.0) -> ParsedPacket:
     return ParsedPacket(
-        timestamp=t, protocol="TCP", source_ip="10.0.0.1", source_port=40000,
-        dest_ip="10.0.0.2", dest_port=8080, payload_text=text, payload_hex="",
-        payload_size=0, flags="PA", icmp_type=None, icmp_code=None, raw_hex="",
+        timestamp=t,
+        protocol="TCP",
+        source_ip="10.0.0.1",
+        source_port=40000,
+        dest_ip="10.0.0.2",
+        dest_port=8080,
+        payload_text=text,
+        payload_hex="",
+        payload_size=0,
+        flags="PA",
+        icmp_type=None,
+        icmp_code=None,
+        raw_hex="",
     )
 
 
@@ -23,9 +33,17 @@ class FixedDetector:
 
 def detection(*attck: str) -> Detection:
     return Detection(
-        timestamp=1.0, detector="content_rule", rule="R", category=None, severity="high",
-        protocol="TCP", src_ip="10.0.0.1", src_port=40000, dest_ip="10.0.0.2",
-        dest_port=8080, attck_ids=attck,
+        timestamp=1.0,
+        detector="content_rule",
+        rule="R",
+        category=None,
+        severity="high",
+        protocol="TCP",
+        src_ip="10.0.0.1",
+        src_port=40000,
+        dest_ip="10.0.0.2",
+        dest_port=8080,
+        attck_ids=attck,
     )
 
 

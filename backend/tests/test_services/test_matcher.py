@@ -1,7 +1,7 @@
+from app.core.enums import ProtocolType, SeverityLevel
+from app.models.signature import Signature
 from app.services.matcher import SignatureMatcher
 from app.services.parser import ParsedPacket
-from app.models.signature import Signature
-from app.core.enums import SeverityLevel, ProtocolType
 
 
 def make_sig(**kwargs) -> Signature:
@@ -253,8 +253,9 @@ class TestMatchPacket:
 
 class TestHttpRequestRules:
     def sig(self, pattern):
-        return make_sig(protocol=ProtocolType.TCP, dest_port="8080", pattern=pattern,
-                        applies_to="http_request")
+        return make_sig(
+            protocol=ProtocolType.TCP, dest_port="8080", pattern=pattern, applies_to="http_request"
+        )
 
     def request(self, text, dest_port=8080):
         return make_packet(protocol="TCP", dest_port=dest_port, payload_text=text)
@@ -284,8 +285,9 @@ class TestHttpRequestRules:
 
 class TestArpPackets:
     def test_any_protocol_rule_does_not_match_arp(self):
-        arp = make_packet(protocol="ARP", source_port=None, dest_port=None,
-                          payload_text=None, arp_op=1)
+        arp = make_packet(
+            protocol="ARP", source_port=None, dest_port=None, payload_text=None, arp_op=1
+        )
 
         assert SignatureMatcher().match_packet(arp, [make_sig()]) == []
 

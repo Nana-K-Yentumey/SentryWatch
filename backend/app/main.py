@@ -13,15 +13,16 @@ Note: Packet capture requires root privileges or CAP_NET_RAW capability.
 """
 
 from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.deps import init_detection_engine
 from app.api.router import api_router
 from app.core.config import settings
 from app.core.logging import ids_logger
 from app.core.startup_checks import InsecureSettingsError, check_settings, cors_origins
 from app.database.init_db import init_database
-from app.api.deps import init_detection_engine
 
 
 @asynccontextmanager
@@ -79,21 +80,21 @@ app = FastAPI(
     title=settings.APP_NAME,
     description="""
     ## Network Intrusion Detection System (IDS) Backend
-    
+
     A signature-based IDS for small-scale business networks.
-    
+
     ### Features:
     - **Packet Capture**: Sniff network traffic using Scapy
     - **Signature Matching**: Detect threats using regex and header patterns
     - **Alert Management**: View, filter, and manage security alerts
     - **REST API**: Full control via HTTP endpoints
-    
+
     ### Quick Start:
     1. Start the API server
     2. Load signatures via POST /api/v1/system/signatures/reload
     3. Start detection via POST /api/v1/system/detection/start
     4. View alerts via GET /api/v1/alerts
-    
+
     **Note**: Packet capture requires root/admin privileges.
     """,
     version=settings.APP_VERSION,

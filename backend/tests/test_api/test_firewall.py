@@ -1,4 +1,5 @@
 from unittest.mock import MagicMock
+
 import pytest
 from fastapi import status
 
@@ -16,10 +17,13 @@ def _mock_firewall_subprocess(monkeypatch: pytest.MonkeyPatch):
 
 class TestBlockIP:
     def test_block_ip_creates_record(self, client, db_session):
-        resp = client.post("/api/v1/firewall/block", json={
-            "ip_address": "10.0.0.55",
-            "reason": "test block",
-        })
+        resp = client.post(
+            "/api/v1/firewall/block",
+            json={
+                "ip_address": "10.0.0.55",
+                "reason": "test block",
+            },
+        )
         assert resp.status_code == status.HTTP_201_CREATED
         data = resp.json()
         assert data["ip_address"] == "10.0.0.55"
@@ -27,19 +31,23 @@ class TestBlockIP:
         assert data["alert_count"] == 0
         assert "blocked_at" in data
 
-        db_entry = db_session.query(BlockedIP).filter(
-            BlockedIP.ip_address == "10.0.0.55"
-        ).first()
+        db_entry = db_session.query(BlockedIP).filter(BlockedIP.ip_address == "10.0.0.55").first()
         assert db_entry is not None
         assert db_entry.reason == "test block"
 
     def test_block_duplicate_ip_returns_conflict(self, client, db_session):
-        client.post("/api/v1/firewall/block", json={
-            "ip_address": "10.0.0.56",
-        })
-        resp2 = client.post("/api/v1/firewall/block", json={
-            "ip_address": "10.0.0.56",
-        })
+        client.post(
+            "/api/v1/firewall/block",
+            json={
+                "ip_address": "10.0.0.56",
+            },
+        )
+        resp2 = client.post(
+            "/api/v1/firewall/block",
+            json={
+                "ip_address": "10.0.0.56",
+            },
+        )
         assert resp2.status_code == status.HTTP_409_CONFLICT
 
     def test_block_without_auth_returns_401(self, client):
@@ -51,27 +59,34 @@ class TestBlockIP:
         assert resp.status_code == status.HTTP_401_UNAUTHORIZED
 
     def test_block_invalid_ip_too_short(self, client):
-        resp = client.post("/api/v1/firewall/block", json={
-            "ip_address": "x",
-        })
+        resp = client.post(
+            "/api/v1/firewall/block",
+            json={
+                "ip_address": "x",
+            },
+        )
         assert resp.status_code == 422
 
-    def test_block_when_ufw_disabled_returns_503(
-        self, client, monkeypatch: pytest.MonkeyPatch
-    ):
+    def test_block_when_ufw_disabled_returns_503(self, client, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setattr("app.api.routes.firewall.settings.UFW_ENABLED", False)
-        resp = client.post("/api/v1/firewall/block", json={
-            "ip_address": "10.0.0.77",
-        })
+        resp = client.post(
+            "/api/v1/firewall/block",
+            json={
+                "ip_address": "10.0.0.77",
+            },
+        )
         assert resp.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
         assert "disabled" in resp.json()["detail"].lower()
 
 
 class TestUnblockIP:
     def test_unblock_existing_ip(self, client, db_session):
-        client.post("/api/v1/firewall/block", json={
-            "ip_address": "10.0.0.60",
-        })
+        client.post(
+            "/api/v1/firewall/block",
+            json={
+                "ip_address": "10.0.0.60",
+            },
+        )
 
         resp = client.delete("/api/v1/firewall/unblock/10.0.0.60")
         assert resp.status_code == status.HTTP_200_OK
@@ -79,9 +94,7 @@ class TestUnblockIP:
         assert data["ip_address"] == "10.0.0.60"
         assert data["status"] == "unblocked"
 
-        db_entry = db_session.query(BlockedIP).filter(
-            BlockedIP.ip_address == "10.0.0.60"
-        ).first()
+        db_entry = db_session.query(BlockedIP).filter(BlockedIP.ip_address == "10.0.0.60").first()
         assert db_entry is None
 
     def test_unblock_nonexistent_ip(self, client):
@@ -92,9 +105,7 @@ class TestUnblockIP:
         resp = client.delete("/api/v1/firewall/unblock/not-an-ip")
         assert resp.status_code == status.HTTP_400_BAD_REQUEST
 
-    def test_unblock_when_ufw_disabled_returns_503(
-        self, client, monkeypatch: pytest.MonkeyPatch
-    ):
+    def test_unblock_when_ufw_disabled_returns_503(self, client, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setattr("app.api.routes.firewall.settings.UFW_ENABLED", False)
         resp = client.delete("/api/v1/firewall/unblock/10.0.0.99")
         assert resp.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
@@ -109,14 +120,20 @@ class TestListBlockedIPs:
         assert data["blocked_ips"] == []
 
     def test_blocked_list_returns_all(self, client):
-        client.post("/api/v1/firewall/block", json={
-            "ip_address": "10.0.0.70",
-            "reason": "first",
-        })
-        client.post("/api/v1/firewall/block", json={
-            "ip_address": "10.0.0.71",
-            "reason": "second",
-        })
+        client.post(
+            "/api/v1/firewall/block",
+            json={
+                "ip_address": "10.0.0.70",
+                "reason": "first",
+            },
+        )
+        client.post(
+            "/api/v1/firewall/block",
+            json={
+                "ip_address": "10.0.0.71",
+                "reason": "second",
+            },
+        )
 
         resp = client.get("/api/v1/firewall/blocked")
         assert resp.status_code == status.HTTP_200_OK
@@ -133,14 +150,20 @@ class TestBlockTimes:
 
         from app.models.blocked_ip import BlockedIP
 
-        db_session.add(BlockedIP(
-            ip_address="198.51.100.9", reason="Auto-block: Brute force", alert_count=1,
-            expires_at=datetime(2026, 12, 14, 15, 0, 0),
-        ))
+        db_session.add(
+            BlockedIP(
+                ip_address="198.51.100.9",
+                reason="Auto-block: Brute force",
+                alert_count=1,
+                expires_at=datetime(2026, 12, 14, 15, 0, 0),
+            )
+        )
         db_session.add(BlockedIP(ip_address="198.51.100.10", reason="manual", alert_count=1))
         db_session.commit()
 
-        entries = {e["ip_address"]: e for e in client.get("/api/v1/firewall/blocked").json()["blocked_ips"]}
+        entries = {
+            e["ip_address"]: e for e in client.get("/api/v1/firewall/blocked").json()["blocked_ips"]
+        }
 
         assert entries["198.51.100.9"]["expires_at"] == "2026-12-14T15:00:00+00:00"
         assert entries["198.51.100.10"]["expires_at"] is None

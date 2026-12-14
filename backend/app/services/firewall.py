@@ -1,5 +1,5 @@
-import subprocess
 import ipaddress
+import subprocess
 
 from app.core.logging import ids_logger
 

@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 
-from app.api.routes import alerts, signatures, system, auth, firewall
 from app.api.auth_deps import get_current_user
+from app.api.routes import alerts, auth, firewall, signatures, system
 
 api_router = APIRouter()
 

@@ -5,20 +5,21 @@ Provides endpoints for system health, status, and detection control.
 """
 
 import asyncio
+from datetime import datetime, timezone
+from typing import Optional
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
-from typing import Optional
-from datetime import datetime, timezone
 
 from app.api.deps import get_detector
-from app.services.detector import DetectionEngine
 from app.core.config import settings
+from app.core.logging import ids_logger
 from app.core.permissions import (
     check_root_privileges,
-    verify_capture_permissions,
     get_available_interfaces,
+    verify_capture_permissions,
 )
-from app.core.logging import ids_logger
+from app.services.detector import DetectionEngine
 
 router = APIRouter()
 
@@ -260,9 +261,7 @@ async def reload_signatures(detector: DetectionEngine = Depends(get_detector)):
     return {"status": "reloaded", "signatures_count": count}
 
 
-@router.get(
-    "/config", summary="Get configuration", description="Get current IDS configuration."
-)
+@router.get("/config", summary="Get configuration", description="Get current IDS configuration.")
 def get_config():
     """
     Get current system configuration.

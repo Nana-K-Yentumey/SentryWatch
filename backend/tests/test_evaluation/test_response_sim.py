@@ -14,8 +14,16 @@ ATTACKER, SERVER = "203.0.113.7", "10.0.0.20"
 
 def det(detector="behaviour", severity="high", src=ATTACKER, **evidence):
     return Detection(
-        timestamp=0.0, detector=detector, rule="R", category=None, severity=severity,
-        protocol="TCP", src_ip=src, src_port=None, dest_ip=SERVER, dest_port=22,
+        timestamp=0.0,
+        detector=detector,
+        rule="R",
+        category=None,
+        severity=severity,
+        protocol="TCP",
+        src_ip=src,
+        src_port=None,
+        dest_ip=SERVER,
+        dest_port=22,
         evidence=evidence,
     )
 
@@ -55,7 +63,9 @@ class TestResponseSimulation:
     def test_content_match_needs_an_established_connection(self):
         table = ConnectionTable()
         packet = parse(
-            IP(src=ATTACKER, dst=SERVER) / TCP(sport=4000, dport=8080, flags="PA") / Raw(b"GET / HTTP/1.1"),
+            IP(src=ATTACKER, dst=SERVER)
+            / TCP(sport=4000, dport=8080, flags="PA")
+            / Raw(b"GET / HTTP/1.1"),
             5.0,
         )
 
@@ -70,9 +80,13 @@ class TestResponseSimulation:
             ("SA", SERVER, ATTACKER, 8080, 4000),
             ("A", ATTACKER, SERVER, 4000, 8080),
         ):
-            table.update(parse(IP(src=src, dst=dst) / TCP(sport=sport, dport=dport, flags=flags), 1.0))
+            table.update(
+                parse(IP(src=src, dst=dst) / TCP(sport=sport, dport=dport, flags=flags), 1.0)
+            )
         packet = parse(
-            IP(src=ATTACKER, dst=SERVER) / TCP(sport=4000, dport=8080, flags="PA") / Raw(b"GET / HTTP/1.1"),
+            IP(src=ATTACKER, dst=SERVER)
+            / TCP(sport=4000, dport=8080, flags="PA")
+            / Raw(b"GET / HTTP/1.1"),
             5.0,
         )
 

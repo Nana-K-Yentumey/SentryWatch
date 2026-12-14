@@ -43,7 +43,7 @@ def insecure_settings(settings: Settings) -> list[str]:
         problems.append(
             "SECRET_KEY is the published default, so anyone can forge login tokens. "
             "Set SECRET_KEY to a random value, e.g. the output of "
-            "python -c \"import secrets; print(secrets.token_urlsafe(32))\""
+            'python -c "import secrets; print(secrets.token_urlsafe(32))"'
         )
     elif len(settings.SECRET_KEY) < MIN_SECRET_KEY_LENGTH:
         problems.append(
@@ -54,7 +54,7 @@ def insecure_settings(settings: Settings) -> list[str]:
         problems.append(
             "CORS origins include '*', so any website a logged-in user visits can "
             "call the API from their browser. Set CORS_ORIGINS to the dashboard's "
-            "address, e.g. [\"https://ids.example.com\"]"
+            'address, e.g. ["https://ids.example.com"]'
         )
     return problems
 

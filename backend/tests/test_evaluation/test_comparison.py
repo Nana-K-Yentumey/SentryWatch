@@ -15,13 +15,17 @@ EPISODES = [
 
 
 def alert(t, rule, src=ATTACKER, dest=VICTIM, attck=(), severity="medium"):
-    return Alert(rule=rule, severity=severity, src_ip=src, dest_ip=dest,
-                 detection_times=[t], attck_ids=attck)
+    return Alert(
+        rule=rule, severity=severity, src_ip=src, dest_ip=dest, detection_times=[t], attck_ids=attck
+    )
 
 
 def render(sentrywatch, suricata):
     data = ComparisonInput(
-        recording_name="rec", episodes=EPISODES, host_roles=ROLES, packets=1000,
+        recording_name="rec",
+        episodes=EPISODES,
+        host_roles=ROLES,
+        packets=1000,
         tools=[
             ToolRun("SentryWatch", sentrywatch, 2.0, None, "engine v2"),
             ToolRun("Suricata", suricata, 0.5, 90.0, "version 8"),
@@ -37,8 +41,10 @@ class TestComparisonReport:
             [alert(101, "ET SCAN x"), alert(205, "ET reply", src=VICTIM, dest=ATTACKER)],
         )
 
-        assert ("| Measure | SentryWatch, strict | SentryWatch, any alert "
-                "| Suricata, strict | Suricata, any alert |") in report
+        assert (
+            "| Measure | SentryWatch, strict | SentryWatch, any alert "
+            "| Suricata, strict | Suricata, any alert |"
+        ) in report
         assert "| Attacks detected | 1 of 2 | 1 of 2 | 0 of 2 | 2 of 2 |" in report
 
     def test_misses_are_bold(self):
@@ -52,8 +58,13 @@ class TestComparisonReport:
         assert "ET SCAN a, ET SCAN b, ET SCAN c, ET SCAN d, and 2 more" in report
 
     def test_false_positives_by_severity_and_rule(self):
-        report = render([], [alert(500, "ET INFO curl", src=BENIGN, severity="low"),
-                             alert(600, "ET INFO curl", src=BENIGN, severity="low")])
+        report = render(
+            [],
+            [
+                alert(500, "ET INFO curl", src=BENIGN, severity="low"),
+                alert(600, "ET INFO curl", src=BENIGN, severity="low"),
+            ],
+        )
 
         assert "**SentryWatch:** none." in report
         assert "**Suricata:** 2 (2 low severity)." in report

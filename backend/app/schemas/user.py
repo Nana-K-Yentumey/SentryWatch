@@ -1,20 +1,17 @@
-from pydantic import BaseModel, Field
-from typing import Optional
 from datetime import datetime
+from typing import Optional
+
+from pydantic import BaseModel, Field
 
 
 class UserCreate(BaseModel):
-    username: str = Field(
-        ..., min_length=3, max_length=50, description="Unique username"
-    )
+    username: str = Field(..., min_length=3, max_length=50, description="Unique username")
     password: str = Field(..., min_length=6, max_length=100, description="Password")
 
 
 class PasswordChange(BaseModel):
     current_password: str = Field(..., description="Current password")
-    new_password: str = Field(
-        ..., min_length=6, max_length=100, description="New password"
-    )
+    new_password: str = Field(..., min_length=6, max_length=100, description="New password")
 
 
 class UserResponse(BaseModel):

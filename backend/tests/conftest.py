@@ -1,21 +1,18 @@
 from collections.abc import Generator
 from datetime import datetime, timezone
-from unittest.mock import MagicMock
 
 import pytest
-from app.api.deps import get_alerts_manager, get_database, get_detector
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.api.deps import get_database, get_detector
 from app.core.auth import create_access_token, hash_password
 from app.core.enums import ProtocolType, SeverityLevel
 from app.database.base import Base
-from app.database.session import get_db
 from app.main import app
 from app.models.signature import Signature
 from app.models.user import User
-from app.services.alert_manager import AlertManager
-from app.services.detector import DetectionEngine
-from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, event
-from sqlalchemy.orm import Session, sessionmaker
 
 TEST_DATABASE_URL = "sqlite:///:memory:"
 # Long enough to pass the API's start-up check (app/core/startup_checks.py).
@@ -30,9 +27,7 @@ def _test_secret_key(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture(scope="session")
 def db_engine():
-    engine = create_engine(
-        TEST_DATABASE_URL, connect_args={"check_same_thread": False}
-    )
+    engine = create_engine(TEST_DATABASE_URL, connect_args={"check_same_thread": False})
     Base.metadata.create_all(bind=engine)
     yield engine
     Base.metadata.drop_all(bind=engine)

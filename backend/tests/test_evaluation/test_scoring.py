@@ -16,8 +16,14 @@ def episode(start: float = 100, end: float = 110, attck=("T1046",), episode_id=1
 
 
 def alert(*times: float, rule: str = "Scan", src: str = ATTACKER):
-    return Alert(rule=rule, severity="medium", src_ip=src, dest_ip=VICTIM,
-                 detection_times=list(times), attck_ids=TECHNIQUES[rule])
+    return Alert(
+        rule=rule,
+        severity="medium",
+        src_ip=src,
+        dest_ip=VICTIM,
+        detection_times=list(times),
+        attck_ids=TECHNIQUES[rule],
+    )
 
 
 def run(alerts, episodes):
@@ -119,8 +125,14 @@ class TestTotals:
 
 class TestDeclaredTechniques:
     def test_techniques_come_from_the_alert(self):
-        declared = Alert(rule="Anything", severity="high", src_ip=ATTACKER, dest_ip=VICTIM,
-                         detection_times=[102], attck_ids=("T1046",))
+        declared = Alert(
+            rule="Anything",
+            severity="high",
+            src_ip=ATTACKER,
+            dest_ip=VICTIM,
+            detection_times=[102],
+            attck_ids=("T1046",),
+        )
 
         assert run([declared], [episode()]).alerts[0].is_true_positive
 
@@ -142,7 +154,7 @@ class TestRequestCounts:
         requests = [
             RequestRecord(101, ATTACKER, ("T1046",)),
             RequestRecord(102, ATTACKER, ()),
-            RequestRecord(103, BENIGN, ("T1046",)),   # someone else
+            RequestRecord(103, BENIGN, ("T1046",)),  # someone else
             RequestRecord(300, ATTACKER, ("T1046",)),  # after the episode
             RequestRecord(104, ATTACKER, ("T1110",)),  # wrong technique
         ]
@@ -167,8 +179,9 @@ class TestAnyAlertMatching:
         assert result.alerts[0].is_true_positive
 
     def test_reply_to_the_attacker_counts(self):
-        reply = Alert(rule="Policy", severity="low", src_ip=VICTIM, dest_ip=ATTACKER,
-                      detection_times=[102])
+        reply = Alert(
+            rule="Policy", severity="low", src_ip=VICTIM, dest_ip=ATTACKER, detection_times=[102]
+        )
 
         assert self.run_any([reply], [episode()]).episodes[0].detected
 
@@ -176,8 +189,9 @@ class TestAnyAlertMatching:
         assert not self.run_any([alert(200, rule="Policy")], [episode()]).alerts[0].is_true_positive
 
     def test_alert_between_other_hosts_is_still_false(self):
-        other = Alert(rule="Policy", severity="low", src_ip=BENIGN, dest_ip=VICTIM,
-                      detection_times=[102])
+        other = Alert(
+            rule="Policy", severity="low", src_ip=BENIGN, dest_ip=VICTIM, detection_times=[102]
+        )
 
         assert self.run_any([other], [episode()]).alerts[0].verdict == "source is the benign host"
 

@@ -5,11 +5,11 @@ Converts captured packets into database-ready format and
 extracts relevant fields for signature matching.
 """
 
-from typing import Optional, Dict, Any
-from dataclasses import dataclass, asdict
+from dataclasses import asdict, dataclass
+from typing import Any, Dict, Optional
 
-from app.services.sniffer import CapturedPacket
 from app.core.logging import ids_logger
+from app.services.sniffer import CapturedPacket
 
 
 @dataclass
@@ -123,9 +123,7 @@ class PacketParser:
             try:
                 decoded = truncated.decode(encoding, errors="strict")
                 # Filter out non-printable characters
-                printable = "".join(
-                    c if c.isprintable() or c in "\n\r\t" else "." for c in decoded
-                )
+                printable = "".join(c if c.isprintable() or c in "\n\r\t" else "." for c in decoded)
                 return printable
             except (UnicodeDecodeError, UnicodeError):
                 continue
@@ -190,5 +188,3 @@ class PacketParser:
             return f"[HEX] {hex_snippet}"
         else:
             return "[No payload]"
-
-

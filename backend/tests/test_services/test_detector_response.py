@@ -30,8 +30,12 @@ def captured(packet, t: float):
 def handshake(dport: int, t: float, sport: int):
     return [
         captured(IP(src=ATTACKER, dst=SERVER) / TCP(sport=sport, dport=dport, flags="S"), t),
-        captured(IP(src=SERVER, dst=ATTACKER) / TCP(sport=dport, dport=sport, flags="SA"), t + 0.001),
-        captured(IP(src=ATTACKER, dst=SERVER) / TCP(sport=sport, dport=dport, flags="A"), t + 0.002),
+        captured(
+            IP(src=SERVER, dst=ATTACKER) / TCP(sport=dport, dport=sport, flags="SA"), t + 0.001
+        ),
+        captured(
+            IP(src=ATTACKER, dst=SERVER) / TCP(sport=sport, dport=dport, flags="A"), t + 0.002
+        ),
     ]
 
 
@@ -45,11 +49,18 @@ def request(payload: bytes, t: float, sport: int):
 def engine(db_session: Session, monkeypatch: pytest.MonkeyPatch) -> DetectionEngine:
     monkeypatch.setattr("app.services.detector.settings.UFW_ENABLED", False)
     add_missing_behaviour_detectors(db_session)
-    db_session.add(Signature(
-        name="SQL injection (test)", protocol=ProtocolType.TCP, dest_port="8080",
-        pattern=r"union\s+select", severity=SeverityLevel.CRITICAL, enabled=True,
-        applies_to="http_request", attck_ids=["T1190"],
-    ))
+    db_session.add(
+        Signature(
+            name="SQL injection (test)",
+            protocol=ProtocolType.TCP,
+            dest_port="8080",
+            pattern=r"union\s+select",
+            severity=SeverityLevel.CRITICAL,
+            enabled=True,
+            applies_to="http_request",
+            attck_ids=["T1190"],
+        )
+    )
     db_session.commit()
     detector = DetectionEngine()
     detector._local_ips = {"127.0.0.1"}
@@ -80,9 +91,7 @@ class TestWhatGetsBlocked:
         assert engine.is_ip_blocked(ATTACKER)
 
     def test_a_port_scan_is_never_blocked(self, engine, db_session):
-        engine.response_policy = ResponsePolicy(
-            ResponseSettings(enabled=True, min_severity="low")
-        )
+        engine.response_policy = ResponsePolicy(ResponseSettings(enabled=True, min_severity="low"))
         syns = [
             captured(IP(src=ATTACKER, dst=SERVER) / TCP(sport=40000, dport=p, flags="S"), p * 0.1)
             for p in range(1, 31)
@@ -128,7 +137,9 @@ class TestFirewall:
     def test_ufw_failure_records_no_block(self, engine, db_session, monkeypatch):
         monkeypatch.setattr("app.services.detector.settings.UFW_ENABLED", True)
         with patch("app.services.firewall.block_ip", return_value=False):
-            feed(engine, db_session, handshake(8080, 0.0, 45000) + [request(SQLI, 0.01, sport=45000)])
+            feed(
+                engine, db_session, handshake(8080, 0.0, 45000) + [request(SQLI, 0.01, sport=45000)]
+            )
 
         assert blocked(db_session) == {}
         assert engine.get_status()["auto_block_failures"] == 1
@@ -137,7 +148,9 @@ class TestFirewall:
     def test_ufw_success_is_recorded(self, engine, db_session, monkeypatch):
         monkeypatch.setattr("app.services.detector.settings.UFW_ENABLED", True)
         with patch("app.services.firewall.block_ip", return_value=True) as block:
-            feed(engine, db_session, handshake(8080, 0.0, 45000) + [request(SQLI, 0.01, sport=45000)])
+            feed(
+                engine, db_session, handshake(8080, 0.0, 45000) + [request(SQLI, 0.01, sport=45000)]
+            )
 
         block.assert_called_once_with(ATTACKER)
         assert ATTACKER in blocked(db_session)
@@ -199,16 +212,22 @@ class TestProtection:
 class TestSettings:
     def test_new_settings_are_used(self):
         settings = Settings(
-            _env_file=None, AUTO_BLOCK_ENABLED=True, AUTO_BLOCK_MIN_SEVERITY="critical",
-            AUTO_BLOCK_ALLOWLIST=["10.1.0.0/16"], AUTO_BLOCK_MAX_PER_MINUTE=3,
+            _env_file=None,
+            AUTO_BLOCK_ENABLED=True,
+            AUTO_BLOCK_MIN_SEVERITY="critical",
+            AUTO_BLOCK_ALLOWLIST=["10.1.0.0/16"],
+            AUTO_BLOCK_MAX_PER_MINUTE=3,
             AUTO_BLOCK_TTL_SECONDS=600,
         )
 
         response = response_settings_from(settings)
 
         assert response == ResponseSettings(
-            enabled=True, min_severity="critical", allowlist=("10.1.0.0/16",),
-            max_per_minute=3, ttl_seconds=600.0,
+            enabled=True,
+            min_severity="critical",
+            allowlist=("10.1.0.0/16",),
+            max_per_minute=3,
+            ttl_seconds=600.0,
         )
 
     def test_old_setting_switches_blocking_on_for_critical_only(self):

@@ -58,8 +58,7 @@ class PortScanDetector:
     CATEGORY = "reconnaissance"
     PROTOCOL = "tcp"
     DESCRIPTION = (
-        "Many TCP ports tried on one host in a short time, mostly without "
-        "completing a connection."
+        "Many TCP ports tried on one host in a short time, mostly without completing a connection."
     )
 
     def __init__(self, config: PortScanConfig = PortScanConfig()):
@@ -172,8 +171,7 @@ class BruteForceDetector:
     CATEGORY = "brute-force"
     PROTOCOL = "tcp"
     DESCRIPTION = (
-        "Many completed connections to one login service (FTP, SSH, Telnet, "
-        "RDP) in a short time."
+        "Many completed connections to one login service (FTP, SSH, Telnet, RDP) in a short time."
     )
 
     def __init__(self, config: BruteForceConfig = BruteForceConfig()):

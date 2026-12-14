@@ -1,7 +1,5 @@
 from unittest.mock import patch
 
-import pytest
-
 from app.services import firewall as fw
 
 
@@ -52,14 +50,17 @@ class TestUnblockIP:
 class TestListBlockedIPs:
     @patch("app.services.firewall._run_ufw")
     def test_list_blocked_mixed_ipv4_ipv6_cidr(self, mock_run):
-        mock_run.return_value = (True, (
-            "Status: active\n"
-            "    10.0.0.1              DENY        Anywhere\n"
-            "    10.0.0.2              DENY        Anywhere (v6)\n"
-            "    2001:db8::1           DENY        Anywhere (v6)\n"
-            "    10.0.0.0/24           DENY        Anywhere\n"
-            "   Anywhere_%20           DENY        Anywhere\n"
-        ))
+        mock_run.return_value = (
+            True,
+            (
+                "Status: active\n"
+                "    10.0.0.1              DENY        Anywhere\n"
+                "    10.0.0.2              DENY        Anywhere (v6)\n"
+                "    2001:db8::1           DENY        Anywhere (v6)\n"
+                "    10.0.0.0/24           DENY        Anywhere\n"
+                "   Anywhere_%20           DENY        Anywhere\n"
+            ),
+        )
         result = fw.list_blocked_ips()
         assert "10.0.0.1" in result
         assert "10.0.0.2" in result

@@ -5,20 +5,20 @@ Provides endpoints for CRUD operations on detection signatures.
 """
 
 from typing import Optional
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_database, Pagination
+from app.api.deps import Pagination, get_database, get_detector
+from app.core.enums import ProtocolType, SeverityLevel
+from app.core.logging import ids_logger
 from app.models.signature import KIND_BEHAVIOUR, Signature
-from app.core.enums import SeverityLevel, ProtocolType
 from app.schemas.signature import (
     SignatureCreate,
-    SignatureUpdate,
-    SignatureResponse,
     SignatureList,
+    SignatureResponse,
+    SignatureUpdate,
 )
-from app.api.deps import get_detector
-from app.core.logging import ids_logger
 
 router = APIRouter()
 
@@ -65,8 +65,7 @@ def get_signatures(
     if search:
         search_term = f"%{search}%"
         query = query.filter(
-            (Signature.name.ilike(search_term))
-            | (Signature.description.ilike(search_term))
+            (Signature.name.ilike(search_term)) | (Signature.description.ilike(search_term))
         )
 
     # Get total count
@@ -74,10 +73,7 @@ def get_signatures(
 
     # Get paginated results
     signatures = (
-        query.order_by(Signature.name)
-        .offset(pagination.skip)
-        .limit(pagination.limit)
-        .all()
+        query.order_by(Signature.name).offset(pagination.skip).limit(pagination.limit).all()
     )
 
     return SignatureList(
@@ -100,10 +96,7 @@ def get_categories(db: Session = Depends(get_database)):
     Useful for populating filter dropdowns.
     """
     categories = (
-        db.query(Signature.category)
-        .filter(Signature.category.isnot(None))
-        .distinct()
-        .all()
+        db.query(Signature.category).filter(Signature.category.isnot(None)).distinct().all()
     )
     return {"categories": [c[0] for c in categories]}
 
@@ -143,9 +136,7 @@ def get_signature(signature_id: str, db: Session = Depends(get_database)):
     summary="Create signature",
     description="Create a new detection signature.",
 )
-def create_signature(
-    signature_data: SignatureCreate, db: Session = Depends(get_database)
-):
+def create_signature(signature_data: SignatureCreate, db: Session = Depends(get_database)):
     """
     Create a new detection signature.
 
@@ -239,9 +230,7 @@ def update_signature(
 
     # Check for duplicate name if name is being changed
     if "name" in update_data and update_data["name"] != signature.name:
-        existing = (
-            db.query(Signature).filter(Signature.name == update_data["name"]).first()
-        )
+        existing = db.query(Signature).filter(Signature.name == update_data["name"]).first()
         if existing:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,

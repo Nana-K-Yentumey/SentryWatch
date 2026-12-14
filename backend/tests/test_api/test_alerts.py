@@ -2,9 +2,9 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from app.core.enums import ProtocolType, SeverityLevel
 from app.models.alert import Alert
 from app.models.signature import Signature
-from app.core.enums import SeverityLevel, ProtocolType
 
 
 @pytest.fixture
@@ -156,16 +156,24 @@ class TestGetAlert:
         data = client.get(f"/api/v1/alerts/{sample_alerts[0].id}").json()
 
         assert (data["detector_kind"], data["attck_ids"], data["evidence"]) == (
-            "content", None, None,
+            "content",
+            None,
+            None,
         )
 
     def test_behaviour_alert_returns_attck_and_evidence(
         self, client: TestClient, db_session: Session, alert_signature: Signature
     ):
         alert = Alert(
-            signature_id=alert_signature.id, source_ip="10.0.0.9", dest_ip="192.168.1.0/24",
-            protocol="ARP", severity=SeverityLevel.MEDIUM, status="new", packet_count=2,
-            detector_kind="behaviour", attck_ids=["T1018"],
+            signature_id=alert_signature.id,
+            source_ip="10.0.0.9",
+            dest_ip="192.168.1.0/24",
+            protocol="ARP",
+            severity=SeverityLevel.MEDIUM,
+            status="new",
+            packet_count=2,
+            detector_kind="behaviour",
+            attck_ids=["T1018"],
             evidence={"distinct_hosts": 12, "network": "192.168.1.0/24"},
         )
         db_session.add(alert)

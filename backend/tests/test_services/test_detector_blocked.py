@@ -6,11 +6,11 @@ sources are still inspected; this machine's own traffic raises no alerts.
 import pytest
 from sqlalchemy.orm import Session
 
-from app.services.detector import DetectionEngine
-from app.services.sniffer import CapturedPacket
+from app.core.enums import ProtocolType, SeverityLevel
 from app.models.blocked_ip import BlockedIP
 from app.models.signature import Signature
-from app.core.enums import SeverityLevel, ProtocolType
+from app.services.detector import DetectionEngine
+from app.services.sniffer import CapturedPacket
 
 
 @pytest.fixture
@@ -151,10 +151,15 @@ class TestContentRulesOnly:
     ):
         from app.models.signature import KIND_BEHAVIOUR
 
-        db_session.add(Signature(
-            name="Port scan", protocol=ProtocolType.TCP, severity=SeverityLevel.MEDIUM,
-            enabled=True, kind=KIND_BEHAVIOUR,
-        ))
+        db_session.add(
+            Signature(
+                name="Port scan",
+                protocol=ProtocolType.TCP,
+                severity=SeverityLevel.MEDIUM,
+                enabled=True,
+                kind=KIND_BEHAVIOUR,
+            )
+        )
         db_session.commit()
 
         loaded = detector.load_signatures(db_session)
@@ -167,10 +172,14 @@ class TestAutoBlockDefault:
     def test_critical_match_does_not_block_by_default(
         self, detector: DetectionEngine, db_session: Session
     ):
-        db_session.add(Signature(
-            name="Critical anything", protocol=ProtocolType.ANY,
-            severity=SeverityLevel.CRITICAL, enabled=True,
-        ))
+        db_session.add(
+            Signature(
+                name="Critical anything",
+                protocol=ProtocolType.ANY,
+                severity=SeverityLevel.CRITICAL,
+                enabled=True,
+            )
+        )
         db_session.commit()
         detector.load_signatures(db_session)
 
