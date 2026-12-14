@@ -55,7 +55,7 @@ class PacketParser:
     # Maximum raw packet size to store (bytes)
     MAX_RAW_SIZE = 8192
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize the packet parser."""
         ids_logger.debug("PacketParser initialized")
 

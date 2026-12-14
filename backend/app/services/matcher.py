@@ -43,7 +43,7 @@ class SignatureMatcher:
     against all enabled signatures using multiple matching criteria.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize the signature matcher."""
         ids_logger.debug("SignatureMatcher initialized")
 
