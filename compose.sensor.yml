@@ -1,0 +1,67 @@
+# SentryWatch as a live sensor on a Linux host. Linux only: it watches the
+# host's own network interface, which containers on Docker Desktop (Windows,
+# macOS) can't see.
+#
+#   SENTRYWATCH_INTERFACE=eth0 docker compose -f compose.sensor.yml up -d --build
+#
+# The dashboard listens on 127.0.0.1:8080 (reach it over an SSH tunnel, or
+# set SENTRYWATCH_DASHBOARD, e.g. 0.0.0.0:8080, and firewall it). Log in as
+# admin with the password printed at first start:
+#
+#   docker compose -f compose.sensor.yml logs backend | grep -A2 "shown only now"
+#
+# Then press Start on the dashboard to begin capturing.
+#
+# Privileges: the backend runs as an ordinary user with only CAP_NET_RAW,
+# granted to its Python binary (see backend/Dockerfile, target "sensor").
+# The sensor is alert-only: blocking needs UFW, which refuses to run as
+# anyone but root and manages the host's own firewall configuration, so it
+# can't be driven from this container. See docs/DEPLOYMENT.md.
+name: sentrywatch-sensor
+
+services:
+  backend:
+    build:
+      context: ./backend
+      target: sensor
+    # Sees the host's interfaces. The API listens only on loopback; the
+    # dashboard's nginx reaches it there.
+    network_mode: host
+    command: ["uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8000"]
+    environment:
+      NETWORK_INTERFACE: ${SENTRYWATCH_INTERFACE:?set SENTRYWATCH_INTERFACE to the interface to watch, e.g. eth0}
+      UFW_ENABLED: "false"
+      AUTO_BLOCK_ENABLED: "false"
+    volumes:
+      - sentrywatch-sensor-data:/app/data
+    cap_drop: [ALL]
+    cap_add: [NET_RAW]
+    # no-new-privileges would stop the Python binary's capability from
+    # applying; the image has no setuid programs instead, and only NET_RAW
+    # is in the bounding set.
+    read_only: true
+    tmpfs: [/tmp]
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    network_mode: host
+    environment:
+      SENTRYWATCH_API: http://127.0.0.1:8000
+      SENTRYWATCH_LISTEN: ${SENTRYWATCH_DASHBOARD:-127.0.0.1:8080}
+    depends_on:
+      backend:
+        condition: service_healthy
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    # Writable scratch space for nginx (uid 101): its config is generated
+    # from the template at start-up.
+    tmpfs:
+      - /tmp:uid=101,gid=101
+      - /var/cache/nginx:uid=101,gid=101
+      - /etc/nginx/conf.d:uid=101,gid=101
+    restart: unless-stopped
+
+volumes:
+  sentrywatch-sensor-data:
