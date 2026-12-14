@@ -82,3 +82,34 @@ The old `AUTO_BLOCK_CRITICAL` setting is still accepted. `true` switches blockin
 
 - **Unit tests:** one for each rule.
 - **Lab:** a recording with a **decoy scan** (`nmap -D`, using the office client's and the spare host's addresses as decoys) followed by password guessing. Replaying it with the response policy should block the attacker for the password guessing, and **never** block the decoy addresses, even though the scan detector reports scans "from" them.
+
+## Results (2026-12-14)
+
+**Lab recording** (`lab/captures/spoofing`, `run_lab.py --set spoofing`). While building, a SQL injection step was added between the decoy scan and the password guessing, so content detections are tested on real connections too. Because of it, the attacker is blocked for the SQL injection, before the password guessing begins.
+
+```text
+python -m app.cli evaluate ../lab/captures/spoofing
+python -m app.cli evaluate ../lab/captures/spoofing --block-min-severity low
+```
+
+| | Minimum severity high (default) | Minimum severity low |
+|---|---|---|
+| Blocked | attacker, for SQL injection | attacker, for SQL injection |
+| Decoy addresses blocked | 0 | 0 |
+| Scan detections, real and decoy | 3 skipped: below the minimum severity | 3 skipped: could come from a spoofed address |
+
+The scan detector reports scans from both decoy addresses, so the detection report counts 2 false-positive alerts. A forged scan looks the same as a real one, so this is expected. The response policy is the part that has to tell them apart. At the default severity, port scans never reach rule 1, because they are medium severity. The run with the minimum lowered to `low` checks rule 1 on its own: it refuses all three scan detections.
+
+**Every recording**, with the same two settings:
+
+| Recording | Hosts other than the attacker blocked (high / low) | Attacker blocked for |
+|---|---|---|
+| Development (`baseline`) | 0 / 0 | Brute force (high); Nmap Service Detection on a real connection (low) |
+| Held-out | 0 / 0 | Brute force |
+| Held-out web | 0 / 0 | SQL injection |
+| Held-out SQL injection | 0 / 0 | SQL injection |
+| Spoofing | 0 / 0 | SQL injection |
+
+Under the old rule (block on any critical content match), replaying the development recording blocked the office client, because one of its menu searches contained SQL words.
+
+These are simulations: the evaluation runs the same `ResponsePolicy` as the live engine, timed by capture time. UFW is not run. The UFW commands, the record kept only after UFW succeeds, and expiry are covered by unit tests, not by a lab run.
