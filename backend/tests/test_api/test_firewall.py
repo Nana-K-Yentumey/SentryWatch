@@ -125,3 +125,23 @@ class TestListBlockedIPs:
         ips = [b["ip_address"] for b in data["blocked_ips"]]
         assert "10.0.0.70" in ips
         assert "10.0.0.71" in ips
+
+
+class TestBlockTimes:
+    def test_list_shows_expiry_as_utc(self, client, db_session):
+        from datetime import datetime
+
+        from app.models.blocked_ip import BlockedIP
+
+        db_session.add(BlockedIP(
+            ip_address="198.51.100.9", reason="Auto-block: Brute force", alert_count=1,
+            expires_at=datetime(2026, 12, 14, 15, 0, 0),
+        ))
+        db_session.add(BlockedIP(ip_address="198.51.100.10", reason="manual", alert_count=1))
+        db_session.commit()
+
+        entries = {e["ip_address"]: e for e in client.get("/api/v1/firewall/blocked").json()["blocked_ips"]}
+
+        assert entries["198.51.100.9"]["expires_at"] == "2026-12-14T15:00:00+00:00"
+        assert entries["198.51.100.10"]["expires_at"] is None
+        assert entries["198.51.100.10"]["blocked_at"].endswith("+00:00")

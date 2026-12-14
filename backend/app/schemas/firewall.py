@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 import ipaddress
 from pydantic import BaseModel, Field, field_validator, field_serializer
@@ -41,11 +41,19 @@ class FirewallBlockResponse(BaseModel):
 
     @field_serializer("blocked_at")
     def _serialize_blocked_at(self, value: datetime) -> str:
-        return value.isoformat()
+        return _as_utc(value).isoformat()
 
     @field_serializer("expires_at")
     def _serialize_expires_at(self, value: Optional[datetime]) -> Optional[str]:
-        return value.isoformat() if value else None
+        return _as_utc(value).isoformat() if value else None
+
+
+def _as_utc(value: datetime) -> datetime:
+    """
+    Mark a stored time as UTC. SQLite returns times without a timezone, and
+    a browser reads a time without one as local time.
+    """
+    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
 
 
 class FirewallBlockList(BaseModel):
