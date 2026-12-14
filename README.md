@@ -42,11 +42,44 @@ A signature-based Network Intrusion Detection System for small-scale business ne
 
 ## System Requirements
 
+- **Docker demo**: Docker only, on any OS (see [Try It with Docker](#try-it-with-docker))
 - **OS**: Ubuntu Linux 20.04 / 22.04 (packet capture tested on Linux)
 - **Python**: 3.10+
 - **Node.js**: 18+
 - **npm**: 9+
 - **Root privileges** or `CAP_NET_RAW` capability for packet capture
+
+---
+
+## Try It with Docker
+
+The quickest way to see SentryWatch: the dashboard and API, filled with alerts from the five committed lab recordings. It runs on Windows, macOS or Linux, and needs only Docker; no Python or Node.
+
+```bash
+git clone https://github.com/Nana-K-Yentumey/SentryWatch.git
+cd SentryWatch
+docker compose -f compose.demo.yml up --build
+```
+
+Open `http://localhost:8080` and log in as `admin`. The password is printed once, the first time the demo starts:
+
+```bash
+docker compose -f compose.demo.yml logs backend | grep -A2 "shown only now"
+```
+
+Missed it, or recreated the containers? Set a new one with `docker compose -f compose.demo.yml exec backend python -m app.cli set-password admin`.
+
+What the demo does:
+
+- **Loads the recordings:** the five lab recordings go into a new database at first start (24 alerts), each alert dated when its traffic was recorded.
+- **Nothing live:** it captures no live traffic and never blocks anything.
+- **Locked down:**
+  - Only the dashboard is published, and only on this machine (`127.0.0.1:8080`). nginx forwards its API calls to the backend, which has no port of its own.
+  - Both containers run as ordinary users, with every Linux capability dropped.
+  - A random secret key is generated on first start and kept on the data volume.
+- **Start again:** `docker compose -f compose.demo.yml down -v` removes the data volume.
+
+CI builds both images and runs this demo on every change.
 
 ---
 
