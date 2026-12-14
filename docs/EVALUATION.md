@@ -8,7 +8,7 @@ How SentryWatch's detection is measured, what the numbers are, and what they don
 2. **Replay.** `python -m app.cli evaluate RECORDING` feeds every packet, in capture order, through the same detection core the live engine runs, timed by capture time.
 3. **Score.** Detections are folded into alerts as the live engine does (same rule, source and destination, within 60 seconds), then scored against the attacks.
 
-The method was written down before each round of changes: plans and thresholds in [DETECTIONS.md](DETECTIONS.md), the response rules in [RESPONSE.md](RESPONSE.md), and the comparison method in [COMPARISON.md](COMPARISON.md). Each round also had held-out recordings, made before any design and scored once.
+The method was written down before each round of changes: plans and thresholds in [DETECTION-HISTORY.md](DETECTION-HISTORY.md), the response rules in [RESPONSE.md](RESPONSE.md), and the comparison method in [COMPARISON.md](COMPARISON.md). Each round also had held-out recordings, made before any design and scored once.
 
 ## Metrics
 
@@ -68,7 +68,7 @@ Per-recording reports, before and after each change: [evaluation/](evaluation/RE
 
 - **Small and synthetic:** five recordings and 30 attacks, on a Docker network, with scripted normal traffic. Real networks have far more traffic and variety, so the false-positive rate here is a lower bound, not a forecast.
 - **One author:** the same person wrote the attacks, the detection rules and the scoring. The held-out recordings limit how far detection could be fitted to the data, but don't remove the bias.
-- **Seen data:** the web rules were revised after the held-out web and SQL injection recordings had been scored, so later results on those recordings are on data the rules have seen. [DETECTIONS.md](DETECTIONS.md) labels each result.
+- **Seen data:** the web rules were revised after the held-out web and SQL injection recordings had been scored, so later results on those recordings are on data the rules have seen. [DETECTION-HISTORY.md](DETECTION-HISTORY.md) labels each result.
 - **Encrypted traffic:** content rules can't read encrypted payloads. Behaviour detectors still work, because they count connections rather than reading them.
 - **Replay, not a live network:** results come from replaying recordings. Live capture uses the same code and was checked against the lab, but not measured at scale. Throughput is about 1,700 packets a second, limited mostly by packet parsing.
 
