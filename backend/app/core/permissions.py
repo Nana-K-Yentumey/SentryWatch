@@ -7,9 +7,40 @@ and provides security-related helper functions.
 
 import os
 import sys
+from pathlib import Path
 from typing import Tuple
 
 from app.core.logging import ids_logger
+
+# Bit number of CAP_NET_RAW in Linux capability sets (linux/capability.h).
+CAP_NET_RAW = 13
+_PROC_STATUS = Path("/proc/self/status")
+
+
+def has_effective_capability(capability: int, status_file: Path = _PROC_STATUS) -> bool:
+    """
+    Whether this process holds a Linux capability right now.
+
+    Reads the kernel's own answer (CapEff in /proc/self/status), so it is
+    right however the capability was granted: running as root, file
+    capabilities on the Python binary, or a container's added capabilities.
+    Checking the binary's file capabilities instead says nothing when a
+    container doesn't allow the capability or sets no-new-privileges.
+
+    Args:
+        capability: Capability bit number, e.g. CAP_NET_RAW
+        status_file: Where to read the status (default: this process's)
+
+    Returns:
+        bool: True if the capability is in the effective set
+    """
+    try:
+        for line in status_file.read_text(encoding="ascii").splitlines():
+            if line.startswith("CapEff:"):
+                return bool(int(line.split()[1], 16) & (1 << capability))
+    except (OSError, ValueError, IndexError) as e:
+        ids_logger.warning(f"Could not read capabilities from {status_file}: {e}")
+    return False
 
 
 def check_root_privileges() -> bool:
@@ -41,22 +72,15 @@ def verify_capture_permissions() -> Tuple[bool, str]:
     Returns:
         Tuple[bool, str]: (success, message) indicating if capture is possible
     """
-    if check_root_privileges():
-        ids_logger.info("Root privileges verified - packet capture enabled")
-        return True, "Packet capture permissions verified"
-
-    # Check for CAP_NET_RAW capability on Linux
     if sys.platform.startswith("linux"):
-        try:
-            # Try to check capabilities
-            import subprocess
-
-            result = subprocess.run(["getcap", sys.executable], capture_output=True, text=True)
-            if "cap_net_raw" in result.stdout.lower():
-                ids_logger.info("CAP_NET_RAW capability detected")
-                return True, "CAP_NET_RAW capability available"
-        except Exception as e:
-            ids_logger.warning(f"Could not check capabilities: {e}")
+        # Root normally holds CAP_NET_RAW, but not in a container that drops
+        # it, so the effective set is the whole answer on Linux.
+        if has_effective_capability(CAP_NET_RAW):
+            ids_logger.info("CAP_NET_RAW capability available - packet capture enabled")
+            return True, "CAP_NET_RAW capability available"
+    elif check_root_privileges():
+        ids_logger.info("Administrator privileges verified - packet capture enabled")
+        return True, "Packet capture permissions verified"
 
     warning_msg = (
         "Insufficient privileges for packet capture. Run with sudo or set CAP_NET_RAW capability."
