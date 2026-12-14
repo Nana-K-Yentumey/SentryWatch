@@ -181,3 +181,27 @@ Built as planned, with the one change above. Scored before and after on all thre
 - **No false positives on any recording,** down from 20, 16 and 4.
 - **Attacks detected:** 9 of 12 on the development recording, 4 of 6 held-out, and 5 of 5 held-out web.
 - **The weak spot:** per request, SQL injection detection caught only 43 of about 163 tampered `sqlmap` requests (26%). Structures such as `") AND (SELECT`, `BETWEEN`, `ORDER BY`, `CASE WHEN` and `RLIKE` aren't covered. The patterns weren't adjusted after seeing this, because that would tune them to the held-out data. A further change needs its own plan and a fresh held-out recording.
+
+## SQL injection, second revision (planned 2026-12-14)
+
+**Why:** with the first revision, the tampered `sqlmap` run had 43 of its 171 requests (25%) caught. The attack still counted as detected only because `sqlmap` sends so many requests. Evaluation reports now show requests caught per attack, so that gap is visible in every report.
+
+**What it's based on:** only the requests the first revision misses in recordings that have **already been scored**, the development recording and the held-out web recording. A new held-out recording (`lab/captures/holdout-sqli`) was made first and stays unscored until this revision is built. It uses `sqlmap` techniques, evasions and an injection point (a POST body) the others don't, hand-written payloads in other structures, and its own SQL-like harmless searches. Structures known to appear only in that recording (for example `HAVING` and `ASCII(SUBSTRING(…))`) are deliberately **not** added, so the recording still tests how well the patterns generalise.
+
+**Changes to the SQL injection pattern** (decoded request, letter case ignored):
+
+| Part | Pattern | Catches, from the seen misses |
+|---|---|---|
+| Boolean, widened | `\b(and\|or)\s+\(*\s*\d+\s*=\s*\d+` (replaces the old boolean part; now allows brackets) | `AND (4520=4520` |
+| Subquery in a condition | `(\b(and\|or\|r?like\|regexp\|in)\b\|[=,]\|\|\|)\s*\(+\s*select\b` | `AND (SELECT …`, `RLIKE (SELECT …`, `,(SELECT …`, `\|\|(SELECT …` |
+| CASE WHEN comparison | `\bcase\s+when\s*\(?\s*\w+\s*(=\|<\|>\|\s+between\b)` | `(CASE WHEN 4520=4243 THEN …` |
+| Numeric BETWEEN | `\b(and\|or)\s+\(*\s*\d+\s+between\s+\d+\s+and\s+\d+` | `AND 5325 BETWEEN 5325 AND 5325` |
+| ORDER BY probing | `\border\s+by\s+\d+\s*(--\|#)` | `') ORDER BY 1#` |
+| Error-based functions | `(extractvalue\|updatexml\|xmltype)\s*\(\|\bctxsys\.drithsx\b` | `AND EXTRACTVALUE(…`, `XMLType(…`, `CTXSYS.DRITHSX.SN(…` |
+| Quote and bracket closed before AND/OR | `['"]\s*\)+\s*(and\|or)\s+\(*\s*['"\d]` | `') AND ('wQXn'='wQXn` |
+
+The other parts of the first revision stay as they are.
+
+**Expected limits:**
+- **Plain values can't be caught:** `sqlmap` also sends the parameter's original value (`q=soup`) and random numbers, so even a perfect rule can't catch every request.
+- **The POST body test:** if a client sends the headers and body in separate packets, the body isn't checked. The login-form scenario tests this.
