@@ -3,8 +3,6 @@ Tests for how DetectionEngine treats blocked and local sources: blocked
 sources are still inspected; this machine's own traffic raises no alerts.
 """
 
-from unittest.mock import patch
-
 import pytest
 from sqlalchemy.orm import Session
 
@@ -176,8 +174,9 @@ class TestAutoBlockDefault:
         db_session.commit()
         detector.load_signatures(db_session)
 
-        with patch("app.services.detector.settings.AUTO_BLOCK_CRITICAL", False):
-            detector.process_packet(make_captured(source_ip="10.0.0.77"), db_session)
+        # Nothing patched: the engine's own default response settings apply.
+        assert detector.response_policy.settings.enabled is False
+        detector.process_packet(make_captured(source_ip="10.0.0.77"), db_session)
 
         assert db_session.query(BlockedIP).count() == 0
         assert not detector.is_ip_blocked("10.0.0.77")

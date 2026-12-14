@@ -7,27 +7,54 @@ This is the main service that coordinates all components.
 
 import queue
 import threading
-from datetime import datetime, timezone
+import time
+from collections import Counter
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.enums import SeverityLevel
 from app.core.logging import ids_logger
 from app.database.session import get_session
 from app.models.blocked_ip import BlockedIP
 from app.detection.behaviour import BehaviourDetector
+from app.detection.models import Detection
+from app.response.config import response_settings_from
+from app.response.policy import Decision, ResponsePolicy, evidence_is_established
 from app.models.signature import KIND_BEHAVIOUR, KIND_CONTENT, Signature
 from app.services.alert_log import AlertLog
 from app.services.alert_manager import AlertManager
 from app.services.matcher import MatchResult, SignatureMatcher
-from app.services.parser import PacketParser
+from app.services.parser import PacketParser, ParsedPacket
 from app.services.sniffer import CapturedPacket, PacketSniffer
-from app.utils.ip_utils import get_local_ips
+from app.utils.ip_utils import get_default_gateway, get_local_ips
 
 _BATCH_SIZE = 50
+_EXPIRY_CHECK_SECONDS = 30.0
+
+
+def _utc_now() -> datetime:
+    """Current UTC time without tzinfo, matching how SQLite stores datetimes."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def _content_detection(signature: Signature, packet: ParsedPacket) -> Detection:
+    """Describe a content rule match as a Detection, for the response policy."""
+    return Detection(
+        timestamp=packet.timestamp,
+        detector="content_rule",
+        rule=str(signature.name),
+        category=signature.category,  # type: ignore[arg-type]
+        severity=signature.severity.value,
+        protocol=packet.protocol,
+        src_ip=packet.source_ip,
+        src_port=packet.source_port,
+        dest_ip=packet.dest_ip,
+        dest_port=packet.dest_port,
+        attck_ids=tuple(signature.attck_ids or ()),
+    )
 
 
 class DetectionEngine:
@@ -83,6 +110,17 @@ class DetectionEngine:
         # not trigger alerts — only *inbound* traffic from an attacker
         # (source machine) is relevant for detection.
         self._local_ips: set[str] = get_local_ips()
+
+        # Automatic response. The sensor's own addresses and its gateway are
+        # never blocked.
+        gateway = get_default_gateway()
+        self.response_policy = ResponsePolicy(
+            response_settings_from(settings),
+            protected_addresses=frozenset(self._local_ips | ({gateway} if gateway else set())),
+        )
+        self._response_decisions: Counter[str] = Counter()
+        self.auto_block_failures = 0
+        self._last_expiry_check = 0.0
 
         # In-memory blocked-IP set, kept in sync with the blocked_ips table
         # so the engine can tell a source is already blocked without a
@@ -244,6 +282,7 @@ class DetectionEngine:
             self.alert_manager.create_alert(
                 db=db, signature=row, packet=parsed, detection=detection
             )
+            self._respond(db, detection, established=evidence_is_established(detection))
 
         with self._signatures_lock:
             matches = self.matcher.match_packet(parsed, self._signatures)
@@ -251,48 +290,120 @@ class DetectionEngine:
         for match in matches:
             if match.matched and match.signature:
                 self._stats.alerts_generated += 1
-                alert = self.alert_manager.create_alert(
+                self.alert_manager.create_alert(
                     db=db, signature=match.signature, packet=parsed
                 )
-
-                # Auto-block source IP if critical severity and feature enabled
-                if (
-                    settings.AUTO_BLOCK_CRITICAL
-                    and match.signature.severity == SeverityLevel.CRITICAL
-                ):  # type: ignore
-                    self._auto_block_ip(db, captured.source_ip, match.signature.name)  # type: ignore
+                self._respond(
+                    db,
+                    _content_detection(match.signature, parsed),
+                    established=self._was_established(parsed),
+                )
 
         return matches
 
-    def _auto_block_ip(self, db: Session, ip: str, reason: str) -> None:
-        """Block an IP via ufw and record in database if not already blocked."""
+    # ------------------------------------------------------------------
+    # Automatic response (docs/RESPONSE.md)
+    # ------------------------------------------------------------------
+
+    def _respond(self, db: Session, detection: Detection, established: bool) -> None:
+        """Ask the response policy about a detection and apply a block if it says so."""
+        now = time.monotonic()
+        decision = self.response_policy.decide(
+            detection,
+            established=established,
+            already_blocked=self.is_ip_blocked(detection.src_ip),
+            now=now,
+        )
+        self._response_decisions[decision.name] += 1
+        if decision is not Decision.BLOCK:
+            ids_logger.debug(f"No block for {detection.src_ip} ({detection.rule}): {decision.value}")
+            return
+        if self._apply_block(db, detection.src_ip, f"Auto-block: {detection.rule}"):
+            self.response_policy.record_block(now)
+
+    def _apply_block(self, db: Session, ip: str, reason: str) -> bool:
+        """
+        Block an address in UFW and record the block with its expiry.
+
+        A block is only recorded once UFW has applied it, so the block list
+        never claims a block that isn't in force.
+
+        Returns:
+            bool: Whether the block was made
+        """
         from app.services import firewall as fw
 
+        if settings.UFW_ENABLED and not fw.block_ip(ip):
+            self.auto_block_failures += 1
+            ids_logger.error(f"UFW could not block {ip}; no block recorded ({reason})")
+            return False
+
         existing = db.query(BlockedIP).filter(BlockedIP.ip_address == ip).first()
-        if existing:
-            existing.alert_count += 1  # type: ignore
-            return
-
-        blocked = BlockedIP(
-            ip_address=ip,
-            reason=f"Auto-block: {reason}",
-            alert_count=1,
-        )
-        db.add(blocked)
-
-        # Immediately add to the in-memory set so subsequent packets from
-        # this source are dropped without waiting for a full DB reload.
+        if existing is None:
+            db.add(
+                BlockedIP(
+                    ip_address=ip,
+                    reason=reason,
+                    alert_count=1,
+                    expires_at=_utc_now()
+                    + timedelta(seconds=self.response_policy.settings.ttl_seconds),
+                )
+            )
         with self._blocked_lock:
             self._blocked_ips.add(ip)
+        ids_logger.warning(f"Blocked {ip}: {reason}")
+        return True
 
-        ids_logger.warning(f"Auto-blocking critical source IP: {ip} ({reason})")
+    def expire_blocks(self, db: Session) -> int:
+        """
+        Remove automatic blocks whose time is up, from UFW and the block list.
 
-        if settings.UFW_ENABLED:
-            threading.Thread(
-                target=fw.block_ip,
-                args=(ip,),
-                daemon=True,
-            ).start()
+        A block whose UFW rule can't be removed is kept and counted as a
+        failure, so the list keeps matching the firewall.
+
+        Returns:
+            int: Number of blocks removed
+        """
+        from app.services import firewall as fw
+
+        due = db.query(BlockedIP).filter(BlockedIP.expires_at <= _utc_now()).all()
+        removed = 0
+        for block in due:
+            ip = str(block.ip_address)
+            if settings.UFW_ENABLED and not fw.unblock_ip(ip):
+                self.auto_block_failures += 1
+                ids_logger.error(f"UFW could not remove the expired block on {ip}")
+                continue
+            db.delete(block)
+            with self._blocked_lock:
+                self._blocked_ips.discard(ip)
+            removed += 1
+            ids_logger.info(f"Block on {ip} expired")
+        db.flush()
+        return removed
+
+    def _expire_blocks_if_due(self) -> None:
+        if time.monotonic() - self._last_expiry_check < _EXPIRY_CHECK_SECONDS:
+            return
+        self._last_expiry_check = time.monotonic()
+        db = get_session()
+        try:
+            self.expire_blocks(db)
+            db.commit()
+        except Exception as e:
+            db.rollback()
+            ids_logger.error(f"Expiring blocks failed: {e}")
+        finally:
+            db.close()
+
+    def _was_established(self, packet: ParsedPacket) -> bool:
+        """Whether a packet belongs to a TCP connection that completed its handshake."""
+        if packet.protocol != "TCP" or packet.source_port is None or packet.dest_port is None:
+            return False
+        connection = self.behaviour.connections.get(
+            (packet.source_ip, packet.source_port, packet.dest_ip, packet.dest_port)
+        )
+        return bool(connection and connection.was_established)
 
     # ------------------------------------------------------------------
     # Packet queue – writer thread
@@ -329,6 +440,7 @@ class DetectionEngine:
         contention.
         """
         while not self._writer_stop_event.is_set():
+            self._expire_blocks_if_due()
             batch: list[CapturedPacket] = []
 
             # Wait for at least one packet (with a timeout so we can
@@ -501,6 +613,8 @@ class DetectionEngine:
             "queue_size": self._packet_queue.qsize(),
             "connections_tracked": len(self.behaviour.connections),
             "connection_evictions": self.behaviour.connections.evictions,
+            "response_decisions": dict(self._response_decisions),
+            "auto_block_failures": self.auto_block_failures,
             "alert_log_failures": (
                 self.alert_manager.alert_log.failures if self.alert_manager.alert_log else 0
             ),
