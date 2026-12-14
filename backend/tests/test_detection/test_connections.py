@@ -140,3 +140,21 @@ class TestLimits:
     def test_capacity_must_be_positive(self):
         with pytest.raises(ValueError):
             ConnectionTable(capacity=0)
+
+
+class TestWasEstablished:
+    def test_remembered_after_a_reset(self):
+        table = ConnectionTable()
+        handshake(table)
+
+        table.update(from_server("RA", t=1.0))
+
+        connection = table.get(KEY)
+        assert connection.state is ConnectionState.RESET
+        assert connection.was_established
+
+    def test_false_for_an_unanswered_attempt(self):
+        table = ConnectionTable()
+        table.update(from_client("S"))
+
+        assert not table.get(KEY).was_established
