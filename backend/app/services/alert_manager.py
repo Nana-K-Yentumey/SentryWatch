@@ -78,9 +78,7 @@ class AlertManager:
         if aggregate:
             existing = self._find_aggregatable_alert(db, signature, packet, dest_ip)
             if existing:
-                return self._aggregate_alert(db, existing, detection)
-
-        now = datetime.now(timezone.utc)
+                return self._aggregate_alert(db, existing, packet, detection)
 
         # Create new alert
         payload_snippet = self.parser.get_payload_snippet(packet, self.MAX_SNIPPET_LENGTH)
@@ -95,7 +93,7 @@ class AlertManager:
             payload_snippet=payload_snippet,
             severity=signature.severity,
             status=AlertStatus.NEW,
-            timestamp=now,
+            timestamp=_capture_time(packet),
             packet_count=1,
             raw_packet=packet.raw_hex[:2000],  # Limit raw packet storage
             detector_kind=detection.detector if detection else "content",
@@ -118,6 +116,9 @@ class AlertManager:
         """
         Find an existing alert that can be aggregated.
 
+        The window runs back from the packet's capture time, so replayed
+        traffic is grouped as it was when captured, not by when it's replayed.
+
         Args:
             db: Database session
             signature: Triggering signature
@@ -126,9 +127,7 @@ class AlertManager:
         Returns:
             Alert: Existing alert to aggregate or None
         """
-        window_start = datetime.now(timezone.utc) - timedelta(
-            seconds=self.AGGREGATION_WINDOW_SECONDS
-        )
+        window_start = _capture_time(packet) - timedelta(seconds=self.AGGREGATION_WINDOW_SECONDS)
 
         return (
             db.query(Alert)
@@ -143,7 +142,11 @@ class AlertManager:
         )
 
     def _aggregate_alert(
-        self, db: Session, alert: Alert, detection: Optional[Detection] = None
+        self,
+        db: Session,
+        alert: Alert,
+        packet: ParsedPacket,
+        detection: Optional[Detection] = None,
     ) -> Alert:
         """
         Aggregate a new packet into an existing alert.
@@ -151,12 +154,13 @@ class AlertManager:
         Args:
             db: Database session
             alert: Existing alert to update
+            packet: The new packet; its capture time becomes the alert's time
 
         Returns:
             Alert: Updated alert
         """
         alert.packet_count += 1  # type: ignore
-        alert.timestamp = datetime.now(timezone.utc)  # type: ignore
+        alert.timestamp = _capture_time(packet)  # type: ignore
         if detection is not None:
             # Keep the latest counts, e.g. how many ports a scan has touched.
             alert.evidence = detection.evidence  # type: ignore
@@ -350,6 +354,11 @@ class AlertManager:
 
         ids_logger.info(f"Cleaned up {deleted} alerts older than {days} days")
         return deleted
+
+
+def _capture_time(packet: ParsedPacket) -> datetime:
+    """When the packet was captured, as an aware UTC datetime."""
+    return datetime.fromtimestamp(packet.timestamp, timezone.utc)
 
 
 def _attck_ids(signature: Signature, detection: Optional[Detection]) -> Optional[list[str]]:
