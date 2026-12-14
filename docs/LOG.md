@@ -214,3 +214,12 @@ These three weaknesses were known from the first audit. They were kept out of th
   - **Line endings:** Git on Windows would convert the entrypoint script's line endings, which Linux can't run, so `.gitattributes` keeps shell scripts and Dockerfiles in Unix format.
   - **Slip:** my first check that the key survives a restart didn't actually run. Git Bash rewrote the container path, so the comparison was between two errors. I spotted it in the output and repeated the check properly.
 
+## 2026-12-14 — Linux sensor
+
+- **Fixed first:** capture permission was decided by running `getcap` on the Python binary. That fails in a venv (a symlink), when `getcap` isn't installed, and when a container doesn't grant the capability. Root was also always allowed, though root in a container that drops `CAP_NET_RAW` can't capture. The check now reads the effective capability set from `/proc/self/status`.
+- **Sensor image:** the same backend, plus libpcap and `cap_net_raw` on the Python binary, with every setuid bit removed. The container allows only `NET_RAW` and has a read-only root filesystem.
+- **Wrong turn, caught:** my first test said `no-new-privileges` didn't block the file capability. That test started Python directly. Through the real entrypoint (shell, then Python) it does block it, so the sensor can't use the flag; removing setuid programs covers what the flag guards against. Recorded with both results in `docs/DEPLOYMENT.md`.
+- **Alert-only by design:** UFW refuses to run as anyone but root and manages the host's own configuration, so a non-root container can't drive it.
+- **Tested live:** on Docker Desktop's Linux VM, watching the lab bridge. A port scan and a SQL injection from the lab's attacker raised alerts within seconds, captured as uid 10001 with only `CAP_NET_RAW`. CI checks capture on a real Linux runner. A physical host's network card hasn't been tested yet.
+- **Found while testing:** nginx couldn't write its generated config to a temporary folder Docker had created owned by root. It's now mounted owned by nginx's user.
+
