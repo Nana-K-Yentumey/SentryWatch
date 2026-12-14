@@ -46,6 +46,9 @@ class Connection:
     state: ConnectionState
     first_seen: float
     last_seen: float
+    # Stays True once the handshake completed, even after a reset or close:
+    # the response policy needs to know a real connection existed.
+    was_established: bool = False
 
 
 @dataclass(frozen=True)
@@ -146,6 +149,7 @@ class ConnectionTable:
             connection.state = ConnectionState.CLOSED
         elif "A" in flags and key == forward and connection.state is ConnectionState.ANSWERED:
             connection.state = ConnectionState.ESTABLISHED
+            connection.was_established = True
             return self._event(EventKind.ESTABLISHED, connection, packet.timestamp)
         return None
 
