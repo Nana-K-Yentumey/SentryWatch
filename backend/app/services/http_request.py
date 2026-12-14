@@ -15,7 +15,10 @@ from urllib.parse import unquote_plus
 APPLIES_TO_HTTP_REQUEST = "http_request"
 
 _REQUEST_START = re.compile(r"^(GET|POST|PUT|DELETE|HEAD|OPTIONS|PATCH) ")
-_SQL_COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
+# A comment never spans lines: a URL can't hold a raw newline, and without
+# this limit a "/*" in the query would pair with the "*/" of a header such
+# as "Accept: */*" and swallow everything in between.
+_SQL_COMMENT = re.compile(r"/\*[^\r\n]*?\*/")
 _DECODE_ROUNDS = 2
 
 
