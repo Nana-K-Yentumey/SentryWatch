@@ -29,6 +29,8 @@ No hand-made mapping from Suricata rules to techniques is used. A mapping writte
 
 Both tools' throughput is reported on the same recording, with two caveats. The recordings are small (thousands of packets), so start-up dominates. Suricata loads 53,740 rules, SentryWatch about ten. Suricata's packet processing time is taken from its own log and reported separately from total run time.
 
+**Added while building, before measuring:** the first trial gave Suricata about 6 s for 9,017 packets, mostly fixed start and stop costs. So speed is also measured on one larger file: the held-out SQL injection recording repeated 10 times with `lab/repeat_capture.py` (each copy shifted in time to follow the last). Each tool runs on it three times, and the middle time is reported.
+
 ### Expectations, written before scoring
 
 - Suricata should catch more of the web attacks, and catch them in more ways: it reassembles TCP streams and parses HTTP, so it sees the login-form POST bodies SentryWatch misses.
