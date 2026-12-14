@@ -1,0 +1,4 @@
+# Tools for development and CI, on top of the app's own requirements.
+-r requirements.txt
+mypy==2.4.1
+ruff==0.17.7

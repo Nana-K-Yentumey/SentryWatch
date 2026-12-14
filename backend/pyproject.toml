@@ -1,0 +1,21 @@
+# Tool settings for the backend. Dependencies are in requirements*.txt.
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+extend-exclude = ["alembic/versions"]
+
+[tool.ruff.lint]
+# Errors, likely bugs, import order and modern syntax.
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = [
+    "UP045",  # keep Optional[X], the style used throughout
+    "UP006",  # keep typing.List and friends where they're already used
+    "UP035",  # same, for their imports
+    "UP017",  # keep timezone.utc
+    "UP042",  # changing enum base classes can change behaviour
+]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI declares dependencies as default arguments by design.
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Path", "fastapi.Body"]
