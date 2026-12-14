@@ -1,224 +1,210 @@
-# Behaviour Detections
+# Detections
 
-SentryWatch's original rules judge each packet on its own. That works for payload content, but scans, sweeps and brute force are *patterns over time*: a single SYN packet or ping is normal. The baseline evaluation ([evaluation/baseline.md](evaluation/baseline.md)) shows the cost: the per-packet ping rule alone raised 60 false alerts, and the scan and brute-force rules fire on ordinary connections.
+What SentryWatch detects and how: one section per detection, with its logic, ATT&CK technique, parameters, false-positive sources, known evasions and tests. How each was planned, changed and scored over time is in [DETECTION-HISTORY.md](DETECTION-HISTORY.md); the measured results are in [EVALUATION.md](EVALUATION.md).
 
-The detectors below replace those per-packet rules. Each one keeps a little state per source and fires when behaviour crosses a threshold within a time window.
+## At a glance
+
+| Detection | Kind | ATT&CK | Severity | Fires when |
+|---|---|---|---|---|
+| [Port scan](#port-scan) | Behaviour | T1046 | medium | 15+ ports on one host in 10 s, mostly not established |
+| [Host sweep](#host-sweep) | Behaviour | T1018 | medium | 10+ hosts in one /24 probed in 10 s (ICMP, TCP SYN or ARP) |
+| [Brute force](#brute-force) | Behaviour | T1110.001 | high | 10+ completed connections to one login port in 60 s |
+| [SQL Injection Attempt](#web-attack-rules) | Content | T1190 | critical | SQL injection structure in a decoded HTTP request |
+| [XSS Attempt Detection](#web-attack-rules) | Content | T1190 | high | Script tag, event handler or `javascript:` in a decoded request |
+| [Directory Traversal Attempt](#web-attack-rules) | Content | T1190 | high | `../`, `/etc/passwd` or `win.ini` in a decoded request |
+| [Shell Command Injection](#web-attack-rules) | Content | T1190, T1059.004 | critical | A command separator followed by a shell command in a decoded request |
+| [Nmap Service Detection](#nmap-service-detection) | Content | T1046 | medium | Nmap's service-probe strings in a packet |
+| [Reverse Shell Detection](#reverse-shell-detection) | Content | T1059.004 | critical | Shell or reverse-shell command strings in a packet |
+
+Also in the rule files, switched off by default: six [opt-in policy checks](#opt-in-policy-checks) and the three [per-packet rules the behaviour detectors replaced](#replaced-per-packet-rules).
 
 ## Where they run
 
-The live engine runs these detectors on every captured packet, and so do `replay` and `evaluate` (`--engine v2`, the default). They appear in the rules list as built-in detectors of kind `behaviour`: they can be switched on or off there, but their logic and thresholds are set in code. Each alert records the detector's ATT&CK technique and its evidence, refreshed while the attack continues.
-
-The three per-packet rules they replace (`ICMP Ping Sweep`, `TCP SYN Scan Detection`, `SSH Brute Force Attempt`) are switched off, but kept so their history stays visible. Live capture includes ARP, which the host sweep detector needs.
-
-## How these thresholds were set
-
-The parameters below were written down and committed **before** the detectors were implemented or run on any recording. They come from what normal clients and common attack tools do, not from tuning against the lab. The lab's normal-traffic schedule (`lab/scripts/benign.sh`) was known when they were chosen.
-
-Detectors are developed against the standard recording (`lab/captures/baseline`). The held-out recording (`lab/captures/holdout`) uses different tools, speeds and thread counts, and is scored once, afterwards. Any change to a parameter after this point is listed under [Changes](#changes) with its reason.
-
-All times are packet capture times, so live capture and replay give the same results.
+- **Every packet:** the live engine runs every enabled detection on every captured packet. `replay`, `evaluate` and `load-capture` run the same code on recordings.
+- **On or off from the dashboard:** behaviour detectors appear in the rules list as built-in detectors of kind `behaviour`, which can be switched on or off there. Their logic and parameters are set in code (`backend/app/detection/behaviour.py`).
+- **Rule files:** content rules live in `backend/app/signatures/` and can be edited from the dashboard.
+- **On every alert:** the detection's ATT&CK techniques and its evidence.
+- **Packet time:** all windows use packet capture time, so live capture and replay give the same results.
 
 ## Connection tracking
 
 The scan and brute-force detectors need to know whether a TCP connection actually completed its handshake.
 
-- **What's tracked:** each TCP connection, keyed by client address and port and server address and port. A connection is only created by a SYN without ACK; packets for unknown connections create no state, so a flood of stray ACKs can't fill the table.
+- **What's tracked:** each TCP connection, keyed by client address and port and server address and port. Only a SYN without ACK creates a connection. Packets for unknown connections create no state, so a flood of stray ACKs can't fill the table.
 - **States:** *attempted* (SYN seen), *answered* (SYN-ACK seen), *established* (the client's ACK after the SYN-ACK), *reset* or *closed*.
 - **Capacity:** at most 65,536 connections. When full, the least recently seen connection is evicted and the eviction is counted, because an attacker can try to exhaust an IDS's memory with fake connection attempts. Connections idle for more than 300 s are dropped.
-- **Why "established" matters:** completing a handshake needs replies to reach the source, so a spoofed source address can't establish a connection. Detections that require established connections are safe grounds for automatic blocking; detections built on bare SYNs or pings are not. [RESPONSE.md](RESPONSE.md) has the blocking rules built on this, and how automatic blocking could be abused.
+- **Why "established" matters:** completing a handshake needs replies to reach the source, so a spoofed source address can't establish a connection. Automatic blocking is only allowed on detections from established connections ([RESPONSE.md](RESPONSE.md)).
+- **Tests:** `backend/tests/test_detection/test_connections.py`.
 
-## Port scan
+## Behaviour detectors
 
-**ATT&CK:** T1046 Network Service Discovery
+Each keeps a little state per source and fires when behaviour crosses a threshold within a time window. While the behaviour continues, a detector fires again at most once per window, and the engine folds the repeats into the same alert, so one ongoing incident is one alert whose count and evidence keep updating.
 
-**Fires when** one source sends connection attempts (SYN without ACK) to **15 or more distinct TCP ports on the same destination host within 10 seconds**, and **no more than half** of those attempts became established connections.
+### Port scan
 
-- **Why 15 ports in 10 s:** a normal client talks to a handful of services on a host (web, SSH, mail, a database) and reuses them. Fifteen different ports on one host in ten seconds is far outside that, while common scanners probe hundreds of ports per second at default speed.
-- **Why the half-established condition:** a client that really uses many services on a host completes its connections. A scan mostly hits closed ports, which answer with RST or nothing. Full connect scans (`nmap -sT`) complete handshakes only on the few open ports, so they still qualify.
-- **Repeat alerts:** while the scan continues, the detector fires again at most every 10 s; the engine folds these repeats into the same alert. (Changed, see [Changes](#changes).)
-- **Evidence:** number of distinct ports, window, share of established attempts, and up to 10 example ports.
-- **Known misses:**
-  - Slow scans below 15 ports per 10 s (for example `nmap --scan-delay`, or `-T1`/`-T2`). This is tested and expected.
-  - Scans split across many source addresses.
-  - UDP scans, which aren't covered.
-- **Possible false positives:** vulnerability scanners and monitoring tools that check many ports by design. These should be allowlisted rather than raising the threshold.
+**ATT&CK:** T1046 Network Service Discovery. **Severity:** medium.
 
-## Host sweep
+**Logic:** a source sends connection attempts (SYN without ACK) to many distinct TCP ports on one host within a short window, and most of those attempts don't become established connections.
 
-**ATT&CK:** T1018 Remote System Discovery
-
-**Fires when** one source sends an ICMP echo request, a TCP SYN or an ARP request to **10 or more distinct hosts in the same /24 network within 10 seconds**. ARP requests were added in [change 2](#changes): a sweep of the local network is resolved over ARP before any IP packet is sent.
-
-- **Why 10 hosts in 10 s:** an administrator checks a few known hosts by hand; discovery tools walk whole address ranges.
-- **Why per /24 network:** browsing the web opens connections to many different servers within seconds, but they're spread across the internet. Ten hosts in the *same* /24 in ten seconds looks like walking a range.
-- **Repeat alerts:** while the sweep continues, the detector fires again at most every 10 s. (Changed, see [Changes](#changes).)
-- **Evidence:** number of distinct hosts, the /24 network, window, and up to 10 example hosts.
-- **Known misses:**
-  - Slow sweeps below 10 hosts per 10 s.
-  - Sweeps spread thinly across many networks.
-- **Possible false positives:** monitoring systems that ping every host regularly. Allowlist them.
-
-## Brute force
-
-**ATT&CK:** T1110.001 Password Guessing
-
-**Fires when** one source completes **10 or more TCP connections to the same login port on the same host within 60 seconds**. Login ports: 21 (FTP), 22 (SSH), 23 (Telnet), 3389 (RDP).
-
-- **Why count established connections:** each completed connection is a real login opportunity. This works for encrypted protocols such as SSH, because it counts connections instead of reading them, and a spoofed source can't complete handshakes.
-- **Why 10 in 60 s:** a person logs in a few times an hour. Password-guessing tools open a new connection every few seconds or faster, usually with several threads.
-- **Repeat alerts:** while the guessing continues, the detector fires again at most every 60 s. (Changed, see [Changes](#changes).)
-- **Evidence:** number of connections, port, window.
-- **Known misses:**
-  - Slow guessing below 10 connections a minute.
-  - Guessing spread across many source addresses.
-  - Tools that try many passwords per connection, since SSH allows several attempts each time.
-  - Web login forms, which run on ordinary web ports where many connections are normal. That needs content inspection instead.
-- **Possible false positives:** automation that opens many SSH connections quickly, such as configuration management tools. Allowlist them.
-
-## Changes
-
-### 1. Repeat while an attack continues, instead of a 300 s silence (2026-12-12)
-
-**Before:** after firing, each detector stayed silent for 300 s for the same source and target.
-
-**After:** each detector fires again at most once per window (10 s for scans and sweeps, 60 s for brute force) while the behaviour continues. The engine already folds a detection into the open alert when it arrives within 60 s of the alert's last one, so an ongoing incident is still one alert whose count keeps growing.
-
-**Why:** on the held-out recording, a second port scan (`port_scan_range`) started 15 s after the first, during the silent period, and produced no detection at all. The design intent was always that an ongoing incident keeps updating its alert, not that it goes quiet. Thresholds and windows are unchanged.
-
-**Effect on the held-out check:** the held-out recording had been scored once before this change ([behaviour-holdout.md](evaluation/behaviour-holdout.md) at commit `be10383`), so scores after this change are no longer on unseen data. Both sets of numbers are kept.
-
-### 2. Count ARP requests as host-sweep probes (2026-12-13)
-
-**Before:** the host sweep detector counted ICMP echo requests and TCP SYNs, so it only saw IP traffic.
-
-**After:** it also counts ARP requests ("who has 172.28.0.7?") as probes of the address asked about. The threshold, window and per-/24 grouping are unchanged: 10 or more distinct addresses in one /24 within 10 s.
-
-**Why:** on the development recording, `nmap` pinged 254 addresses, but only 4 ping packets reached the wire. A machine has to resolve a local address over ARP before it can send an IP packet to it, and addresses with no host never answer. So a sweep of the *local* subnet is visible almost only as ARP, whatever probe the tool is set to use. Both lab sweeps (ICMP and TCP SYN) were missed for this reason, and the ARP-only sweep is invisible by design.
-
-**Details:**
-
-- **Requests only:** replies are answers, not probes.
-- **Ignored requests:**
-  - *ARP probes*, whose sender address is `0.0.0.0`: a host checking that its own address is free before using it.
-  - *Gratuitous ARP*, where the sender asks for its own address: a host announcing itself.
-- **Content rules see no ARP:** they describe IP traffic, and a rule with protocol `any` would otherwise match every ARP packet.
-- **Spoofable, so never grounds for blocking:** an ARP request's sender address is no more trustworthy than a ping's. Host sweep detections already rest on unestablished traffic and are never grounds for blocking.
-- **Live capture needs a wider filter:** the live capture filter is `ip`, which drops ARP before it reaches the engine. It has to include ARP when the behaviour detectors move into the live engine.
-
-**Effect on the held-out check:** the held-out recording has already been scored, so this change is checked on seen data. Its numbers will be reported as such.
-
-# Content Rules
-
-Content rules match the bytes of a single packet. The baseline and v2 evaluations show they have three problems:
-
-- **Encoding defeats them.** Browsers and attack tools URL-encode payloads (`%3Cscript%3E`), and the rules only match raw text. The SQL injection rule never fired on any of `sqlmap`'s 45 requests, and the XSS and command-injection attacks were missed.
-- **They match keywords instead of attack structure.** The SQL rule's only matches in both recordings are a harmless menu search ("select from the menu").
-- **Port-only rules alert on any traffic to a port.** The Telnet, RDP, SMB, DNS and FTP rules fire on scan probes and on normal use. `FTP Login Attempt` alone matched about 250 packets per recording.
-
-The changes below were written down and committed **before** the rules were changed or scored. A held-out recording of web attacks with different payloads and evasions (`lab/captures/holdout-web`) was made at the same time and is scored once, afterwards.
-
-**Limitation:** the same person wrote the held-out attacks and these patterns, knowing which *kinds* of evasion the held-out set uses. To keep the check meaningful, the patterns handle general evasion classes (encoding, comments used as spaces, letter case) rather than the specific held-out payloads, and every result is reported. This check is still weaker than the behaviour detectors' held-out check.
-
-## Planned changes (2026-12-13)
-
-### 1. Web rules see the decoded HTTP request
-
-The four web-attack rules (SQL injection, XSS, directory traversal, command injection) get `"applies_to": "http_request"`. For these rules only:
-
-- **Request packets only:** a packet is checked only if its payload starts an HTTP request (`GET`, `POST`, `PUT`, `DELETE`, `HEAD`, `OPTIONS` or `PATCH`, then a space) and it is sent to one of the rule's ports.
-- **Decoded first:** before matching, the request is URL-decoded **twice** (catching double encoding), `+` becomes a space, and SQL comments (`/*…*/`) become spaces, because tools use them in place of spaces. Matching ignores letter case.
-- **Raw text is never matched,** so one payload can't match twice in two forms.
-
-### 2. Patterns match attack structure
-
-| Rule | New pattern (matched on the decoded request, ignoring case) |
-|---|---|
-| SQL injection | `['"]\s*(or\|and)\s+['"]?\w+['"]?\s*(=\|like)\s*['"]?\w+` (quote-broken tautology) **or** `\bunion\s+(all\s+)?select\b` **or** `;\s*(drop\|delete\|insert\|update\|alter\|create\|exec)\s` (stacked query) **or** `['"]\s*(--\|#)` (quote then comment) **or** `\b(sleep\|benchmark\|pg_sleep)\s*\(\|\bwaitfor\s+delay\b` (time-based) **or** `\b(and\|or)\s+\d+\s*=\s*\d+` (boolean) |
-| XSS | `<\s*script\b` **or** `<[^>]*\son[a-z]+\s*=` (event handler inside a tag) **or** `javascript\s*:` |
-| Directory traversal | `\.\.[/\\]` **or** `/etc/(passwd\|shadow)\b` **or** `\bwin\.ini\b` |
-| Command injection | `([;\|&\n` + "`" + `]\|\$\()\s*(\$\{ifs\}\s*)?(cat\|id\|whoami\|uname\|wget\|curl\|nc\|ncat\|bash\|sh\|python\|perl)\b` (separator then a command) **or** `\$\{ifs\}` **or** `/dev/tcp/` |
-
-"Select from the menu", "delete from my order" and "drop my table reservation" contain SQL words but none of these structures.
-
-### 3. Port-only rules become opt-in policy checks
-
-`Telnet Access Attempt`, `RDP Connection Attempt`, `SMB Connection Attempt`, `FTP Login Attempt`, `HTTP Basic Auth Detection` and `DNS Zone Transfer` are **switched off by default** and kept as opt-in policy checks:
-
-- **Telnet, RDP, SMB, FTP, Basic Auth:** they report that a protocol or authentication method is in use, which can matter for a policy (for example "no cleartext logins"), but it isn't an attack. Scans that touch these ports are reported by the port scan detector, and FTP password guessing by the brute-force detector.
-- **DNS Zone Transfer:** this rule only checks for TCP port 53, which normal DNS also uses. A real zone-transfer check needs to read the DNS query type, which the current text-based matching can't do.
-
-### 4. Rules declare their ATT&CK techniques
-
-Each rule file entry gets `attck_ids`. The live engine stores them on alerts, the dashboard links them, and the evaluation uses them, replacing the separate table in `app/evaluation/rule_techniques.py`.
-
-| Rule | ATT&CK |
-|---|---|
-| SQL injection, XSS, directory traversal | T1190 |
-| Command injection | T1190, T1059.004 |
-| Reverse shell | T1059.004 |
-| Nmap service detection | T1046 |
-
-### Known limits after these changes
-
-- **Each packet is checked on its own:** a request split across TCP segments, or a form body sent in a later packet, is only checked for the part in the request packet.
-- **HTTPS is invisible.** Payload rules see nothing in encrypted traffic.
-- **Some encodings still get through:** for example `%u` Unicode escapes, overlong UTF-8, and HTML entities.
-
-## Changes to the plan
-
-### 1. Command names followed by `=` don't count (2026-12-13, during the build, before scoring)
-
-**Before:** the planned command-injection pattern treated `&` as a command separator, so a normal query string like `?a=1&id=5` would match: `&`, then `id`, a Unix command name.
-
-**After:** a command name followed by `=` doesn't count, because there it is a parameter name. The pattern gains `(?!\s*=)` after the command name.
-
-**Why:** found while reviewing the pattern before building it, not from any recording's results. Neither lab recording contains such a query string, so evaluation would never have shown it.
-
-## Results (2026-12-13)
-
-Built as planned, with the one change above. Scored before and after on all three recordings ([evaluation summary](evaluation/README.md#content-rules-phase-4)):
-
-- **No false positives on any recording,** down from 20, 16 and 4.
-- **Attacks detected:** 9 of 12 on the development recording, 4 of 6 held-out, and 5 of 5 held-out web.
-- **The weak spot:** per request, SQL injection detection caught only 43 of about 163 tampered `sqlmap` requests (26%). Structures such as `") AND (SELECT`, `BETWEEN`, `ORDER BY`, `CASE WHEN` and `RLIKE` aren't covered. The patterns weren't adjusted after seeing this, because that would tune them to the held-out data. A further change needs its own plan and a fresh held-out recording.
-
-## SQL injection, second revision (planned 2026-12-14)
-
-**Why:** with the first revision, the tampered `sqlmap` run had 43 of its 171 requests (25%) caught. The attack still counted as detected only because `sqlmap` sends so many requests. Evaluation reports now show requests caught per attack, so that gap is visible in every report.
-
-**What it's based on:** only the requests the first revision misses in recordings that have **already been scored**, the development recording and the held-out web recording. A new held-out recording (`lab/captures/holdout-sqli`) was made first and stays unscored until this revision is built. It uses `sqlmap` techniques, evasions and an injection point (a POST body) the others don't, hand-written payloads in other structures, and its own SQL-like harmless searches. Structures known to appear only in that recording (for example `HAVING` and `ASCII(SUBSTRING(…))`) are deliberately **not** added, so the recording still tests how well the patterns generalise.
-
-**Changes to the SQL injection pattern** (decoded request, letter case ignored):
-
-| Part | Pattern | Catches, from the seen misses |
+| Parameter | Value | Why |
 |---|---|---|
-| Boolean, widened | `\b(and\|or)\s+\(*\s*\d+\s*=\s*\d+` (replaces the old boolean part; now allows brackets) | `AND (4520=4520` |
-| Subquery in a condition | `(\b(and\|or\|r?like\|regexp\|in)\b\|[=,]\|\|\|)\s*\(+\s*select\b` | `AND (SELECT …`, `RLIKE (SELECT …`, `,(SELECT …`, `\|\|(SELECT …` |
-| CASE WHEN comparison | `\bcase\s+when\s*\(?\s*\w+\s*(=\|<\|>\|\s+between\b)` | `(CASE WHEN 4520=4243 THEN …` |
-| Numeric BETWEEN | `\b(and\|or)\s+\(*\s*\d+\s+between\s+\d+\s+and\s+\d+` | `AND 5325 BETWEEN 5325 AND 5325` |
-| ORDER BY probing | `\border\s+by\s+\d+\s*(--\|#)` | `') ORDER BY 1#` |
-| Error-based functions | `(extractvalue\|updatexml\|xmltype)\s*\(\|\bctxsys\.drithsx\b` | `AND EXTRACTVALUE(…`, `XMLType(…`, `CTXSYS.DRITHSX.SN(…` |
-| Quote and bracket closed before AND/OR | `['"]\s*\)+\s*(and\|or)\s+\(*\s*['"\d]` | `') AND ('wQXn'='wQXn` |
+| Distinct ports | 15 or more, on one destination host | A normal client uses a handful of services on a host and reuses them; scanners probe hundreds of ports per second at default speed |
+| Window | 10 s | |
+| Established share | at most half | A client really using many services completes its connections; a scan mostly hits closed ports. Full connect scans (`nmap -sT`) complete handshakes only on the few open ports, so they still qualify |
+| Repeat | at most every 10 s while the scan continues | |
 
-The other parts of the first revision stay as they are.
+**Evidence:** number of distinct ports, window, share of established attempts, up to 10 example ports.
 
-**Expected limits:**
-- **Plain values can't be caught:** `sqlmap` also sends the parameter's original value (`q=soup`) and random numbers, so even a perfect rule can't catch every request.
-- **The POST body test:** if a client sends the headers and body in separate packets, the body isn't checked. The login-form scenario tests this.
+**False-positive sources:** vulnerability scanners and monitoring tools that check many ports by design. Allowlist them rather than raising the threshold.
 
-### Change: XSS event handlers after a slash (2026-12-14)
+**Known evasions:**
+- **Slow scans** below 15 ports per 10 s (`nmap --scan-delay`, `-T1`, `-T2`). This is a documented and tested miss.
+- **Distributed scans:** a scan split across many source addresses.
+- **UDP scans:** not covered.
+- **Decoys** (`nmap -D`): forged scans are detected as scans "from" the decoy addresses. That's correct for detection, but it's why scan detections are never grounds for blocking.
 
-**Before:** the XSS rule required whitespace before an event handler inside a tag, so `<svg/onload=alert(1)>` was missed. Browsers accept a slash there.
+**Tests:** `TestPortScan` in `backend/tests/test_detection/test_behaviour.py` checks:
+- at the threshold
+- one port below
+- repeated ports
+- ports spread past the window
+- mostly established connections
+- repeats while scanning, and a second scan soon after the first
 
-**After:** a slash counts too (`<[^>]*[\s/]on[a-z]+\s*=`).
+Lab scenarios: `port_scan_fast`, `service_scan`, `port_scan_slow` (expected miss), and held-out `port_scan_connect`, `port_scan_range`, `port_scan_slow_20`.
 
-**Why:** found while listing per-request results on the development recording, which has already been scored. No held-out data was used.
+### Host sweep
 
-### Results (2026-12-14)
+**ATT&CK:** T1018 Remote System Discovery. **Severity:** medium.
 
-Built as planned. Scored on all four recordings ([summary](evaluation/README.md#sql-injection-second-revision)):
+**Logic:** a source probes many distinct hosts in the same /24 network within a short window. Probes are ICMP echo requests, TCP SYNs and ARP requests. ARP matters because a machine resolves a local address over ARP before sending it any IP packet, so a sweep of the local network is visible almost only as ARP.
 
-- **On the unseen held-out SQL injection recording,** `sqlmap` requests caught rose from about 40% to 97–99%, with no false positives.
-- **Still missed:**
-  - POST bodies sent in a separate packet (needs stream reassembly).
-  - Four hand-written structures that only the held-out set contains: `'/*`, `||` comparisons, `HAVING`, and `ASCII(SUBSTRING(…))`.
+| Parameter | Value | Why |
+|---|---|---|
+| Distinct hosts | 10 or more, in one /24 | An administrator checks a few known hosts; discovery tools walk whole ranges. Grouping per /24 keeps web browsing, which reaches many servers across the internet, from looking like a sweep |
+| Window | 10 s | |
+| Repeat | at most every 10 s while the sweep continues | |
+
+**Not counted:** echo replies and ARP replies (answers, not probes); ARP probes with sender `0.0.0.0` (a host checking its own address is free); gratuitous ARP (a host announcing itself).
+
+**Evidence:** number of distinct hosts, the /24 network, window, up to 10 example hosts.
+
+**False-positive sources:** monitoring systems that ping every host regularly. Allowlist them.
+
+**Known evasions:**
+- **Slow sweeps** below 10 hosts per 10 s.
+- **Thin sweeps:** sweeps spread thinly across many networks.
+
+Like scans, sweeps rest on spoofable packets and are never grounds for blocking.
+
+**Tests:** `TestHostSweep` in `test_behaviour.py` checks:
+- at the threshold
+- nine hosts
+- an administrator pinging a few hosts repeatedly
+- hosts across networks
+- TCP SYN probes
+- echo replies
+
+ARP handling is tested in `test_packet_decoder.py`, `test_replay.py` and `test_detector_behaviour.py`. Lab scenarios: `host_sweep_icmp`, `host_sweep_arp` (ARP only, built to evade an IP-based IDS), held-out `host_sweep_tcp`.
+
+### Brute force
+
+**ATT&CK:** T1110.001 Password Guessing. **Severity:** high.
+
+**Logic:** a source completes many TCP connections to the same login port on the same host within a minute. It counts completed connections, not attempts, so it works on encrypted protocols such as SSH, and a spoofed source can't trigger it.
+
+| Parameter | Value | Why |
+|---|---|---|
+| Completed connections | 10 or more, to one login port on one host | A person logs in a few times an hour; guessing tools open a new connection every few seconds, usually with several threads |
+| Login ports | 21 (FTP), 22 (SSH), 23 (Telnet), 3389 (RDP) | |
+| Window | 60 s | |
+| Repeat | at most every 60 s while the guessing continues | |
+
+**Evidence:** number of connections, port, window.
+
+**False-positive sources:** automation that opens many SSH connections quickly, such as configuration management tools. Allowlist them.
+
+**Known evasions:**
+- **Slow guessing** below 10 connections a minute.
+- **Distributed guessing:** spread across many source addresses.
+- **Several passwords per connection:** SSH allows several attempts on each connection. The lab's SSH password guessing is missed for this reason ([issue #18](https://github.com/Nana-K-Yentumey/SentryWatch/issues/18)).
+- **Web login forms:** they run on web ports, where many connections are normal. This needs content inspection.
+
+**Tests:** `TestBruteForce` in `test_behaviour.py` checks:
+- at the threshold
+- nine connections
+- spaced-out logins
+- attempts without a handshake, which never count
+
+Lab scenarios: `ftp_bruteforce` (detected), `ssh_bruteforce` (expected miss), `web_login_bruteforce` (expected miss), and held-out variants with 2 and 8 threads.
+
+## Content rules
+
+Content rules match patterns in a single packet. The four web-attack rules see only HTTP requests, decoded first; the others match packet payloads directly. Patterns, ports and scopes are in `backend/app/signatures/default.json`.
+
+### Web attack rules
+
+**Rules and ATT&CK:** SQL Injection Attempt, XSS Attempt Detection and Directory Traversal Attempt (T1190); Shell Command Injection (T1190, T1059.004).
+
+**Logic:**
+1. **Requests only:** a packet is checked only if its payload starts an HTTP request (`GET`, `POST`, `PUT`, `DELETE`, `HEAD`, `OPTIONS` or `PATCH`) and it's sent to port 80, 443 or 8080. Server responses are never checked.
+2. **Decoded first:** the request is URL-decoded twice (catching double encoding), `+` becomes a space, and SQL comments (`/*…*/`, on one line) become spaces, because tools use them in place of spaces. Matching ignores letter case. The raw text is never matched, so one payload can't match twice.
+3. **Attack structure, not keywords:**
+
+   | Rule | Matches |
+   |---|---|
+   | SQL injection | Quote-broken tautologies (`' OR 'a'='a`), `UNION SELECT`, stacked queries, a quote followed by a comment, time-based functions (`SLEEP`, `BENCHMARK`, `WAITFOR DELAY`), boolean conditions, subqueries in conditions, `CASE WHEN`, numeric `BETWEEN`, `ORDER BY` probing, error-based functions (`EXTRACTVALUE`, `UPDATEXML`), and quote-and-bracket closes |
+   | XSS | `<script`, an event handler inside a tag (after a space or a slash, as in `<svg/onload=`), `javascript:` |
+   | Directory traversal | `../` or `..\`, `/etc/passwd`, `/etc/shadow`, `win.ini` |
+   | Command injection | A separator (`;`, `\|`, `&`, newline, backtick, `$(`) followed by a shell command (`cat`, `id`, `whoami`, `curl`, `nc`, `bash`, …), but not when the command name is followed by `=` (a parameter name such as `?a=1&id=5`); `${IFS}`; `/dev/tcp/` |
+
+**False-positive sources:** searches and form input with SQL-like words. The lab's normal traffic sends menu searches such as "select from the menu", "delete from my order" and "drop my table reservation". The held-out recordings add others ("order by price", "between 2 and 4 people", "o'reilly's pub"). None raises an alert, because none has an attack's structure.
+
+**Known evasions:**
+- **One packet at a time:** a request split across TCP segments, or a POST body sent in its own packet, is only checked for the part in the request packet. This is why most login-form SQL injection requests go unseen; fixing it needs stream reassembly.
+- **HTTPS:** encrypted traffic is invisible to payload rules.
+- **Encodings not decoded:** `%u` Unicode escapes, overlong UTF-8, HTML entities.
+- **SQL structures not covered**, found only in held-out data and deliberately not added: `'/*`, `||` comparisons, `HAVING`, `ASCII(SUBSTRING(…))`.
+
+**Tests:**
+- `backend/tests/test_services/test_web_rules.py`: attacks, evasions and look-alike searches for each rule.
+- `test_http_request.py`: request detection and decoding, including the one-line comment rule.
+
+Lab scenarios: `sql_injection`, `xss`, `directory_traversal`, `command_injection`, and three held-out sets (web variants, `sqlmap` techniques, hand-written injections).
+
+### Nmap Service Detection
+
+**ATT&CK:** T1046. **Severity:** medium.
+
+**Logic:** a packet contains strings Nmap's service and version probes send, such as `Nmap`, `SF:`, `OPTIONS * HTTP` and `HELP\r\n`.
+
+**False-positive sources:** any traffic that happens to contain those strings, such as legitimate `OPTIONS *` requests.
+
+**Known evasions:** scanners other than Nmap; Nmap without version detection (`-sV`).
+
+**Tests:** `backend/tests/test_services/test_other_content_rules.py`: Nmap probes, and ordinary requests including other `OPTIONS` requests. Lab scenario: `service_scan`.
+
+### Reverse Shell Detection
+
+**ATT&CK:** T1059.004. **Severity:** critical.
+
+**Logic:** a packet contains shell paths or reverse-shell idioms: `/bin/bash`, `/bin/sh`, `nc -e`, `python -c …socket`, `perl -e …socket`.
+
+**False-positive sources:** legitimate traffic carrying these strings, such as scripts or documentation over plain HTTP, or an administrator's commands over an unencrypted protocol.
+
+**Known evasions:** encrypted channels, other shells and languages, and encoded commands.
+
+**Tests:** `test_other_content_rules.py`: `nc -e`, Python and Perl socket shells, `/bin/bash`, and ordinary traffic. No lab scenario sets up a reverse shell; the command-injection scenarios include a `bash -i >& /dev/tcp/` payload, which the command-injection rule catches.
+
+### Opt-in policy checks
+
+`Telnet Access Attempt`, `RDP Connection Attempt`, `SMB Connection Attempt`, `FTP Login Attempt`, `HTTP Basic Auth Detection` and `DNS Zone Transfer` are switched off by default.
+
+- **Use, not attack:** the first five report that a protocol or authentication method is in use. That can matter for a policy (for example "no cleartext logins"), but it isn't an attack. Scans that touch these ports are reported by the port scan detector, and FTP password guessing by the brute-force detector.
+- **DNS Zone Transfer:** this rule only checks for TCP port 53, which normal DNS also uses, so it can't tell a zone transfer from a large DNS reply.
+
+They declare no ATT&CK technique. Switched on, they alert on every matching packet: on the original rules, `FTP Login Attempt` alone matched about 250 packets per recording.
+
+### Replaced per-packet rules
+
+`ICMP Ping Sweep`, `TCP SYN Scan Detection` and `SSH Brute Force Attempt` are switched off and kept so their history stays visible. Each judged one packet on its own: every ping, every SYN, every packet to port 22. On the lab recordings, the ping rule alone raised 156 false alerts. The host sweep, port scan and brute-force detectors replace them.

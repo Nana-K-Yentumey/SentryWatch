@@ -106,7 +106,7 @@ Suricata here ran with one processing thread, every enabled rule and Docker Desk
 
 ### What this does and doesn't show
 
-- **Home advantage:** SentryWatch was built in this lab, and its web rules were revised after the held-out web and SQL injection recordings were scored (see `docs/DETECTIONS.md`). On those recordings it is scored on data it has seen. The cleanest comparison is the held-out recording (scored once, before any change) and the spoofing recording (made after every rule change). There SentryWatch detected 7 of 9 attacks and Suricata 6 of 9 (any-alert score), and they missed different ones.
+- **Home advantage:** SentryWatch was built in this lab, and its web rules were revised after the held-out web and SQL injection recordings were scored (see [DETECTION-HISTORY.md](DETECTION-HISTORY.md)). On those recordings it is scored on data it has seen. The cleanest comparison is the held-out recording (scored once, before any change) and the spoofing recording (made after every rule change). There SentryWatch detected 7 of 9 attacks and Suricata 6 of 9 (any-alert score), and they missed different ones.
 - **Narrow attack set:** the lab's attacks are scans, password guessing and web attacks, the things SentryWatch was designed for. ET Open's main strengths, such as known malware traffic, exploit kits, phishing and command-and-control, never come up here.
 - **Untuned Suricata:** Suricata ran with its rules as shipped and no tuning, which a real deployment would do first.
 - **One person:** one person wrote the attacks, SentryWatch's rules and this comparison.

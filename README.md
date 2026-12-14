@@ -90,7 +90,8 @@ CI builds both images and runs this demo on every change.
 | Document | What it covers |
 |---|---|
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | How a packet becomes an alert, and the design decisions |
-| [DETECTIONS.md](docs/DETECTIONS.md) | Each detector: logic, ATT&CK technique, thresholds, blind spots |
+| [DETECTIONS.md](docs/DETECTIONS.md) | Each detection: logic, ATT&CK technique, parameters, false-positive sources, evasions, tests |
+| [DETECTION-HISTORY.md](docs/DETECTION-HISTORY.md) | How each detection was planned, changed and scored, in order |
 | [EVALUATION.md](docs/EVALUATION.md) | Method, dataset, metrics, results and limitations |
 | [COMPARISON.md](docs/COMPARISON.md) | SentryWatch and Suricata on the same recordings |
 | [RESPONSE.md](docs/RESPONSE.md) | Automatic blocking: its rules and how it could be abused |
