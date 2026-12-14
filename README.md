@@ -1,5 +1,7 @@
 # SentryWatch — Network Intrusion Detection System (IDS)
 
+[![CI](https://github.com/Nana-K-Yentumey/SentryWatch/actions/workflows/ci.yml/badge.svg)](https://github.com/Nana-K-Yentumey/SentryWatch/actions/workflows/ci.yml)
+
 A signature-based Network Intrusion Detection System for small-scale business networks, featuring a real-time web dashboard. Built with **Python (FastAPI + Scapy)** on the backend and **React (Vite)** on the frontend.
 
 ---
@@ -533,12 +535,19 @@ The report gives recall (attacks detected), precision (alerts that point at a re
 
 ## Running Tests
 
-### Backend Tests (174+ tests)
+CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs all of the checks below on every pull request and on every push to `main`.
+
+### Backend Tests and Checks
 
 ```bash
 cd backend
 source venv/bin/activate
+pip install -r requirements-dev.txt   # adds ruff and mypy
+
 pytest tests/ -v
+ruff check . && ruff format --check .  # lint and formatting
+mypy app/detection                     # strict type check of the detection core
+python -m app.cli check-detections     # detection regression check (see below)
 
 # Run a specific test file
 pytest tests/test_utils/test_ip_utils.py -v
@@ -555,14 +564,26 @@ pytest tests/ --cov=app --cov-report=term-missing
 | `tests/test_utils/`    | IP validation, CIDR matching, regex compilation & matching                                                             |
 | `tests/test_services/` | Signature matcher (protocol/port/payload), alert manager (CRUD, aggregation, stats), firewall (UFW subprocess wrapper) |
 | `tests/test_api/`      | System control, alert CRUD, signature CRUD, firewall block/unblock/list — all via TestClient                           |
+| `tests/test_detection/`, `tests/test_evaluation/`, `tests/test_response/` | Detectors, connection tracking, replay, scoring, the comparison report, the response policy |
 
 Tests use an in-memory SQLite database with per-test transaction rollback. The detection engine and permission checks are mocked so root access is never required.
 
-### Frontend Tests
+### Detection Regression Check
+
+`check-detections` replays every committed lab recording. It fails if an attack the committed baseline detects is no longer detected, or if false alarms rise. Improvements are recorded with `--write`. Details: [docs/evaluation/README.md](docs/evaluation/README.md#regression-check).
+
+### Lab Script Tests
+
+```bash
+python -m pytest lab/tests   # from the repository root
+```
+
+### Frontend Checks
 
 ```bash
 cd frontend
-npm run lint   # Run Oxlint (React linting)
+npm run lint    # Oxlint (React linting)
+npm run build   # production build
 ```
 
 ---
