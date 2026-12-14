@@ -19,3 +19,16 @@ ignore = [
 [tool.ruff.lint.flake8-bugbear]
 # FastAPI declares dependencies as default arguments by design.
 extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Path", "fastapi.Body"]
+
+[tool.mypy]
+python_version = "3.11"
+# Only the packages named on the command line are reported; the modules they
+# import are type-checked for their signatures but their own errors are hidden.
+follow_imports = "silent"
+warn_unused_configs = true
+
+[[tool.mypy.overrides]]
+# The detection core is fully type-checked; the rest of the backend can
+# follow gradually.
+module = ["app.detection", "app.detection.*"]
+strict = true
