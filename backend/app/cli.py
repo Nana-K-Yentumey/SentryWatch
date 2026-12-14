@@ -52,7 +52,7 @@ from app.evaluation.recording import RecordingError, load_recording
 from app.evaluation.requests import RequestTally
 from app.evaluation.response_sim import ResponseSimulation
 from app.detection.connections import ConnectionTable
-from app.response.policy import ResponsePolicy, ResponseSettings
+from app.response.policy import SEVERITY_ORDER, ResponsePolicy, ResponseSettings
 from app.evaluation.report import ResponseSummary, RunInfo, render_report
 from app.evaluation.scoring import score
 
@@ -104,6 +104,13 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     evaluate.add_argument(
         "--output", type=Path, help="write the Markdown report to this file"
+    )
+    evaluate.add_argument(
+        "--block-min-severity",
+        choices=list(SEVERITY_ORDER),
+        default=ResponseSettings().min_severity,
+        help="minimum severity for the automatic-blocking simulation; lower it to "
+        "check that the other rules alone stop unsafe blocks (default: %(default)s)",
     )
     return parser
 
@@ -197,6 +204,7 @@ def _run_evaluate(
     rules_dir: Path,
     output: Optional[Path],
     engine: str = DEFAULT_ENGINE,
+    block_min_severity: str = ResponseSettings().min_severity,
 ) -> int:
     try:
         recording = load_recording(recording_dir)
@@ -214,7 +222,7 @@ def _run_evaluate(
     simulation = ResponseSimulation(
         detector,
         ResponsePolicy(
-            ResponseSettings(enabled=True),
+            ResponseSettings(enabled=True, min_severity=block_min_severity),
             protected_addresses=frozenset(
                 address for address, role in recording.host_roles.items() if role == "gateway"
             ),
@@ -251,6 +259,7 @@ def _run_evaluate(
                 blocks=list(simulation.blocks.values()),
                 decisions=dict(simulation.decisions),
                 host_roles=recording.host_roles,
+                min_severity=block_min_severity,
             ),
         ),
     )
@@ -288,7 +297,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.command == "replay":
         return _run_replay(args.capture, args.rules_dir, args.output, args.engine)
     if args.command == "evaluate":
-        return _run_evaluate(args.recording, args.rules_dir, args.output, args.engine)
+        return _run_evaluate(
+            args.recording, args.rules_dir, args.output, args.engine, args.block_min_severity
+        )
     return EXIT_INPUT_ERROR  # unreachable: argparse requires a known command
 
 
