@@ -6,6 +6,8 @@ Usage:
                                           [--output FILE]
     python -m app.cli evaluate RECORDING_DIR [--engine v1|v2] [--rules-dir DIR]
                                              [--output FILE]
+    python -m app.cli compare RECORDING_DIR --eve EVE.json [--output FILE]
+    python -m app.cli set-password USERNAME [--password-stdin]
 
 replay runs a recorded capture through the detection rules and writes one
 JSON object per detection, one per line (JSON Lines), to FILE or stdout.
@@ -15,18 +17,23 @@ evaluate replays a labelled recording from lab/run_lab.py, scores the
 alerts against its attack episodes and writes a Markdown report to FILE
 or stdout.
 
+compare scores SentryWatch and Suricata side by side on a recording (see
+docs/COMPARISON.md). set-password sets a dashboard user's password in the
+database named by DATABASE_URL, prompting for it twice.
+
 --engine picks what runs: v2 (the default) is what the live engine runs,
 the behaviour detectors (port scan, host sweep, brute force) plus the
 content rules they don't replace; v1 is the content rules alone.
 
 Exit codes:
-    0  replay finished
-    1  the capture, recording or rules could not be read, or the output
-       not written
+    0  the command finished
+    1  the capture, recording or rules could not be read, the output not
+       written, or the password not set
     2  invalid command-line arguments
 """
 
 import argparse
+import getpass
 import json
 import sys
 import time
@@ -136,6 +143,16 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     compare.add_argument(
         "--output", type=Path, help="write the Markdown report to this file"
+    )
+
+    set_password = commands.add_parser(
+        "set-password", help="Set a dashboard user's password, e.g. the admin's."
+    )
+    set_password.add_argument("username", help="whose password to set, e.g. admin")
+    set_password.add_argument(
+        "--password-stdin",
+        action="store_true",
+        help="read the password from standard input instead of prompting",
     )
     return parser
 
@@ -372,6 +389,37 @@ def _describe_suricata_run(run: dict) -> str:
     )
 
 
+def _run_set_password(username: str, from_stdin: bool) -> int:
+    """Set a user's password in the database named by DATABASE_URL."""
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from app.database.session import SessionLocal
+    from app.services.admin_account import set_password
+
+    if from_stdin:
+        password = sys.stdin.readline().rstrip("\r\n")
+    else:
+        password = getpass.getpass("New password: ")
+        if getpass.getpass("Repeat it: ") != password:
+            print("error: the passwords don't match", file=sys.stderr)
+            return EXIT_INPUT_ERROR
+
+    db = SessionLocal()
+    try:
+        set_password(db, username, password)
+        db.commit()
+    except (LookupError, ValueError) as e:
+        print(f"error: {e.args[0]}", file=sys.stderr)
+        return EXIT_INPUT_ERROR
+    except SQLAlchemyError as e:
+        print(f"error: could not update {settings.DATABASE_URL}: {e}", file=sys.stderr)
+        return EXIT_INPUT_ERROR
+    finally:
+        db.close()
+    print(f"Password set for {username!r}.", file=sys.stderr)
+    return EXIT_OK
+
+
 def _write_report(report: str, output: Optional[Path]) -> bool:
     """
     Write a report to a file, or to standard output if none is given.
@@ -407,6 +455,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     _show_only_warning_logs()
     if args.command == "replay":
         return _run_replay(args.capture, args.rules_dir, args.output, args.engine)
+    if args.command == "set-password":
+        return _run_set_password(args.username, args.password_stdin)
     if args.command == "compare":
         return _run_compare(args.recording, args.eve, args.rules_dir, args.output)
     if args.command == "evaluate":

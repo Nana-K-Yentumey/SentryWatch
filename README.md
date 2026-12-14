@@ -85,6 +85,10 @@ Update `.env.local`:
 #   python -c "import secrets; print(secrets.token_urlsafe(32))"
 SECRET_KEY=<paste the generated value here>
 
+# Password for the admin account created at first start (at least 12
+# characters). Leave it out and a random one is printed once instead.
+# ADMIN_PASSWORD=
+
 # Addresses the dashboard is served from; browsers may call the API only
 # from these. The default is the Vite dev server. '*' is refused.
 CORS_ORIGINS=["http://localhost:5173","http://127.0.0.1:5173"]
@@ -157,16 +161,17 @@ The web interface will be available at `http://localhost:5173`.
 **Via the Web UI:**
 
 1. Open `http://localhost:5173`
-2. The backend auto-seeds a default admin account
-3. Provide the default credentials to login
+2. Log in as `admin`. On first start the backend creates this account with `ADMIN_PASSWORD`, or with a random password it prints once to the console (not to the log file).
+3. Forgot it, or want to change it? Run `python -m app.cli set-password admin` in `backend/`.
 
 **Via the API:**
 
 ```bash
-# Login with the default admin account
+# Log in as admin (ADMIN_PASSWORD, or the password printed at first start)
+read -rsp "Admin password: " ADMIN_PASSWORD; echo
 TOKEN=$(curl -s -X POST http://localhost:8000/api/v1/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"username": "admin", "password": "admin123"}' | python3 -c "import sys,json; print(json.load(sys.stdin)['access_token'])")
+  -d "{\"username\": \"admin\", \"password\": \"$ADMIN_PASSWORD\"}" | python3 -c "import sys,json; print(json.load(sys.stdin)['access_token'])")
 
 # Start the detection engine
 curl -X POST http://localhost:8000/api/v1/system/detection/start \
@@ -177,7 +182,7 @@ curl http://localhost:8000/api/v1/system/status \
   -H "Authorization: Bearer $TOKEN"
 ```
 
-> **Default credentials**: `admin` / `admin123` (seeded automatically on first backend startup)
+> **Upgrading from an older version?** Databases created before this change have `admin` / `admin123`. The backend now refuses to start until that password is changed: run `python -m app.cli set-password admin` first.
 
 ---
 
@@ -293,15 +298,15 @@ The UI polls the backend at configurable intervals (dashboards polls every 4–5
 
 ## Backend API Endpoints
 
-> All endpoints under `/api/v1/*` (except `/auth/register` and `/auth/login`) require a JWT Bearer token in the `Authorization` header.
+> All endpoints under `/api/v1/*` except `/auth/login` require a JWT Bearer token in the `Authorization` header.
 
-### Authentication (Public)
+### Authentication
 
-| Method | Endpoint                | Description              |
-| ------ | ----------------------- | ------------------------ |
-| POST   | `/api/v1/auth/register` | Create a new user        |
-| POST   | `/api/v1/auth/login`    | Login, get JWT token     |
-| GET    | `/api/v1/auth/me`       | Get current user details |
+| Method | Endpoint                | Description                                  |
+| ------ | ----------------------- | -------------------------------------------- |
+| POST   | `/api/v1/auth/login`    | Login, get JWT token (no token needed)       |
+| POST   | `/api/v1/auth/register` | Add a user (needs a logged-in user's token)  |
+| GET    | `/api/v1/auth/me`       | Get current user details                     |
 
 ### System Control
 
@@ -352,20 +357,22 @@ The firewall endpoints require a JWT Bearer token. With automatic blocking switc
 
 ## Usage Examples
 
-> **Note**: All API endpoints (except `/`, `/ping`, `/auth/register`, `/auth/login`) require a JWT Bearer token in the `Authorization` header.
+> **Note**: All API endpoints (except `/`, `/ping` and `/auth/login`) require a JWT Bearer token in the `Authorization` header. New users are added by a logged-in user; there is no public sign-up.
 
 ### Authentication
 
 ```bash
-# Register a new user
-curl -X POST http://localhost:8000/api/v1/auth/register \
-  -H "Content-Type: application/json" \
-  -d '{"username": "analyst", "password": "securepass123"}'
-
-# Login and capture the token
+# Log in and capture the token
+read -rsp "Admin password: " ADMIN_PASSWORD; echo
 TOKEN=$(curl -s -X POST http://localhost:8000/api/v1/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"username": "admin", "password": "admin123"}' | python3 -c "import sys,json; print(json.load(sys.stdin)['access_token'])")
+  -d "{\"username\": \"admin\", \"password\": \"$ADMIN_PASSWORD\"}" | python3 -c "import sys,json; print(json.load(sys.stdin)['access_token'])")
+
+# Add a user (needs a logged-in user's token)
+curl -X POST http://localhost:8000/api/v1/auth/register \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"username": "analyst", "password": "<a strong password>"}'
 
 # Check your auth status
 curl http://localhost:8000/api/v1/auth/me \
