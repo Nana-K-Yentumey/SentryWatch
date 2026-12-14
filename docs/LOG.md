@@ -223,3 +223,13 @@ These three weaknesses were known from the first audit. They were kept out of th
 - **Tested live:** on Docker Desktop's Linux VM, watching the lab bridge. A port scan and a SQL injection from the lab's attacker raised alerts within seconds, captured as uid 10001 with only `CAP_NET_RAW`. CI checks capture on a real Linux runner. A physical host's network card hasn't been tested yet.
 - **Found while testing:** nginx couldn't write its generated config to a temporary folder Docker had created owned by root. It's now mounted owned by nginx's user.
 
+## 2026-12-14 — Evaluation page
+
+- **What it compares:** "v1" now means today's content rules alone, which were fixed in Phase 4, so v1 against v2 would no longer show what changed. The page compares the original rule files, from git history, with the current engine.
+- **Reproducing the original:** replaying the original rules first gave 0 detections. They declare no ATT&CK techniques, and the table the evaluation used to score them was removed in Phase 4. With that table's techniques added back to the snapshot, the replay reproduces the original development result exactly: 8 of 12 attacks, 83 false positives.
+- **Results:** across 30 attacks, the original rules detect 22, with 240 false alarms in 261 alerts; the current engine detects 25, with 2 in 24. The original rules seem to beat the current engine on scans and password guessing only because they fire constantly. The page explains this beside the numbers, so the chart can't mislead.
+- **Chart:** false alarms by rule, as horizontal bars. Violet and aqua were chosen because orange and blue already mean severity on this dashboard. The pair was validated against the dark panel (colour-blind separation ΔE 15.1). The chart has a legend, a hover tooltip and a table view.
+- **Kept small:** the page loads on demand, so the charting library (378 kB) stays out of the main bundle, which is unchanged at 294 kB.
+- **Kept honest:** CI regenerates the results and fails if the committed file differs, so a rule change can't leave the page showing old numbers.
+- **Checked in the Docker demo:** the page, the tables, the chart, the tooltip and the table view.
+
