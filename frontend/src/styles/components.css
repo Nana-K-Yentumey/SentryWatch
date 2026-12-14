@@ -593,3 +593,66 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Evaluation page */
+.evaluation-page .panel + .panel {
+  margin-top: 16px;
+}
+
+.table th.num,
+.table td.num {
+  text-align: right;
+}
+
+.engine-swatch {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 2px;
+  vertical-align: baseline;
+}
+
+.evaluation-note {
+  margin: 0;
+  color: var(--text-secondary);
+  line-height: 1.6;
+  max-width: 72ch;
+}
+
+.chart-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}
+
+.chart-tooltip {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-bright);
+  border-radius: var(--radius-md);
+  padding: 8px 10px;
+  font-size: 12px;
+  color: var(--text-primary);
+}
+
+.chart-tooltip__title {
+  margin-bottom: 6px;
+  color: var(--text-secondary);
+}
+
+.chart-tooltip__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chart-tooltip__swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.chart-tooltip__value {
+  margin-left: auto;
+  padding-left: 12px;
+}
