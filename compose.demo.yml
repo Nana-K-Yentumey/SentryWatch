@@ -1,0 +1,51 @@
+# SentryWatch demo: the dashboard and API, filled with alerts from the lab
+# recordings. Runs on any machine with Docker; nothing captures live traffic.
+#
+#   docker compose -f compose.demo.yml up --build
+#
+# Then open http://localhost:8080 and log in as admin. The password is
+# printed once, at first start:
+#
+#   docker compose -f compose.demo.yml logs backend | grep -A2 "shown only now"
+#
+# Missed it, or recreated the containers? Set a new one:
+#
+#   docker compose -f compose.demo.yml exec backend python -m app.cli set-password admin
+#
+# Start again from scratch: docker compose -f compose.demo.yml down -v
+name: sentrywatch-demo
+
+services:
+  backend:
+    build: ./backend
+    environment:
+      UFW_ENABLED: "false"
+      AUTO_BLOCK_ENABLED: "false"
+      # Loaded once into a new database.
+      DEMO_CAPTURES: >-
+        /demo/baseline/capture.pcap
+        /demo/holdout/capture.pcap
+        /demo/holdout-web/capture.pcap
+        /demo/holdout-sqli/capture.pcap
+        /demo/spoofing/capture.pcap
+    volumes:
+      - sentrywatch-data:/app/data
+      - ./lab/captures:/demo:ro
+    # Reached only through the dashboard's nginx; no port of its own.
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+volumes:
+  sentrywatch-data:
