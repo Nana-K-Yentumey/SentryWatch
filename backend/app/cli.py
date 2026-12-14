@@ -50,7 +50,10 @@ from app.detection.replay import replay_pcap
 from app.evaluation.alerts import group_into_alerts
 from app.evaluation.recording import RecordingError, load_recording
 from app.evaluation.requests import RequestTally
-from app.evaluation.report import RunInfo, render_report
+from app.evaluation.response_sim import ResponseSimulation
+from app.detection.connections import ConnectionTable
+from app.response.policy import ResponsePolicy, ResponseSettings
+from app.evaluation.report import ResponseSummary, RunInfo, render_report
 from app.evaluation.scoring import score
 
 EXIT_OK = 0
@@ -116,21 +119,25 @@ def _add_engine_argument(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def _build_engine(engine: str, rules_dir: Path) -> tuple[Optional[Detector], int]:
+def _build_engine(
+    engine: str, rules_dir: Path
+) -> tuple[Optional[Detector], int, Optional[ConnectionTable]]:
     """
     Build the detector for an engine.
 
     Returns:
-        tuple: (detector, number of content rules), or (None, 0) if the
-        rules directory holds no enabled rules
+        tuple: (detector, number of content rules, connection table if the
+        engine tracks connections), or (None, 0, None) if the rules
+        directory holds no enabled rules
     """
     signatures = load_enabled_signatures(rules_dir, skip_replaced=engine == "v2")
     if not signatures:
-        return None, 0
+        return None, 0, None
     content = ContentRuleDetector(signatures)
     if engine == "v1":
-        return content, len(signatures)
-    return DetectorSet([content, BehaviourDetector()]), len(signatures)
+        return content, len(signatures), None
+    behaviour = BehaviourDetector()
+    return DetectorSet([content, behaviour]), len(signatures), behaviour.connections
 
 
 def _show_only_warning_logs() -> None:
@@ -150,7 +157,7 @@ def _run_replay(
         print(f"error: capture file not found: {capture}", file=sys.stderr)
         return EXIT_INPUT_ERROR
 
-    detector, rule_count = _build_engine(engine, rules_dir)
+    detector, rule_count, _ = _build_engine(engine, rules_dir)
     if detector is None:
         print(f"error: no enabled rules found in {rules_dir}", file=sys.stderr)
         return EXIT_INPUT_ERROR
@@ -197,13 +204,25 @@ def _run_evaluate(
         print(f"error: {e}", file=sys.stderr)
         return EXIT_INPUT_ERROR
 
-    detector, rule_count = _build_engine(engine, rules_dir)
+    detector, rule_count, connections = _build_engine(engine, rules_dir)
     if detector is None:
         print(f"error: no enabled rules found in {rules_dir}", file=sys.stderr)
         return EXIT_INPUT_ERROR
 
+    # Simulate automatic blocking with the default settings switched on.
+    # The lab sensor sits on the bridge, so only gateway hosts are protected.
+    simulation = ResponseSimulation(
+        detector,
+        ResponsePolicy(
+            ResponseSettings(enabled=True),
+            protected_addresses=frozenset(
+                address for address, role in recording.host_roles.items() if role == "gateway"
+            ),
+        ),
+        connections,
+    )
     detections: list[Detection] = []
-    tally = RequestTally(detector)
+    tally = RequestTally(simulation)
     started = time.perf_counter()
     try:
         summary = replay_pcap(
@@ -228,6 +247,11 @@ def _run_evaluate(
             rule_count=rule_count,
             replay=summary,
             replay_seconds=elapsed,
+            response=ResponseSummary(
+                blocks=list(simulation.blocks.values()),
+                decisions=dict(simulation.decisions),
+                host_roles=recording.host_roles,
+            ),
         ),
     )
     try:
