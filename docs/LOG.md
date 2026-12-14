@@ -197,3 +197,20 @@ These three weaknesses were known from the first audit. They were kept out of th
 - **`load-capture`:** feeds a recording to the live engine, so the dashboard shows exactly the alerts live capture would have raised. The engine it uses never blocks, and doesn't drop packets by the replaying machine's own addresses. The development recording loads as 9 alerts, matching its evaluation report. Checked in the dashboard: the alerts appear under 12 December, when the traffic was recorded.
 - **Found while checking:** the API sent alert, rule and user times without a timezone, so browsers outside UTC would have shown them shifted by their offset. It went unnoticed because this machine runs on UTC. All response times are now marked as UTC.
 
+## 2026-12-14 — Docker demo
+
+- **Images:**
+  - **Backend:** two stages on `python:3.13-slim`, running as uid 10001, with a health check on `/ping`. It generates a secret key on first start, readable only by its owner and kept on the data volume.
+  - **Dashboard:** built with Node and served by nginx's unprivileged image, which also forwards `/api` to the backend. The dashboard and API share one address, so CORS never comes into play.
+- **Demo:** `compose.demo.yml` loads the five lab recordings once (24 alerts). Only the dashboard is published, on `127.0.0.1:8080`. Both containers drop every capability and can't gain privileges.
+- **Checked by hand:**
+  - a fresh start loads the recordings
+  - a restart keeps the key and data and doesn't load the recordings again
+  - the backend port is unreachable from the host
+  - logging in through the dashboard works
+- **CI:** a new job builds both images, starts the demo, logs in with the printed password, and checks that alerts were loaded. The same steps were run locally first.
+- **Found while testing:**
+  - **Lost password:** the one-time password lives only in the first container's logs, so recreating the containers loses it. The demo and README now say how to set a new one.
+  - **Line endings:** Git on Windows would convert the entrypoint script's line endings, which Linux can't run, so `.gitattributes` keeps shell scripts and Dockerfiles in Unix format.
+  - **Slip:** my first check that the key survives a restart didn't actually run. Git Bash rewrote the container path, so the comparison was between two errors. I spotted it in the output and repeated the check properly.
+
