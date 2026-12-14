@@ -4,7 +4,12 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.core.config import DEFAULT_SECRET_KEY, Settings
-from app.core.startup_checks import InsecureSettingsError, check_settings, insecure_settings
+from app.core.startup_checks import (
+    InsecureSettingsError,
+    check_settings,
+    cors_origins,
+    insecure_settings,
+)
 from app.main import app
 
 GOOD_KEY = "x" * 32
@@ -35,6 +40,36 @@ class TestSecretKey:
         (problem,) = insecure_settings(settings(SECRET_KEY=DEFAULT_SECRET_KEY))
 
         assert "secrets.token_urlsafe" in problem
+
+
+class TestCorsOrigins:
+    def test_defaults_to_the_dashboard_dev_server(self):
+        assert cors_origins(settings()) == ["http://localhost:5173", "http://127.0.0.1:5173"]
+
+    def test_wildcard_is_refused(self):
+        with pytest.raises(InsecureSettingsError, match="CORS origins include"):
+            check_settings(settings(CORS_ORIGINS=["*"]))
+
+    def test_old_setting_name_is_still_used(self):
+        old = settings(ALLOWED_HOSTS=["https://ids.example.com"])
+
+        assert cors_origins(old) == ["https://ids.example.com"]
+
+    def test_old_setting_with_wildcard_is_refused(self):
+        with pytest.raises(InsecureSettingsError):
+            check_settings(settings(ALLOWED_HOSTS=["*"]))
+
+
+class TestApiCors:
+    def test_dashboard_origin_is_allowed(self, client):
+        response = client.get("/api/v1/system/health", headers={"Origin": "http://localhost:5173"})
+
+        assert response.headers.get("access-control-allow-origin") == "http://localhost:5173"
+
+    def test_other_sites_are_not(self, client):
+        response = client.get("/api/v1/system/health", headers={"Origin": "https://evil.example"})
+
+        assert "access-control-allow-origin" not in response.headers
 
 
 class TestApiStartup:

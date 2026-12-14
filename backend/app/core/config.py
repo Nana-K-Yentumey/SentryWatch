@@ -7,6 +7,7 @@ allowing configuration via environment variables or .env file.
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Optional
 
 from pydantic_settings import BaseSettings
 
@@ -82,7 +83,12 @@ class Settings(BaseSettings):
 
     # API settings
     API_PREFIX: str = "/api/v1"
-    ALLOWED_HOSTS: list[str] = ["*"]
+    # Web pages allowed to call the API from a browser: the dashboard's own
+    # address. The defaults are the Vite dev server's.
+    CORS_ORIGINS: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
+    # Replaced by CORS_ORIGINS; still accepted, with a warning, so existing
+    # .env files keep working.
+    ALLOWED_HOSTS: Optional[list[str]] = None
 
     class Config:
         env_file = ".env.local"

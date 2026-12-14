@@ -19,7 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.router import api_router
 from app.core.config import settings
 from app.core.logging import ids_logger
-from app.core.startup_checks import InsecureSettingsError, check_settings
+from app.core.startup_checks import InsecureSettingsError, check_settings, cors_origins
 from app.database.init_db import init_database
 from app.api.deps import init_detection_engine
 
@@ -45,6 +45,8 @@ async def lifespan(app: FastAPI):
         raise
     for problem in allowed_problems:
         ids_logger.warning(f"Insecure setting allowed because DEBUG is on: {problem}")
+    if settings.ALLOWED_HOSTS is not None:
+        ids_logger.warning("ALLOWED_HOSTS has been renamed CORS_ORIGINS; please rename it")
 
     # Initialize database tables
     ids_logger.info("Initializing database...")
@@ -103,7 +105,7 @@ app = FastAPI(
 # Add CORS middleware
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.ALLOWED_HOSTS,
+    allow_origins=cors_origins(settings),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
