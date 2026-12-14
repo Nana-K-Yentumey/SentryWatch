@@ -88,13 +88,13 @@ def block_ip(
     db.add(blocked)
     try:
         db.commit()
-    except Exception:
+    except Exception as commit_err:
         db.rollback()
         # UFW already has the deny rule; try to undo it so the firewall
         # state stays consistent with the failed DB write, then fail the
         # request cleanly instead of leaving an orphaned firewall rule.
         ids_logger.error(
-            f"DB commit failed after blocking {ip}; rolling back UFW rule"
+            f"DB commit failed after blocking {ip} ({commit_err}); rolling back UFW rule"
         )
         try:
             fw.unblock_ip(ip)
@@ -106,7 +106,7 @@ def block_ip(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to persist block for IP {ip} (firewall rolled back)",
-        )
+        ) from commit_err
     db.refresh(blocked)
 
     ids_logger.info(f"IP blocked via API: {ip} (reason: {reason})")
@@ -149,12 +149,12 @@ def unblock_ip(
     db.delete(blocked)
     try:
         db.commit()
-    except Exception:
+    except Exception as commit_err:
         db.rollback()
         # Best-effort: re-add the deny rule we just removed so the
         # firewall state matches the (still-present) DB row.
         ids_logger.error(
-            f"DB commit failed after unblocking {ip}; re-adding UFW rule"
+            f"DB commit failed after unblocking {ip} ({commit_err}); re-adding UFW rule"
         )
         try:
             fw.block_ip(ip)
@@ -166,7 +166,7 @@ def unblock_ip(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to persist unblock for IP {ip} (firewall restored)",
-        )
+        ) from commit_err
 
     ids_logger.info(f"IP unblocked via API: {ip}")
     _reload_blocked_if_running()

@@ -14,7 +14,7 @@ from app.core.logging import ids_logger
 
 @lru_cache(maxsize=256)
 def compile_pattern(pattern: str, flags: int = 0) -> Optional[Pattern]:
-    """
+    r"""
     Compile a regex pattern with caching for performance.
 
     Compiled patterns are cached to avoid recompilation overhead
@@ -40,7 +40,7 @@ def compile_pattern(pattern: str, flags: int = 0) -> Optional[Pattern]:
 
 
 def is_valid_regex(pattern: str) -> bool:
-    """
+    r"""
     Check if a string is a valid regex pattern.
 
     Args:
@@ -65,7 +65,7 @@ def is_valid_regex(pattern: str) -> bool:
 def match_pattern(
     pattern: str, text: str, case_sensitive: bool = False
 ) -> Optional[Match]:
-    """
+    r"""
     Match a regex pattern against text.
 
     Args:
@@ -123,7 +123,7 @@ def pattern_matches(
 
 
 def extract_all_matches(pattern: str, text: str, case_sensitive: bool = False) -> list:
-    """
+    r"""
     Extract all matches of a pattern from text.
 
     Args:

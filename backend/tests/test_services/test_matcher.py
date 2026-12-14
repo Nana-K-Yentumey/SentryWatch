@@ -49,7 +49,6 @@ class TestMatchProtocol:
         self.matcher = SignatureMatcher()
 
     def test_any_matches_all(self):
-        sig = make_sig(protocol=ProtocolType.ANY)
         assert self.matcher._match_protocol("TCP", "any") is True
         assert self.matcher._match_protocol("UDP", "any") is True
         assert self.matcher._match_protocol("ICMP", "any") is True
