@@ -104,17 +104,42 @@ class TestCreateAlert:
     def test_does_not_aggregate_outside_window(
         self, db_session: Session, alert_manager: AlertManager, signature: Signature
     ):
-        packet = make_parsed_packet()
-
-        first = alert_manager.create_alert(db_session, signature, packet, aggregate=True)
-
-        # Manually bump timestamp back past the aggregation window
-        first.timestamp = datetime.now(timezone.utc) - timedelta(seconds=120)
+        first = alert_manager.create_alert(
+            db_session, signature, make_parsed_packet(timestamp=1000.0), aggregate=True
+        )
         db_session.flush()
 
-        second = alert_manager.create_alert(db_session, signature, packet, aggregate=True)
+        # Captured 120 s later: outside the 60 s window, whatever the clock says.
+        second = alert_manager.create_alert(
+            db_session, signature, make_parsed_packet(timestamp=1120.0), aggregate=True
+        )
         assert second.id != first.id
         assert second.packet_count == 1
+
+    def test_alert_carries_the_packets_capture_time(
+        self, db_session: Session, alert_manager: AlertManager, signature: Signature
+    ):
+        alert = alert_manager.create_alert(
+            db_session, signature, make_parsed_packet(timestamp=1797108598.5)
+        )
+
+        assert alert.timestamp == datetime(2026, 12, 12, 20, 49, 58, 500000, tzinfo=timezone.utc)
+
+    def test_aggregates_within_the_window_by_capture_time(
+        self, db_session: Session, alert_manager: AlertManager, signature: Signature
+    ):
+        first = alert_manager.create_alert(
+            db_session, signature, make_parsed_packet(timestamp=1000.0)
+        )
+        db_session.flush()
+
+        second = alert_manager.create_alert(
+            db_session, signature, make_parsed_packet(timestamp=1050.0)
+        )
+
+        assert second.id == first.id
+        assert second.packet_count == 2
+        assert second.timestamp == datetime.fromtimestamp(1050.0, timezone.utc)
 
 
 class TestGetAlerts:
@@ -253,7 +278,6 @@ class TestCleanupOldAlerts:
     def test_cleans_old_alerts(
         self, db_session: Session, alert_manager: AlertManager, signature: Signature
     ):
-        from datetime import timedelta
 
         packet = make_parsed_packet()
         alert = alert_manager.create_alert(db_session, signature, packet, aggregate=False)
@@ -267,7 +291,7 @@ class TestCleanupOldAlerts:
     def test_keeps_recent_alerts(
         self, db_session: Session, alert_manager: AlertManager, signature: Signature
     ):
-        packet = make_parsed_packet()
+        packet = make_parsed_packet(timestamp=datetime.now(timezone.utc).timestamp())
         alert_manager.create_alert(db_session, signature, packet, aggregate=False)
         db_session.commit()
 
