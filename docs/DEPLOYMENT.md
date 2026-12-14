@@ -44,7 +44,7 @@ How the app decides whether it may capture: on Linux it reads the effective capa
 
 ### Why the sensor is alert-only
 
-Automatic blocking calls UFW. UFW refuses to run as anyone but root, and it manages the host's own firewall configuration (`/etc/ufw`). Driving it from a container would mean running as root, mounting the host's firewall configuration, and adding `NET_ADMIN`. That would undo most of the hardening above. So the sensor setup raises alerts and doesn't block. To use automatic blocking, run SentryWatch directly on the host, following the README's manual setup and [RESPONSE.md](RESPONSE.md).
+Automatic blocking calls UFW. UFW refuses to run as anyone but root, and it manages the host's own firewall configuration (`/etc/ufw`). Driving it from a container would mean running as root, mounting the host's firewall configuration, and adding `NET_ADMIN`. That would undo most of the hardening above. So the sensor setup raises alerts and doesn't block. To use automatic blocking, run SentryWatch directly on the host, following [SETUP.md](SETUP.md) and [RESPONSE.md](RESPONSE.md).
 
 ### Troubleshooting
 
