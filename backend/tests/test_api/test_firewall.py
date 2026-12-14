@@ -165,6 +165,6 @@ class TestBlockTimes:
             e["ip_address"]: e for e in client.get("/api/v1/firewall/blocked").json()["blocked_ips"]
         }
 
-        assert entries["198.51.100.9"]["expires_at"] == "2026-12-14T15:00:00+00:00"
+        assert entries["198.51.100.9"]["expires_at"] == "2026-12-14T15:00:00Z"
         assert entries["198.51.100.10"]["expires_at"] is None
-        assert entries["198.51.100.10"]["blocked_at"].endswith("+00:00")
+        assert entries["198.51.100.10"]["blocked_at"].endswith("Z")

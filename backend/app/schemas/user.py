@@ -1,7 +1,8 @@
-from datetime import datetime
 from typing import Optional
 
 from pydantic import BaseModel, Field
+
+from app.schemas.types import UtcDateTime
 
 
 class UserCreate(BaseModel):
@@ -18,7 +19,7 @@ class UserResponse(BaseModel):
     id: str = Field(..., description="Unique user ID")
     username: str = Field(..., description="Username")
     is_active: bool = Field(..., description="Whether user is active")
-    created_at: datetime = Field(..., description="Account creation time")
+    created_at: UtcDateTime = Field(..., description="Account creation time")
 
     class Config:
         from_attributes = True
