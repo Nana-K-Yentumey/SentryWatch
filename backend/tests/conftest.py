@@ -169,6 +169,12 @@ def _patch_permissions(monkeypatch: pytest.MonkeyPatch):
         "app.core.permissions.check_root_privileges",
         lambda: True,
     )
+    # On Linux, capture permission comes from the process's capabilities,
+    # which a test runner normally doesn't hold.
+    monkeypatch.setattr(
+        "app.core.permissions.has_effective_capability",
+        lambda capability: True,
+    )
 
 
 @pytest.fixture
