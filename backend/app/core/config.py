@@ -10,6 +10,10 @@ from pathlib import Path
 
 from pydantic_settings import BaseSettings
 
+# Published in this repository, so never safe to use; the API refuses to
+# start with it unless DEBUG is on (see app/core/startup_checks.py).
+DEFAULT_SECRET_KEY = "change-me-to-a-secure-random-secret-key"
+
 
 class Settings(BaseSettings):
     """
@@ -72,7 +76,7 @@ class Settings(BaseSettings):
     AUTO_BLOCK_CRITICAL: bool = False
 
     # JWT settings
-    SECRET_KEY: str = "change-me-to-a-secure-random-secret-key"
+    SECRET_KEY: str = DEFAULT_SECRET_KEY
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440  # 24 hours
 

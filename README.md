@@ -80,6 +80,11 @@ nano .env.local
 Update `.env.local`:
 
 ```env
+# Required: signs login tokens. The API refuses to start without one of at
+# least 32 characters (unless DEBUG=true). Generate one with:
+#   python -c "import secrets; print(secrets.token_urlsafe(32))"
+SECRET_KEY=<paste the generated value here>
+
 NETWORK_INTERFACE=eth0
 # Common names: eth0, ens33, enp0s3, wlan0
 

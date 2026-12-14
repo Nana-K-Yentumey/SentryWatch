@@ -19,6 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.router import api_router
 from app.core.config import settings
 from app.core.logging import ids_logger
+from app.core.startup_checks import InsecureSettingsError, check_settings
 from app.database.init_db import init_database
 from app.api.deps import init_detection_engine
 
@@ -36,6 +37,14 @@ async def lifespan(app: FastAPI):
     ids_logger.info("=" * 60)
     ids_logger.info(f"Starting {settings.APP_NAME} v{settings.APP_VERSION}")
     ids_logger.info("=" * 60)
+
+    try:
+        allowed_problems = check_settings(settings)
+    except InsecureSettingsError as e:
+        ids_logger.error(str(e))
+        raise
+    for problem in allowed_problems:
+        ids_logger.warning(f"Insecure setting allowed because DEBUG is on: {problem}")
 
     # Initialize database tables
     ids_logger.info("Initializing database...")

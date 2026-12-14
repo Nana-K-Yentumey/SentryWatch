@@ -18,6 +18,14 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 
 TEST_DATABASE_URL = "sqlite:///:memory:"
+# Long enough to pass the API's start-up check (app/core/startup_checks.py).
+TEST_SECRET_KEY = "test-secret-key-that-is-long-enough-for-hs256"
+
+
+@pytest.fixture(autouse=True)
+def _test_secret_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Sign and check tokens with a test key, so the API starts in tests."""
+    monkeypatch.setattr("app.core.config.settings.SECRET_KEY", TEST_SECRET_KEY)
 
 
 @pytest.fixture(scope="session")
