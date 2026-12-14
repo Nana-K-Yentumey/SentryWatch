@@ -2,6 +2,7 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from enum import Enum
 from statistics import median
 from typing import Optional
 
@@ -15,6 +16,20 @@ GRACE_BEFORE_SECONDS = 1.0
 GRACE_AFTER_SECONDS = 5.0
 
 TRUE_POSITIVE = "true positive"
+
+
+class MatchRule(Enum):
+    """
+    When an alert counts as detecting an attack.
+
+    TECHNIQUE: the alert's source is the attacker, and its rule declares
+    one of the attack's ATT&CK techniques. ANY_ALERT: the attacker is the
+    alert's source or destination, whatever the rule; used to compare with
+    tools whose rules mostly declare no technique.
+    """
+
+    TECHNIQUE = "technique declared"
+    ANY_ALERT = "any alert"
 
 
 @dataclass
@@ -97,6 +112,7 @@ def score(
     episodes: list[Episode],
     host_roles: dict[str, str],
     requests: Sequence[RequestRecord] = (),
+    match: MatchRule = MatchRule.TECHNIQUE,
 ) -> Score:
     """
     Decide which alerts are true positives and which episodes were detected.
@@ -112,6 +128,7 @@ def score(
         episodes: Ground truth
         host_roles: Role of each lab address, for labelling false positives
         requests: HTTP requests seen during replay, for per-request rates
+        match: When an alert counts as detecting an attack (see MatchRule)
 
     Returns:
         Score: Per-episode and per-alert results
@@ -122,7 +139,7 @@ def score(
         techniques = alert.attck_ids
         matched = False
         for result in results:
-            first = _first_match(alert, result.episode, techniques)
+            first = _first_match(alert, result.episode, techniques, match)
             if first is None:
                 continue
             matched = True
@@ -169,9 +186,12 @@ def _in_window(timestamp: float, episode: Episode) -> bool:
 
 
 def _first_match(
-    alert: Alert, episode: Episode, techniques: tuple[str, ...]
+    alert: Alert, episode: Episode, techniques: tuple[str, ...], match: MatchRule
 ) -> Optional[float]:
-    if alert.src_ip != episode.src_ip or not techniques_overlap(
+    if match is MatchRule.ANY_ALERT:
+        if episode.src_ip not in (alert.src_ip, alert.dest_ip):
+            return None
+    elif alert.src_ip != episode.src_ip or not techniques_overlap(
         techniques, episode.attck_ids
     ):
         return None

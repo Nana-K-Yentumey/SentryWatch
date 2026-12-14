@@ -4,7 +4,7 @@ import pytest
 
 from app.evaluation.alerts import Alert
 from app.evaluation.recording import Episode
-from app.evaluation.scoring import TRUE_POSITIVE, score
+from app.evaluation.scoring import TRUE_POSITIVE, MatchRule, score
 
 ATTACKER, VICTIM, BENIGN = "10.0.0.10", "10.0.0.20", "10.0.0.30"
 ROLES = {ATTACKER: "attacker", VICTIM: "victim", BENIGN: "benign"}
@@ -155,3 +155,31 @@ class TestRequestCounts:
         result = score([], [episode()], ROLES).episodes[0]
 
         assert (result.requests, result.requests_caught) == (0, 0)
+
+
+class TestAnyAlertMatching:
+    def run_any(self, alerts, episodes):
+        return score(alerts, episodes, ROLES, match=MatchRule.ANY_ALERT)
+
+    def test_rule_without_a_technique_counts(self):
+        result = self.run_any([alert(102, rule="Policy")], [episode()])
+
+        assert result.alerts[0].is_true_positive
+
+    def test_reply_to_the_attacker_counts(self):
+        reply = Alert(rule="Policy", severity="low", src_ip=VICTIM, dest_ip=ATTACKER,
+                      detection_times=[102])
+
+        assert self.run_any([reply], [episode()]).episodes[0].detected
+
+    def test_alert_outside_the_attack_is_still_false(self):
+        assert not self.run_any([alert(200, rule="Policy")], [episode()]).alerts[0].is_true_positive
+
+    def test_alert_between_other_hosts_is_still_false(self):
+        other = Alert(rule="Policy", severity="low", src_ip=BENIGN, dest_ip=VICTIM,
+                      detection_times=[102])
+
+        assert self.run_any([other], [episode()]).alerts[0].verdict == "source is the benign host"
+
+    def test_strict_matching_is_the_default(self):
+        assert not run([alert(102, rule="Policy")], [episode()]).alerts[0].is_true_positive
