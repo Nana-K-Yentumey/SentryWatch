@@ -1,8 +1,9 @@
 # Serves the dashboard and forwards API calls to the backend, so the
 # browser talks to one address and CORS never comes into play.
-# SENTRYWATCH_API is filled in at start-up (default: http://backend:8000).
+# Filled in at start-up: SENTRYWATCH_API (default http://backend:8000) and
+# SENTRYWATCH_LISTEN, the address and port to listen on (default 8080).
 server {
-    listen 8080;
+    listen ${SENTRYWATCH_LISTEN};
     server_name _;
     root /usr/share/nginx/html;
 
