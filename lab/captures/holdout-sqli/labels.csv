@@ -1,0 +1,5 @@
+episode_id,name,attck_ids,src_ip,start_ts,end_ts,exit_code,evasion,description
+1,sqlmap_error_and_time,T1190,172.28.0.10,1797235421.433556,1797235435.338708,0,,sqlmap error-based and time-based tests at a deeper level
+2,sqlmap_randomcase_charencode,T1190,172.28.0.10,1797235450.762319,1797235452.149849,0,"random case, full character encoding",sqlmap with random keyword case and every character URL-encoded
+3,sqlmap_login_form,T1190,172.28.0.10,1797235467.592124,1797235468.500196,0,"payload in the request body, which may arrive in a later packet",sqlmap against the login form's POST body
+4,sql_injection_manual_2,T1190,172.28.0.10,1797235484.213204,1797235484.310195,0,,Hand-written injection in structures the other sets don't use
