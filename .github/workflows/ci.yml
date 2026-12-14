@@ -81,6 +81,9 @@ jobs:
       - name: Replay the lab recordings and compare with the baseline
         run: python -m app.cli check-detections
 
+      - name: Check the evaluation page's results are up to date
+        run: python -m app.cli evaluation-summary --check
+
   frontend:
     name: Frontend lint and build
     runs-on: ubuntu-latest

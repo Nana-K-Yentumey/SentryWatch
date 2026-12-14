@@ -6,7 +6,13 @@ from pathlib import Path
 from app.evaluation.alerts import Alert
 from app.evaluation.recording import Episode, Recording
 from app.evaluation.scoring import score
-from app.evaluation.summary import ScoredRecording, read_summary, summarise, write_summary
+from app.evaluation.summary import (
+    ScoredRecording,
+    read_summary,
+    same_results,
+    summarise,
+    write_summary,
+)
 
 ATTACKER, BENIGN, VICTIM = "10.0.0.10", "10.0.0.30", "10.0.0.20"
 ROLES = {ATTACKER: "attacker", BENIGN: "benign", VICTIM: "victim"}
@@ -98,3 +104,11 @@ class TestFile:
 
     def test_missing_file_is_none(self, tmp_path):
         assert read_summary(tmp_path / "none.json") is None
+
+    def test_same_results_ignores_when_they_were_made(self):
+        first = make_summary([], [])
+        later = first | {"generated": "2027-01-01T00:00:00+00:00"}
+        changed = first | {"totals": {}}
+
+        assert same_results(first, later)
+        assert not same_results(first, changed)
