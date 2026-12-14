@@ -90,3 +90,36 @@ class TestRequestsCaught:
 
         assert "| 2 of 4 (50%) |" in report
         assert "| Web attack requests caught | 2 of 4 (50%) |" in report
+
+
+class TestResponseSection:
+    def info(self, response):
+        return RunInfo(
+            recording_name="r", engine="v2", rule_count=6,
+            replay=ReplaySummary(packets_read=1, packets_inspected=1, detections=1),
+            replay_seconds=1.0, response=response,
+        )
+
+    def test_lists_blocks_and_counts_innocent_hosts(self):
+        from app.evaluation.report import ResponseSummary
+        from app.evaluation.response_sim import SimulatedBlock
+
+        response = ResponseSummary(
+            blocks=[SimulatedBlock(ATTACKER, 3600.0, "Brute force"),
+                    SimulatedBlock(BENIGN, 3700.0, "SQL Injection Attempt")],
+            decisions={"BLOCK": 2, "NOT_ESTABLISHED": 5},
+            host_roles={ATTACKER: "attacker", BENIGN: "benign"},
+        )
+
+        report = render_report(score([], [], {}), self.info(response),
+                               datetime(2026, 12, 14, tzinfo=timezone.utc))
+
+        assert "**Hosts other than the attacker that would be blocked: 1**" in report
+        assert f"| {ATTACKER} | attacker | 01:00:00 | Brute force |" in report
+        assert "| skipped: evidence could come from a spoofed address | 5 |" in report
+
+    def test_section_is_left_out_without_a_simulation(self):
+        report = render_report(score([], [], {}), self.info(None),
+                               datetime(2026, 12, 14, tzinfo=timezone.utc))
+
+        assert "## Response simulation" not in report

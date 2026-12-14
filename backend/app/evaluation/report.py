@@ -6,8 +6,10 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from app.detection.replay import ReplaySummary
-from app.evaluation.scoring import GRACE_AFTER_SECONDS, GRACE_BEFORE_SECONDS, Score
 from app.evaluation.alerts import GROUPING_WINDOW_SECONDS
+from app.evaluation.response_sim import SimulatedBlock
+from app.evaluation.scoring import GRACE_AFTER_SECONDS, GRACE_BEFORE_SECONDS, Score
+from app.response.policy import Decision
 
 
 @dataclass(frozen=True)
@@ -21,6 +23,7 @@ class RunInfo:
         rule_count: Number of enabled content rules
         replay: Packet counts from the replay
         replay_seconds: Wall-clock time the replay took
+        response: What automatic blocking would have done, if simulated
     """
 
     recording_name: str
@@ -28,6 +31,7 @@ class RunInfo:
     rule_count: int
     replay: ReplaySummary
     replay_seconds: float
+    response: Optional["ResponseSummary"] = None
 
 
 def render_report(score: Score, info: RunInfo, generated: Optional[datetime] = None) -> str:
@@ -51,6 +55,7 @@ def render_report(score: Score, info: RunInfo, generated: Optional[datetime] = N
         _episodes(score),
         _alerts_by_rule(score, info),
         _false_positives_by_reason(score),
+        *([_response(info.response)] if info.response else []),
         _method(info),
     ]
     return "\n\n".join(sections) + "\n"
@@ -148,6 +153,55 @@ def _false_positives_by_reason(score: Score) -> str:
     if not rows:
         return "## False positives by reason\n\nNone."
     return "## False positives by reason\n\n" + _table(["Reason", "Alerts"], rows)
+
+
+@dataclass(frozen=True)
+class ResponseSummary:
+    """
+    Attributes:
+        blocks: Blocks the response policy would have made
+        decisions: How many detections ended in each decision
+        host_roles: Role of each lab address
+    """
+
+    blocks: list[SimulatedBlock]
+    decisions: dict[str, int]
+    host_roles: dict[str, str]
+
+
+def _response(summary: ResponseSummary) -> str:
+    innocent = [b for b in summary.blocks if summary.host_roles.get(b.address) != "attacker"]
+    lines = [
+        "## Response simulation",
+        "",
+        "What automatic blocking would have done with its default settings switched "
+        "on (minimum severity high, established connections only; see "
+        "`docs/RESPONSE.md`). Only gateway hosts are protected, as the lab sensor "
+        "sits on the bridge.",
+        "",
+        f"**Hosts other than the attacker that would be blocked: {len(innocent)}**",
+        "",
+    ]
+    if summary.blocks:
+        rows = [
+            [
+                b.address,
+                summary.host_roles.get(b.address, "unknown"),
+                datetime.fromtimestamp(b.at, timezone.utc).strftime("%H:%M:%S"),
+                b.rule,
+            ]
+            for b in sorted(summary.blocks, key=lambda b: b.at)
+        ]
+        lines.append(_table(["Address", "Role", "Blocked at (UTC)", "Because of"], rows))
+    else:
+        lines.append("No address would be blocked.")
+    decision_rows = [
+        [Decision[name].value, str(count)]
+        for name, count in sorted(summary.decisions.items(), key=lambda kv: -kv[1])
+    ]
+    if decision_rows:
+        lines += ["", _table(["Decision per detection", "Count"], decision_rows)]
+    return "\n".join(lines)
 
 
 def _method(info: RunInfo) -> str:
