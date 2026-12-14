@@ -61,15 +61,18 @@ def render_report(score: Score, info: RunInfo, generated: Optional[datetime] = N
     return "\n\n".join(sections) + "\n"
 
 
-def _percent(value: float) -> str:
+def percent(value: float) -> str:
+    """A share as a whole percentage, e.g. "42%"."""
     return f"{value:.0%}"
 
 
-def _seconds(value: Optional[float]) -> str:
+def seconds(value: Optional[float]) -> str:
+    """Seconds to one decimal place, or a dash when unknown."""
     return "—" if value is None else f"{value:.1f} s"
 
 
-def _table(header: list[str], rows: list[list[str]]) -> str:
+def table(header: list[str], rows: list[list[str]]) -> str:
+    """A Markdown table."""
     lines = [
         "| " + " | ".join(header) + " |",
         "|" + "|".join("---" for _ in header) + "|",
@@ -82,12 +85,12 @@ def _summary(score: Score, info: RunInfo) -> str:
     rate = info.replay.packets_read / info.replay_seconds if info.replay_seconds else 0.0
     rows = [
         ["Attack episodes detected (recall)",
-         f"{score.detected_episodes} of {len(score.episodes)} ({_percent(score.recall)})"],
+         f"{score.detected_episodes} of {len(score.episodes)} ({percent(score.recall)})"],
         ["Alerts raised", str(len(score.alerts))],
         ["Alerts that point at a real attack (precision)",
-         f"{score.true_positive_alerts} of {len(score.alerts)} ({_percent(score.precision)})"],
+         f"{score.true_positive_alerts} of {len(score.alerts)} ({percent(score.precision)})"],
         ["False-positive alerts", str(len(score.alerts) - score.true_positive_alerts)],
-        ["Median time to detect", _seconds(score.median_time_to_detect)],
+        ["Median time to detect", seconds(score.median_time_to_detect)],
         ["Web attack requests caught",
          _requests_caught(
              sum(r.requests_caught for r in score.episodes),
@@ -97,7 +100,7 @@ def _summary(score: Score, info: RunInfo) -> str:
         ["Per-packet detections", f"{info.replay.detections:,}"],
         ["Replay throughput", f"{rate:,.0f} packets/s"],
     ]
-    return "## Summary\n\n" + _table(["Measure", "Result"], rows)
+    return "## Summary\n\n" + table(["Measure", "Result"], rows)
 
 
 def _episodes(score: Score) -> str:
@@ -110,7 +113,7 @@ def _episodes(score: Score) -> str:
             ", ".join(episode.attck_ids),
             episode.evasion or "—",
             "yes" if result.detected else "**no**",
-            _seconds(result.time_to_detect),
+            seconds(result.time_to_detect),
             _requests_caught(result.requests_caught, result.requests),
             ", ".join(sorted(result.detecting_rules)) or "—",
         ])
@@ -118,7 +121,7 @@ def _episodes(score: Score) -> str:
         "#", "Attack", "ATT&CK", "Evasion", "Detected", "Time to detect",
         "Requests caught", "Detected by",
     ]
-    return "## Attack episodes\n\n" + _table(header, rows)
+    return "## Attack episodes\n\n" + table(header, rows)
 
 
 def _requests_caught(caught: int, total: int) -> str:
@@ -144,7 +147,7 @@ def _alerts_by_rule(score: Score, info: RunInfo) -> str:
         for rule, total in totals.most_common()
     ]
     header = ["Rule", "Scored as", "Alerts", "True positive", "False positive"]
-    return "## Alerts by rule\n\n" + _table(header, rows)
+    return "## Alerts by rule\n\n" + table(header, rows)
 
 
 def _false_positives_by_reason(score: Score) -> str:
@@ -152,7 +155,7 @@ def _false_positives_by_reason(score: Score) -> str:
     rows = [[reason, str(count)] for reason, count in reasons.most_common()]
     if not rows:
         return "## False positives by reason\n\nNone."
-    return "## False positives by reason\n\n" + _table(["Reason", "Alerts"], rows)
+    return "## False positives by reason\n\n" + table(["Reason", "Alerts"], rows)
 
 
 @dataclass(frozen=True)
@@ -194,7 +197,7 @@ def _response(summary: ResponseSummary) -> str:
             ]
             for b in sorted(summary.blocks, key=lambda b: b.at)
         ]
-        lines.append(_table(["Address", "Role", "Blocked at (UTC)", "Because of"], rows))
+        lines.append(table(["Address", "Role", "Blocked at (UTC)", "Because of"], rows))
     else:
         lines.append("No address would be blocked.")
     decision_rows = [
@@ -202,7 +205,7 @@ def _response(summary: ResponseSummary) -> str:
         for name, count in sorted(summary.decisions.items(), key=lambda kv: -kv[1])
     ]
     if decision_rows:
-        lines += ["", _table(["Decision per detection", "Count"], decision_rows)]
+        lines += ["", table(["Decision per detection", "Count"], decision_rows)]
     return "\n".join(lines)
 
 

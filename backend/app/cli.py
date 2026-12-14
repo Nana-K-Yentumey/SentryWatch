@@ -263,6 +263,23 @@ def _run_evaluate(
             ),
         ),
     )
+    if not _write_report(report, output):
+        return EXIT_INPUT_ERROR
+    print(
+        f"Recall {result.recall:.0%}, precision {result.precision:.0%} "
+        f"({len(result.alerts)} alerts, {len(recording.episodes)} episodes)",
+        file=sys.stderr,
+    )
+    return EXIT_OK
+
+
+def _write_report(report: str, output: Optional[Path]) -> bool:
+    """
+    Write a report to a file, or to standard output if none is given.
+
+    Returns:
+        bool: Whether it was written; the error has been printed if not
+    """
     try:
         if output is None:
             # The report uses non-ASCII characters; Windows consoles default
@@ -273,13 +290,8 @@ def _run_evaluate(
             output.write_text(report, encoding="utf-8", newline="\n")
     except OSError as e:
         print(f"error: {e}", file=sys.stderr)
-        return EXIT_INPUT_ERROR
-    print(
-        f"Recall {result.recall:.0%}, precision {result.precision:.0%} "
-        f"({len(result.alerts)} alerts, {len(recording.episodes)} episodes)",
-        file=sys.stderr,
-    )
-    return EXIT_OK
+        return False
+    return True
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
