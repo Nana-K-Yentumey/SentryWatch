@@ -6,12 +6,12 @@ related to signature management.
 """
 
 import re
-from datetime import datetime
 from typing import Annotated, Any, Literal, Optional
 
 from pydantic import BaseModel, Field, StringConstraints, field_validator
 
 from app.core.enums import ProtocolType, SeverityLevel
+from app.schemas.types import UtcDateTime
 
 # TCP flag letters: FIN, SYN, RST, PSH, ACK, URG, ECE, CWR; optional
 # trailing "+" for "at least these flags".
@@ -171,8 +171,8 @@ class SignatureResponse(SignatureBase):
     params: Optional[dict[str, Any]] = Field(
         None, description="Thresholds a behaviour detector runs with"
     )
-    created_at: datetime = Field(..., description="Creation timestamp")
-    updated_at: datetime = Field(..., description="Last update timestamp")
+    created_at: UtcDateTime = Field(..., description="Creation timestamp")
+    updated_at: UtcDateTime = Field(..., description="Last update timestamp")
 
     class Config:
         from_attributes = True  # Enable ORM mode

@@ -11,6 +11,7 @@ from typing import Any, Optional
 from pydantic import BaseModel, Field
 
 from app.core.enums import AlertStatus, SeverityLevel
+from app.schemas.types import UtcDateTime
 
 
 class AlertBase(BaseModel):
@@ -36,12 +37,12 @@ class AlertResponse(AlertBase):
     signature_name: Optional[str] = Field(None, description="Name of triggering signature")
     payload_snippet: Optional[str] = Field(None, description="Excerpt of packet payload")
     status: AlertStatus = Field(..., description="Alert status")
-    timestamp: datetime = Field(..., description="When alert was triggered")
+    timestamp: UtcDateTime = Field(..., description="When alert was triggered")
     packet_count: int = Field(
         default=1,
         description="Packets matched, or for behaviour alerts, detections folded in",
     )
-    created_at: datetime = Field(..., description="Record creation time")
+    created_at: UtcDateTime = Field(..., description="Record creation time")
     detector_kind: str = Field(
         "content", description="content (per-packet rule) or behaviour (built-in detector)"
     )

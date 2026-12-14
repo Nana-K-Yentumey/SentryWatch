@@ -85,6 +85,13 @@ class TestListAlerts:
         assert data["total"] == 3
         assert len(data["alerts"]) == 3
 
+    def test_times_are_marked_as_utc(self, client: TestClient, sample_alerts):
+        # Without a timezone, browsers would read stored UTC times as local.
+        alert = client.get("/api/v1/alerts").json()["alerts"][0]
+
+        assert alert["timestamp"].endswith("Z")
+        assert alert["created_at"].endswith("Z")
+
     def test_filter_by_severity(self, client: TestClient, sample_alerts):
         resp = client.get("/api/v1/alerts?severity=critical")
         assert resp.status_code == 200
