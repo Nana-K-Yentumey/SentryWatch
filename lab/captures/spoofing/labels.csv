@@ -1,0 +1,4 @@
+episode_id,name,attck_ids,src_ip,start_ts,end_ts,exit_code,evasion,description
+1,decoy_scan,T1046,172.28.0.10,1797239925.008878,1797239925.272930,0,decoy source addresses: the office client's and the spare host's,SYN scan sent alongside identical scans forged from two lab hosts
+2,sql_injection_after_decoys,T1190,172.28.0.10,1797239941.147896,1797239941.177489,0,,SQL injection over real connections
+3,ftp_bruteforce_after_decoys,T1110.001,172.28.0.10,1797239956.779592,1797239991.182125,0,,"Password guessing against FTP, 40 passwords, 4 threads"
