@@ -114,7 +114,7 @@
       "dest_ip": null,
       "dest_port": "80,443,8080",
       "applies_to": "http_request",
-      "pattern": "<\\s*script\\b|<[^>]*\\son[a-z]+\\s*=|javascript\\s*:",
+      "pattern": "<\\s*script\\b|<[^>]*[\\s/]on[a-z]+\\s*=|javascript\\s*:",
       "severity": "high",
       "enabled": true,
       "category": "web-attack",
