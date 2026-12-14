@@ -9,6 +9,7 @@ Usage:
     python -m app.cli compare RECORDING_DIR --eve EVE.json [--output FILE]
     python -m app.cli load-capture CAPTURE.pcap
     python -m app.cli check-detections [RECORDING_DIR ...] [--write]
+    python -m app.cli evaluation-summary [--output FILE]
     python -m app.cli set-password USERNAME [--password-stdin]
 
 replay runs a recorded capture through the detection rules and writes one
@@ -26,6 +27,10 @@ capture times. It never blocks anything.
 check-detections replays the lab recordings and fails (exit code 3) if
 any attack the committed baseline detects is missed, or false positives
 rise; --write records the run as the new baseline.
+
+evaluation-summary scores every committed recording with the original rules
+and with the current engine, and writes the JSON the dashboard's evaluation
+page shows.
 
 compare scores SentryWatch and Suricata side by side on a recording (see
 docs/COMPARISON.md). set-password sets a dashboard user's password in the
@@ -70,7 +75,7 @@ from app.detection.replay import replay_pcap
 from app.evaluation.alerts import group_into_alerts
 from app.evaluation.comparison import ComparisonInput, ToolRun, render_comparison
 from app.evaluation.eve import EveError, read_eve_alerts
-from app.evaluation.recording import RecordingError, load_recording
+from app.evaluation.recording import Recording, RecordingError, load_recording
 from app.evaluation.regression import (
     BaselineError,
     RecordingResult,
@@ -81,7 +86,8 @@ from app.evaluation.regression import (
 from app.evaluation.report import ResponseSummary, RunInfo, render_report
 from app.evaluation.requests import RequestTally
 from app.evaluation.response_sim import ResponseSimulation
-from app.evaluation.scoring import score
+from app.evaluation.scoring import Score, score
+from app.evaluation.summary import RESULTS_PATH, ScoredRecording, summarise, write_summary
 from app.response.policy import SEVERITY_ORDER, ResponsePolicy, ResponseSettings
 
 EXIT_OK = 0
@@ -93,6 +99,7 @@ _LOAD_COMMIT_EVERY = 1000
 _REPOSITORY = Path(__file__).resolve().parents[2]
 DEFAULT_CAPTURES_DIR = _REPOSITORY / "lab" / "captures"
 DEFAULT_BASELINE = _REPOSITORY / "docs" / "evaluation" / "regression-baseline.json"
+DEFAULT_ORIGINAL_RULES = _REPOSITORY / "docs" / "evaluation" / "original-rules"
 
 ENGINES = {
     "v1": "content rules (per-packet signature matching)",
@@ -195,6 +202,29 @@ def _build_parser() -> argparse.ArgumentParser:
         "--write",
         action="store_true",
         help="write this run's results as the new baseline instead of checking",
+    )
+
+    summary = commands.add_parser(
+        "evaluation-summary",
+        help="Score every committed recording with each engine, for the evaluation page.",
+    )
+    summary.add_argument(
+        "--output",
+        type=Path,
+        default=RESULTS_PATH,
+        help="where to write the JSON summary (default: %(default)s)",
+    )
+    summary.add_argument(
+        "--rules-dir",
+        type=Path,
+        default=settings.SIGNATURES_DIR,
+        help="the current rules (default: %(default)s)",
+    )
+    summary.add_argument(
+        "--original-rules-dir",
+        type=Path,
+        default=DEFAULT_ORIGINAL_RULES,
+        help="the rules SentryWatch started from (default: %(default)s)",
     )
 
     set_password = commands.add_parser(
@@ -441,7 +471,7 @@ def _run_check_detections(
     """Replay recordings and compare detection with the committed baseline."""
     checking_all = not recordings
     if checking_all:
-        recordings = sorted(p.parent for p in DEFAULT_CAPTURES_DIR.glob("*/labels.csv"))
+        recordings = _committed_recordings()
     results: dict[str, RecordingResult] = {}
     for recording_dir in recordings:
         try:
@@ -479,15 +509,57 @@ def _run_check_detections(
     return EXIT_REGRESSION if outcome.regressions else EXIT_OK
 
 
-def _measure(recording_dir: Path, rules_dir: Path) -> RecordingResult:
-    """Run engine v2 on a recording and score it, as evaluate does."""
+def _score_recording(
+    recording_dir: Path, rules_dir: Path, engine: str = DEFAULT_ENGINE
+) -> tuple[Recording, Score]:
+    """Run an engine on a recording and score it, as evaluate does."""
     recording = load_recording(recording_dir)
-    detector, _, _ = _build_engine(DEFAULT_ENGINE, rules_dir)
+    detector, _, _ = _build_engine(engine, rules_dir)
     if detector is None:
         raise ValueError(f"no enabled rules found in {rules_dir}")
     detections: list[Detection] = []
     replay_pcap(recording.capture_path, detector, detections.append)
-    result = score(group_into_alerts(detections), list(recording.episodes), recording.host_roles)
+    return recording, score(
+        group_into_alerts(detections), list(recording.episodes), recording.host_roles
+    )
+
+
+def _committed_recordings() -> list[Path]:
+    return sorted(p.parent for p in DEFAULT_CAPTURES_DIR.glob("*/labels.csv"))
+
+
+def _run_evaluation_summary(output: Path, rules_dir: Path, original_rules_dir: Path) -> int:
+    """
+    Score every committed recording with the original rules and with the
+    current engine, and write the summary the evaluation page shows.
+    """
+    scored = []
+    for recording_dir in _committed_recordings():
+        try:
+            runs = {
+                "original": _score_recording(recording_dir, original_rules_dir, "v1"),
+                "current": _score_recording(recording_dir, rules_dir, DEFAULT_ENGINE),
+            }
+        except (RecordingError, Scapy_Exception, ValueError) as e:
+            print(f"error: {recording_dir}: {e}", file=sys.stderr)
+            return EXIT_INPUT_ERROR
+        recording = next(iter(runs.values()))[0]
+        scored.append(
+            ScoredRecording(recording, {engine: result for engine, (_, result) in runs.items()})
+        )
+        print(f"Scored {recording_dir.name}", file=sys.stderr)
+    try:
+        write_summary(summarise(scored), output)
+    except OSError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return EXIT_INPUT_ERROR
+    print(f"Wrote {output}", file=sys.stderr)
+    return EXIT_OK
+
+
+def _measure(recording_dir: Path, rules_dir: Path) -> RecordingResult:
+    """Run engine v2 on a recording and reduce its score to what the baseline keeps."""
+    _, result = _score_recording(recording_dir, rules_dir)
     return RecordingResult(
         episodes=len(result.episodes),
         detected=tuple(sorted(r.episode.name for r in result.episodes if r.detected)),
@@ -615,6 +687,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return _run_replay(args.capture, args.rules_dir, args.output, args.engine)
     if args.command == "load-capture":
         return _run_load_capture(args.capture)
+    if args.command == "evaluation-summary":
+        return _run_evaluation_summary(args.output, args.rules_dir, args.original_rules_dir)
     if args.command == "check-detections":
         return _run_check_detections(args.recordings, args.baseline, args.rules_dir, args.write)
     if args.command == "set-password":
