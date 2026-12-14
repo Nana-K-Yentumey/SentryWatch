@@ -1,0 +1,196 @@
+{
+  "about": "How each engine scores on the committed lab recordings. Regenerate with 'python -m app.cli evaluation-summary'; method: docs/evaluation/README.md.",
+  "generated": "2026-12-14T21:00:25+00:00",
+  "engines": {
+    "current": "Current engine",
+    "original": "Original rules"
+  },
+  "totals": {
+    "current": {
+      "detected": 25,
+      "alerts": 24,
+      "false_positives": 2,
+      "attacks": 30
+    },
+    "original": {
+      "detected": 22,
+      "alerts": 261,
+      "false_positives": 240,
+      "attacks": 30
+    }
+  },
+  "by_recording": [
+    {
+      "recording": "baseline",
+      "label": "Development",
+      "attacks": 12,
+      "current": {
+        "detected": 9,
+        "alerts": 9,
+        "false_positives": 0
+      },
+      "original": {
+        "detected": 8,
+        "alerts": 94,
+        "false_positives": 83
+      }
+    },
+    {
+      "recording": "holdout",
+      "label": "Held-out",
+      "attacks": 6,
+      "current": {
+        "detected": 4,
+        "alerts": 3,
+        "false_positives": 0
+      },
+      "original": {
+        "detected": 5,
+        "alerts": 71,
+        "false_positives": 68
+      }
+    },
+    {
+      "recording": "holdout-sqli",
+      "label": "Held-out SQL injection",
+      "attacks": 4,
+      "current": {
+        "detected": 4,
+        "alerts": 3,
+        "false_positives": 0
+      },
+      "original": {
+        "detected": 3,
+        "alerts": 27,
+        "false_positives": 25
+      }
+    },
+    {
+      "recording": "holdout-web",
+      "label": "Held-out web",
+      "attacks": 5,
+      "current": {
+        "detected": 5,
+        "alerts": 4,
+        "false_positives": 0
+      },
+      "original": {
+        "detected": 3,
+        "alerts": 27,
+        "false_positives": 25
+      }
+    },
+    {
+      "recording": "spoofing",
+      "label": "Spoofing",
+      "attacks": 3,
+      "current": {
+        "detected": 3,
+        "alerts": 5,
+        "false_positives": 2
+      },
+      "original": {
+        "detected": 3,
+        "alerts": 42,
+        "false_positives": 39
+      }
+    }
+  ],
+  "by_technique": [
+    {
+      "id": "T1018",
+      "name": "Remote System Discovery",
+      "attacks": 3,
+      "current": 3,
+      "original": 1
+    },
+    {
+      "id": "T1046",
+      "name": "Network Service Discovery",
+      "attacks": 7,
+      "current": 5,
+      "original": 7
+    },
+    {
+      "id": "T1110.001",
+      "name": "Brute Force: Password Guessing",
+      "attacks": 6,
+      "current": 3,
+      "original": 5
+    },
+    {
+      "id": "T1190",
+      "name": "Exploit Public-Facing Application",
+      "attacks": 14,
+      "current": 14,
+      "original": 9
+    }
+  ],
+  "false_positives_by_rule": [
+    {
+      "rule": "ICMP Ping Sweep",
+      "current": 0,
+      "original": 156
+    },
+    {
+      "rule": "FTP Login Attempt",
+      "current": 0,
+      "original": 22
+    },
+    {
+      "rule": "SSH Brute Force Attempt",
+      "current": 0,
+      "original": 14
+    },
+    {
+      "rule": "TCP SYN Scan Detection",
+      "current": 0,
+      "original": 12
+    },
+    {
+      "rule": "SMB Connection Attempt",
+      "current": 0,
+      "original": 7
+    },
+    {
+      "rule": "SQL Injection Attempt",
+      "current": 0,
+      "original": 7
+    },
+    {
+      "rule": "Telnet Access Attempt",
+      "current": 0,
+      "original": 7
+    },
+    {
+      "rule": "DNS Zone Transfer",
+      "current": 0,
+      "original": 6
+    },
+    {
+      "rule": "RDP Connection Attempt",
+      "current": 0,
+      "original": 6
+    },
+    {
+      "rule": "Port scan",
+      "current": 2,
+      "original": 0
+    },
+    {
+      "rule": "Directory Traversal Attempt",
+      "current": 0,
+      "original": 1
+    },
+    {
+      "rule": "Shell Command Injection",
+      "current": 0,
+      "original": 1
+    },
+    {
+      "rule": "XSS Attempt Detection",
+      "current": 0,
+      "original": 1
+    }
+  ]
+}
