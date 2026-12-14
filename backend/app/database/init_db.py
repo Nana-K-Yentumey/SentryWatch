@@ -4,6 +4,7 @@ Database initialization module.
 Handles database creation, table setup, and initial data seeding.
 """
 
+import sys
 from pathlib import Path
 from sqlalchemy import inspect
 from sqlalchemy.orm import Session
@@ -90,30 +91,54 @@ def init_database() -> None:
 
 
 def seed_default_user() -> None:
-    """Create a default admin user if no users exist in the database."""
-    from app.models.user import User
-    from app.core.auth import hash_password
+    """
+    Make sure the admin account exists and doesn't have the old default password.
+
+    A new database gets an admin account with ADMIN_PASSWORD, or with a
+    random password printed once to the console (never to the log file).
+
+    Raises:
+        InsecureSettingsError: If the admin account still has the password
+            once seeded by default and DEBUG is off
+    """
+    from app.core.startup_checks import InsecureSettingsError
+    from app.services.admin_account import (
+        ADMIN_USERNAME,
+        create_first_admin,
+        has_old_default_password,
+    )
 
     db = SessionLocal()
     try:
-        existing = db.query(User).first()
-        if existing:
-            ids_logger.info("Default user already exists, skipping seed")
-            return
-
-        default_user = User(
-            username="admin",
-            hashed_password=hash_password("admin123"),
-            is_active=True,
-        )
-        db.add(default_user)
+        generated = create_first_admin(db, settings.ADMIN_PASSWORD or None)
         db.commit()
-        ids_logger.info("Default user seeded: admin / admin123")
-    except Exception as e:
-        db.rollback()
-        ids_logger.warning(f"Could not seed default user: {e}")
+        if generated is not None:
+            _show_generated_password(ADMIN_USERNAME, generated)
+            ids_logger.info("Admin account created; its password was printed to the console")
+        elif has_old_default_password(db):
+            message = (
+                "The admin account still has the old default password admin123. "
+                "Set a new one with: python -m app.cli set-password admin"
+            )
+            if not settings.DEBUG:
+                raise InsecureSettingsError(f"Refusing to start: {message}")
+            ids_logger.warning(f"Allowed because DEBUG is on: {message}")
     finally:
         db.close()
+
+
+def _show_generated_password(username: str, password: str) -> None:
+    # Printed rather than logged, so the password never reaches the log file.
+    banner = "=" * 64
+    print(
+        f"\n{banner}\n"
+        f"  Created the {username!r} account. Its password, shown only now:\n\n"
+        f"      {password}\n\n"
+        f"  Change it any time with: python -m app.cli set-password {username}\n"
+        f"{banner}\n",
+        file=sys.stderr,
+        flush=True,
+    )
 
 
 def seed_default_signatures() -> int:

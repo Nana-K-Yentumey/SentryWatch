@@ -80,6 +80,9 @@ class Settings(BaseSettings):
     SECRET_KEY: str = DEFAULT_SECRET_KEY
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440  # 24 hours
+    # Password for the admin account created in a new database, at least 12
+    # characters. Empty means a random one, printed once at first start.
+    ADMIN_PASSWORD: str = ""
 
     # API settings
     API_PREFIX: str = "/api/v1"
