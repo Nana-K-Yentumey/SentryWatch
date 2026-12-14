@@ -92,6 +92,7 @@ CASES = {
             "q=<img src=x onerror=alert(1)>",
             "q=<svg onload=alert(1)>",
             "url=javascript:alert(document.cookie)",
+            "q=<details/ontoggle=alert(1) open>",
         ],
         [
             "q=chicken <3",

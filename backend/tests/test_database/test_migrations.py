@@ -252,3 +252,29 @@ class TestSqlInjectionSecondRevision:
             ).scalar()
         assert migration.FIRST_REVISION == first_web["SQL Injection Attempt"][1]
         assert pattern == migration.SECOND_REVISION
+
+
+class TestXssSlashChange:
+    def test_unedited_xss_rule_is_updated(self, tmp_path):
+        migration = load_migration("d2b6f8c1a473_xss_rule_slash_before_handler.py")
+        first_web = load_migration("a8e4c2f5b713_update_builtin_web_rules.py").PATTERNS
+        original = first_web["XSS Attempt Detection"][0]
+        engine = sqlite_engine(tmp_path / "old.db")
+        make_old_style_database(engine)
+        with engine.begin() as connection:
+            connection.execute(text("delete from signatures where name='XSS Attempt Detection'"))
+            connection.execute(
+                text("insert into signatures (id, name, protocol, severity, enabled, pattern, "
+                     "created_at, updated_at) values ('s6', 'XSS Attempt Detection', 'TCP', "
+                     "'HIGH', 1, :p, '2026-01-01', '2026-01-01')"),
+                {"p": original},
+            )
+
+        upgrade_database(engine)
+
+        with engine.connect() as connection:
+            pattern = connection.execute(
+                text("select pattern from signatures where id='s6'")
+            ).scalar()
+        assert migration.PREVIOUS == first_web["XSS Attempt Detection"][1]
+        assert pattern == migration.UPDATED

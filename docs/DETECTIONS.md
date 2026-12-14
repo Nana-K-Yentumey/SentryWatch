@@ -205,3 +205,11 @@ The other parts of the first revision stay as they are.
 **Expected limits:**
 - **Plain values can't be caught:** `sqlmap` also sends the parameter's original value (`q=soup`) and random numbers, so even a perfect rule can't catch every request.
 - **The POST body test:** if a client sends the headers and body in separate packets, the body isn't checked. The login-form scenario tests this.
+
+### Change: XSS event handlers after a slash (2026-12-14)
+
+**Before:** the XSS rule required whitespace before an event handler inside a tag, so `<svg/onload=alert(1)>` was missed. Browsers accept a slash there.
+
+**After:** a slash counts too (`<[^>]*[\s/]on[a-z]+\s*=`).
+
+**Why:** found while listing per-request results on the development recording, which has already been scored. No held-out data was used.
