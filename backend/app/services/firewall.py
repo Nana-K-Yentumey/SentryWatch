@@ -35,9 +35,13 @@ def block_ip(ip: str) -> bool:
     """
     Block an IP address via ufw.
 
+    The rule is inserted first: UFW applies the first rule that matches, so
+    a deny appended after an existing allow (such as "allow 22/tcp") would
+    never take effect for that traffic.
+
     Returns True if the ufw deny rule was added or already present.
     """
-    success, output = _run_ufw("deny", "from", ip)
+    success, output = _run_ufw("insert", "1", "deny", "from", ip)
     if success:
         ids_logger.info(f"UFW: blocked {ip}")
         return True

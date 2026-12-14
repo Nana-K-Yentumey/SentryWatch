@@ -11,7 +11,8 @@ class TestBlockIP:
         mock_run.return_value = (True, "Rule added")
         result = fw.block_ip("10.0.0.1")
         assert result is True
-        mock_run.assert_called_once_with("deny", "from", "10.0.0.1")
+        # Inserted first, so it can't be overridden by an earlier allow rule.
+        mock_run.assert_called_once_with("insert", "1", "deny", "from", "10.0.0.1")
 
     @patch("app.services.firewall._run_ufw")
     def test_block_ip_failure(self, mock_run):
