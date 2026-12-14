@@ -386,11 +386,43 @@ HOLDOUT_SQLI_SCENARIOS = [
     ),
 ]
 
+# Checks automatic blocking (docs/RESPONSE.md): a scan with forged decoy
+# source addresses, which must never get those addresses blocked, then
+# attacks over real connections, which should get the attacker blocked.
+SPOOFING_SCENARIOS = [
+    Scenario(
+        name="decoy_scan",
+        attck_ids="T1046",
+        command=(
+            f"nmap -sS -Pn -n -D {HOSTS['benign']},{HOSTS['spare']} "
+            f"--top-ports 200 {VICTIM}"
+        ),
+        description="SYN scan sent alongside identical scans forged from two lab hosts",
+        evasion="decoy source addresses: the office client's and the spare host's",
+    ),
+    Scenario(
+        name="sql_injection_after_decoys",
+        attck_ids="T1190",
+        command=" && ".join(
+            _get("/search", f"q={payload}")
+            for payload in ("1' OR 'a'='a", "x' UNION SELECT NULL--")
+        ),
+        description="SQL injection over real connections",
+    ),
+    Scenario(
+        name="ftp_bruteforce_after_decoys",
+        attck_ids="T1110.001",
+        command=f"hydra -l labuser -P /lab/passwords.txt -t 4 -I ftp://{VICTIM}",
+        description="Password guessing against FTP, 40 passwords, 4 threads",
+    ),
+]
+
 SCENARIO_SETS = {
     "standard": SCENARIOS,
     "holdout": HOLDOUT_SCENARIOS,
     "holdout-web": HOLDOUT_WEB_SCENARIOS,
     "holdout-sqli": HOLDOUT_SQLI_SCENARIOS,
+    "spoofing": SPOOFING_SCENARIOS,
 }
 
 # Which harmless look-alike searches the office client adds in each set.
@@ -399,6 +431,7 @@ SEARCH_SETS = {
     "holdout": "holdout",
     "holdout-web": "holdout",
     "holdout-sqli": "holdout-sqli",
+    "spoofing": "standard",
 }
 
 
