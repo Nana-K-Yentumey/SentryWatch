@@ -1,0 +1,6 @@
+# Shell scripts and Dockerfiles run in Linux containers; keep them LF even
+# on Windows checkouts, or the container can't run them.
+*.sh text eol=lf
+Dockerfile text eol=lf
+*.conf text eol=lf
+*.template text eol=lf
