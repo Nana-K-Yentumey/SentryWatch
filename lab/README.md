@@ -37,7 +37,7 @@ The run takes about 15 minutes. It builds and starts the lab, starts the capture
 
 Episode times are read from the lab's own clock, the same clock that timestamps the captured packets, so labels and packets line up to within milliseconds.
 
-Only `captures/baseline/` and the `captures/holdout*/` recordings are committed; other recordings are ignored by git.
+Only `captures/baseline/`, the `captures/holdout*/` recordings and `captures/spoofing/` are committed; other recordings are ignored by git.
 
 ## Attacks
 
@@ -91,6 +91,16 @@ Recorded before the SQL injection rule's second revision, to check it on attacks
 | `sqlmap_randomcase_charencode` | T1190 | `sqlmap` boolean and UNION tests | Random keyword case, every character URL-encoded |
 | `sqlmap_login_form` | T1190 | `sqlmap` against the login form's POST body | Payload in the request body |
 | `sql_injection_manual_2` | T1190 | Hand-written: `') OR ('1'='1`, `ORDER BY`, `HAVING`, `IN (SELECT …)`, `ASCII(SUBSTRING(…))`, stacked `SELECT` | |
+
+### Automatic blocking (`--set spoofing`)
+
+Checks the response policy in [docs/RESPONSE.md](../docs/RESPONSE.md). A decoy scan sends identical SYN scans forged to come from the office client and the spare host, so the scan detector reports scans "from" them. Blocking must never pick those addresses: a forged address can't complete a handshake. SQL injection and password guessing over real connections follow, and should get the attacker blocked.
+
+| Scenario | ATT&CK | What it does | Evasion |
+|---|---|---|---|
+| `decoy_scan` | T1046 | `nmap -D` SYN scan of 200 ports | Forged decoy source addresses |
+| `sql_injection_after_decoys` | T1190 | Two SQL injection requests | |
+| `ftp_bruteforce_after_decoys` | T1110.001 | 40 passwords against FTP | |
 
 ## Normal traffic
 
