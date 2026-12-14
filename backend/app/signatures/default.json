@@ -98,7 +98,7 @@
       "dest_ip": null,
       "dest_port": "80,443,8080",
       "applies_to": "http_request",
-      "pattern": "(?:['\"]\\s*(?:or|and)\\s+['\"]?\\w+['\"]?\\s*(?:=|like)\\s*['\"]?\\w+)|(?:\\bunion\\s+(?:all\\s+)?select\\b)|(?:;\\s*(?:drop|delete|insert|update|alter|create|exec)\\s)|(?:['\"]\\s*(?:--|#))|(?:\\b(?:sleep|benchmark|pg_sleep)\\s*\\(|\\bwaitfor\\s+delay\\b)|(?:\\b(?:and|or)\\s+\\d+\\s*=\\s*\\d+)",
+      "pattern": "(?:['\"]\\s*(?:or|and)\\s+['\"]?\\w+['\"]?\\s*(?:=|like)\\s*['\"]?\\w+)|(?:\\bunion\\s+(?:all\\s+)?select\\b)|(?:;\\s*(?:drop|delete|insert|update|alter|create|exec)\\s)|(?:['\"]\\s*(?:--|#))|(?:\\b(?:sleep|benchmark|pg_sleep)\\s*\\(|\\bwaitfor\\s+delay\\b)|(?:\\b(?:and|or)\\s+\\(*\\s*\\d+\\s*=\\s*\\d+)|(?:(?:\\b(?:and|or|r?like|regexp|in)\\b|[=,]|\\|\\|)\\s*\\(+\\s*select\\b)|(?:\\bcase\\s+when\\s*\\(?\\s*\\w+\\s*(?:=|<|>|\\s+between\\b))|(?:\\b(?:and|or)\\s+\\(*\\s*\\d+\\s+between\\s+\\d+\\s+and\\s+\\d+)|(?:\\border\\s+by\\s+\\d+\\s*(?:--|#))|(?:(?:extractvalue|updatexml|xmltype)\\s*\\(|\\bctxsys\\.drithsx\\b)|(?:['\"]\\s*\\)+\\s*(?:and|or)\\s+\\(*\\s*['\"\\d])",
       "severity": "critical",
       "enabled": true,
       "category": "web-attack",
