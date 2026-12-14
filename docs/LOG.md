@@ -135,3 +135,33 @@ One dated entry per decision or discovery. Newest at the bottom.
   - **Simulation only:** the lab results simulate decisions and never run UFW. UFW handling and expiry are covered by unit tests.
   - **Shared addresses:** blocking an address many people share, such as a NAT gateway, still blocks them all.
 - **Slip, caught:** I stashed work to compare a test failure against `main`, and restoring it clashed with a `data/` folder my own test run had created in the repo root. I checked every restored file against the stash before dropping it; nothing was lost. The failure itself was already on `main`: one migration test assumes it runs from `backend/`.
+
+## 2026-12-14 — Comparison with Suricata
+
+- **Method first:** before scoring, `docs/COMPARISON.md` fixed:
+  - **Setup:** Suricata 8.0.8, ET Open as shipped, `HOME_NET` set to the victim.
+  - **Scoring:** a strict score (the rule must declare the attack's ATT&CK technique) and an any-alert score, for both tools.
+  - **Expectations**, written down before any result.
+  - **No mapping:** Suricata's rules weren't mapped to techniques by hand, because that would have me grading the competitor.
+- **Two decisions came from one trial run:**
+  - **Checksum rules left out:** 5,408 of 5,482 alerts were "invalid checksum", an artifact of recording on a Docker bridge, so those three rules were left out.
+  - **Replies count:** some ET rules alert on the server's reply, so the any-alert score counts the attacker on either side.
+- **Built:**
+  - a runner for Suricata
+  - an `eve.json` reader
+  - the any-alert score
+  - a `compare` command
+  - a script that repeats a recording, for speed tests
+- **Results across 30 attacks:**
+  - **Attacks detected:** SentryWatch 25, Suricata 23 (any alert) or 6 (strict).
+  - **False alarms on normal traffic:** SentryWatch 2, Suricata 88.
+  - **Speed:** Suricata 2.5 times faster on a 321,350-packet file.
+- **Expectations that were wrong:**
+  - **Web attacks:** I expected Suricata to win. SentryWatch caught 14 of 14, Suricata 12.
+  - **Speed:** I expected a bigger gap. Suricata ran single-threaded in Docker on Windows, far from its best.
+- **Finding for later:** about three-quarters of SentryWatch's time goes into parsing packets with Scapy, before any rule runs. That also caps live capture at a few thousand packets a second.
+- **Home advantage, stated:** SentryWatch's web rules were revised after the held-out web recordings were scored. On the two recordings neither tool was tuned on, SentryWatch detected 7 of 9 attacks and Suricata 6 of 9.
+- **Slips, caught:**
+  - **Wrong figures:** three figures in the first draft of the results were wrong. Every figure was then recomputed from the reports.
+  - **Stash too wide:** a stash meant to set aside new code also took files under `lab/`. Nothing was lost, and the running Suricata job wasn't affected.
+
