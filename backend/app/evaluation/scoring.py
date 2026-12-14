@@ -1,10 +1,12 @@
 """Scoring alerts against labelled attack episodes."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from statistics import median
 from typing import Optional
 
 from app.evaluation.alerts import Alert
+from app.evaluation.requests import RequestRecord
 from app.evaluation.recording import Episode
 
 # Packets can be captured slightly before the attack's recorded start (the
@@ -24,11 +26,16 @@ class EpisodeResult:
         episode: The attack
         detecting_rules: Rules with a true-positive alert for this episode
         first_detection: Capture time of the earliest matching detection
+        requests: HTTP requests the attack's source sent during the attack
+        requests_caught: Those that raised a detection for the attack's
+            technique
     """
 
     episode: Episode
     detecting_rules: set[str] = field(default_factory=set)
     first_detection: Optional[float] = None
+    requests: int = 0
+    requests_caught: int = 0
 
     @property
     def detected(self) -> bool:
@@ -89,6 +96,7 @@ def score(
     alerts: list[Alert],
     episodes: list[Episode],
     host_roles: dict[str, str],
+    requests: Sequence[RequestRecord] = (),
 ) -> Score:
     """
     Decide which alerts are true positives and which episodes were detected.
@@ -103,6 +111,7 @@ def score(
         alerts: Alerts to score, from group_into_alerts
         episodes: Ground truth
         host_roles: Role of each lab address, for labelling false positives
+        requests: HTTP requests seen during replay, for per-request rates
 
     Returns:
         Score: Per-episode and per-alert results
@@ -124,7 +133,20 @@ def score(
             alert, episodes, host_roles
         )
         scored.append(ScoredAlert(alert, verdict))
+    for result in results:
+        _count_requests(result, requests)
     return Score(episodes=results, alerts=scored)
+
+
+def _count_requests(result: EpisodeResult, requests: Sequence[RequestRecord]) -> None:
+    episode = result.episode
+    during = [
+        r for r in requests if r.src_ip == episode.src_ip and _in_window(r.timestamp, episode)
+    ]
+    result.requests = len(during)
+    result.requests_caught = sum(
+        techniques_overlap(r.techniques, episode.attck_ids) for r in during
+    )
 
 
 def techniques_overlap(rule_ids: tuple[str, ...], episode_ids: tuple[str, ...]) -> bool:

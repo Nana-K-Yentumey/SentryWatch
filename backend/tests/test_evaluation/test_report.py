@@ -52,8 +52,8 @@ class TestRenderReport:
     def test_episode_rows_show_detection_and_evasion(self):
         report = make_report()
 
-        assert "| 1 | `port_scan_fast` | T1046 | — | yes | 4.0 s | Scan |" in report
-        assert "| 2 | `port_scan_slow` | T1046 | low and slow | **no** | — | — |" in report
+        assert "| 1 | `port_scan_fast` | T1046 | — | yes | 4.0 s | — | Scan |" in report
+        assert "| 2 | `port_scan_slow` | T1046 | low and slow | **no** | — | — | — |" in report
 
     def test_alerts_by_rule_and_false_positive_reasons(self):
         report = make_report()
@@ -66,3 +66,27 @@ class TestRenderReport:
 
         assert "## Method" in report
         assert report.endswith("not live capture speed.\n")
+
+
+class TestRequestsCaught:
+    def test_web_episode_shows_requests_caught(self):
+        from app.evaluation.requests import RequestRecord
+
+        episodes = [Episode(1, "sqli", ("T1190",), ATTACKER, 100, 110)]
+        requests = [
+            RequestRecord(101, ATTACKER, ("T1190",)),
+            RequestRecord(102, ATTACKER, ()),
+            RequestRecord(103, ATTACKER, ()),
+            RequestRecord(104, ATTACKER, ("T1190",)),
+        ]
+        result = score([], episodes, {ATTACKER: "attacker"}, requests)
+        info = RunInfo(
+            recording_name="web", engine="content rules", rule_count=6,
+            replay=ReplaySummary(packets_read=10, packets_inspected=10, detections=2),
+            replay_seconds=1.0,
+        )
+
+        report = render_report(result, info, datetime(2026, 12, 14, tzinfo=timezone.utc))
+
+        assert "| 2 of 4 (50%) |" in report
+        assert "| Web attack requests caught | 2 of 4 (50%) |" in report

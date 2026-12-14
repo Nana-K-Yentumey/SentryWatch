@@ -83,6 +83,11 @@ def _summary(score: Score, info: RunInfo) -> str:
          f"{score.true_positive_alerts} of {len(score.alerts)} ({_percent(score.precision)})"],
         ["False-positive alerts", str(len(score.alerts) - score.true_positive_alerts)],
         ["Median time to detect", _seconds(score.median_time_to_detect)],
+        ["Web attack requests caught",
+         _requests_caught(
+             sum(r.requests_caught for r in score.episodes),
+             sum(r.requests for r in score.episodes),
+         )],
         ["Packets replayed", f"{info.replay.packets_read:,} ({info.replay.packets_inspected:,} IP or ARP)"],
         ["Per-packet detections", f"{info.replay.detections:,}"],
         ["Replay throughput", f"{rate:,.0f} packets/s"],
@@ -101,10 +106,18 @@ def _episodes(score: Score) -> str:
             episode.evasion or "—",
             "yes" if result.detected else "**no**",
             _seconds(result.time_to_detect),
+            _requests_caught(result.requests_caught, result.requests),
             ", ".join(sorted(result.detecting_rules)) or "—",
         ])
-    header = ["#", "Attack", "ATT&CK", "Evasion", "Detected", "Time to detect", "Detected by"]
+    header = [
+        "#", "Attack", "ATT&CK", "Evasion", "Detected", "Time to detect",
+        "Requests caught", "Detected by",
+    ]
     return "## Attack episodes\n\n" + _table(header, rows)
+
+
+def _requests_caught(caught: int, total: int) -> str:
+    return "—" if total == 0 else f"{caught} of {total} ({caught / total:.0%})"
 
 
 def _alerts_by_rule(score: Score, info: RunInfo) -> str:
@@ -153,6 +166,10 @@ def _method(info: RunInfo) -> str:
         "their parent). Rules that declare none never count as detecting an attack.",
         "- **False positive:** every other alert, including alerts on attack "
         "traffic from a rule meant for a different technique.",
+        "- **Requests caught:** for attacks that send HTTP requests, how many of the "
+        "requests the attack's source sent during the attack raised a detection for "
+        "the attack's technique. An attack can count as detected while most of its "
+        "requests go unrecognised.",
         "- **Recall** is the share of attack episodes with at least one "
         "true-positive alert; **precision** is the share of alerts that are "
         "true positives.",
