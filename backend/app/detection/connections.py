@@ -3,9 +3,10 @@ TCP connection tracking for behaviour detection.
 
 Follows each TCP handshake far enough to tell an attempted connection from
 an established one. Completing a handshake needs the server's replies to
-reach the client, so a spoofed source address cannot establish a
-connection; detections built on established connections are therefore
-safe grounds for automatic responses.
+reach the client: the client's final ACK must acknowledge the sequence
+number the server chose in its SYN-ACK, which a spoofed source never sees.
+So a spoofed source address cannot establish a connection, and detections
+built on established connections are safe grounds for automatic responses.
 """
 
 from collections import OrderedDict
@@ -18,6 +19,7 @@ from app.services.parser import ParsedPacket
 
 DEFAULT_CAPACITY = 65_536
 DEFAULT_IDLE_TIMEOUT_SECONDS = 300.0
+SEQUENCE_SPACE = 2**32
 
 
 class ConnectionState(Enum):
@@ -50,6 +52,13 @@ class Connection:
     # Stays True once the handshake completed, even after a reset or close:
     # the response policy needs to know a real connection existed.
     was_established: bool = False
+    # Initial sequence numbers from the SYN and the SYN-ACK: the handshake
+    # only completes when each side acknowledges the other's plus one.
+    client_isn: Optional[int] = None
+    server_isn: Optional[int] = None
+    # Two SYN-ACKs that disagree mean someone answered in the server's name;
+    # such a connection is never treated as established.
+    conflicting_answers: bool = False
     # Authentication progress, followed only on established SSH connections.
     ssh_auth: Optional[SshAuthState] = None
 
@@ -160,7 +169,7 @@ class ConnectionTable:
         )
 
         if "S" in flags and "A" not in flags:
-            return self._open(forward, packet.timestamp)
+            return self._open(forward, packet.timestamp, packet.tcp_seq)
 
         key = forward if forward in self._connections else reverse
         connection = self._touch(key, packet.timestamp)
@@ -170,24 +179,47 @@ class ConnectionTable:
         if "R" in flags:
             connection.state = ConnectionState.RESET
         elif "S" in flags and "A" in flags and key == reverse:
-            if connection.state is ConnectionState.ATTEMPTED:
-                connection.state = ConnectionState.ANSWERED
+            self._answer(connection, packet)
         elif "F" in flags:
             connection.state = ConnectionState.CLOSED
-        elif "A" in flags and key == forward and connection.state is ConnectionState.ANSWERED:
+        elif (
+            "A" in flags
+            and key == forward
+            and connection.state is ConnectionState.ANSWERED
+            and not connection.conflicting_answers
+            and packet.tcp_ack is not None
+            and packet.tcp_ack == _next_sequence(connection.server_isn)
+        ):
             connection.state = ConnectionState.ESTABLISHED
             connection.was_established = True
             return self._event(EventKind.ESTABLISHED, connection, packet.timestamp)
         return None
 
-    def _open(self, key: ConnectionKey, timestamp: float) -> Optional[ConnectionEvent]:
+    @staticmethod
+    def _answer(connection: Connection, packet: ParsedPacket) -> None:
+        """Record a SYN-ACK that acknowledges the client's SYN."""
+        if packet.tcp_seq is None or packet.tcp_ack != _next_sequence(connection.client_isn):
+            return
+        if connection.state is ConnectionState.ATTEMPTED:
+            connection.server_isn = packet.tcp_seq
+            connection.state = ConnectionState.ANSWERED
+        elif (
+            connection.state is ConnectionState.ANSWERED and packet.tcp_seq != connection.server_isn
+        ):
+            connection.conflicting_answers = True
+
+    def _open(
+        self, key: ConnectionKey, timestamp: float, client_isn: Optional[int]
+    ) -> Optional[ConnectionEvent]:
         existing = self._touch(key, timestamp)
         if existing is not None and existing.state in (
             ConnectionState.ATTEMPTED,
             ConnectionState.ANSWERED,
         ):
             return None  # a retransmitted SYN, not a new attempt
-        connection = Connection(*key, ConnectionState.ATTEMPTED, timestamp, timestamp)
+        connection = Connection(
+            *key, ConnectionState.ATTEMPTED, timestamp, timestamp, client_isn=client_isn
+        )
         self._connections[key] = connection
         self._connections.move_to_end(key)
         while len(self._connections) > self._capacity:
@@ -221,3 +253,8 @@ class ConnectionTable:
             server_port=connection.server_port,
             timestamp=timestamp,
         )
+
+
+def _next_sequence(sequence: Optional[int]) -> Optional[int]:
+    """The number that acknowledges a SYN with this sequence number."""
+    return None if sequence is None else (sequence + 1) % SEQUENCE_SPACE

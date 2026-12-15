@@ -31,11 +31,36 @@ def handshake(dport: int, t: float, sport: int):
     return [
         captured(IP(src=ATTACKER, dst=SERVER) / TCP(sport=sport, dport=dport, flags="S"), t),
         captured(
-            IP(src=SERVER, dst=ATTACKER) / TCP(sport=dport, dport=sport, flags="SA"), t + 0.001
+            IP(src=SERVER, dst=ATTACKER) / TCP(sport=dport, dport=sport, flags="SA", ack=1),
+            t + 0.001,
         ),
         captured(
-            IP(src=ATTACKER, dst=SERVER) / TCP(sport=sport, dport=dport, flags="A"), t + 0.002
+            IP(src=ATTACKER, dst=SERVER) / TCP(sport=sport, dport=dport, flags="A", ack=1),
+            t + 0.002,
         ),
+    ]
+
+
+def forged_handshake(dport: int, t: float, sport: int, source: str):
+    """
+    A handshake forged from someone else's address.
+
+    The server's SYN-ACK goes to the real owner of the address, so the
+    forger never learns its sequence number and has to guess in the ACK.
+    """
+    return [
+        captured(IP(src=source, dst=SERVER) / TCP(sport=sport, dport=dport, flags="S"), t),
+        captured(
+            IP(src=SERVER, dst=source)
+            / TCP(sport=dport, dport=sport, flags="SA", seq=987_654, ack=1),
+            t + 0.001,
+        ),
+        captured(
+            IP(src=source, dst=SERVER) / TCP(sport=sport, dport=dport, flags="A", ack=12345),
+            t + 0.002,
+        ),
+        # The server rejects the wrong acknowledgement.
+        captured(IP(src=SERVER, dst=source) / TCP(sport=dport, dport=sport, flags="R"), t + 0.003),
     ]
 
 
@@ -89,6 +114,15 @@ class TestWhatGetsBlocked:
         assert now + timedelta(minutes=59) < block.expires_at <= now + timedelta(hours=1)
         assert engine.get_status()["response_decisions"]["BLOCK"] == 1
         assert engine.is_ip_blocked(ATTACKER)
+
+    def test_forged_handshakes_never_get_their_address_blocked(self, engine, db_session):
+        innocent = "198.51.100.9"
+        packets = [p for i in range(20) for p in forged_handshake(22, i * 2.0, 41000 + i, innocent)]
+
+        feed(engine, db_session, packets)
+
+        assert blocked(db_session) == {}
+        assert not engine.is_ip_blocked(innocent)
 
     def test_a_port_scan_is_never_blocked(self, engine, db_session):
         engine.response_policy = ResponsePolicy(ResponseSettings(enabled=True, min_severity="low"))

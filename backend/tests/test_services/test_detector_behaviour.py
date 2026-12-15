@@ -27,10 +27,12 @@ def handshake(dport: int, t: float, sport: int):
     return [
         syn(dport, t, sport=sport),
         captured(
-            IP(src=SERVER, dst=ATTACKER) / TCP(sport=dport, dport=sport, flags="SA"), t + 0.001
+            IP(src=SERVER, dst=ATTACKER) / TCP(sport=dport, dport=sport, flags="SA", ack=1),
+            t + 0.001,
         ),
         captured(
-            IP(src=ATTACKER, dst=SERVER) / TCP(sport=sport, dport=dport, flags="A"), t + 0.002
+            IP(src=ATTACKER, dst=SERVER) / TCP(sport=sport, dport=dport, flags="A", ack=1),
+            t + 0.002,
         ),
     ]
 

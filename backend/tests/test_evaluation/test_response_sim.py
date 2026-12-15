@@ -75,14 +75,13 @@ class TestResponseSimulation:
 
     def test_content_match_on_an_established_connection_blocks(self):
         table = ConnectionTable()
-        for flags, src, dst, sport, dport in (
-            ("S", ATTACKER, SERVER, 4000, 8080),
-            ("SA", SERVER, ATTACKER, 8080, 4000),
-            ("A", ATTACKER, SERVER, 4000, 8080),
+        for flags, src, dst, sport, dport, ack in (
+            ("S", ATTACKER, SERVER, 4000, 8080, 0),
+            ("SA", SERVER, ATTACKER, 8080, 4000, 1),
+            ("A", ATTACKER, SERVER, 4000, 8080, 1),
         ):
-            table.update(
-                parse(IP(src=src, dst=dst) / TCP(sport=sport, dport=dport, flags=flags), 1.0)
-            )
+            tcp = TCP(sport=sport, dport=dport, flags=flags, ack=ack)
+            table.update(parse(IP(src=src, dst=dst) / tcp, 1.0))
         packet = parse(
             IP(src=ATTACKER, dst=SERVER)
             / TCP(sport=4000, dport=8080, flags="PA")
