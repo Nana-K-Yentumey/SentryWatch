@@ -266,3 +266,10 @@ These three weaknesses were known from the first audit. They were kept out of th
 - **It also found a scoring quirk:** attacks in the lab follow each other 15 s apart, inside the detector's 60 s window, so the slow run is credited with the previous attack's alert. Replaying each attack on its own showed it really is missed, and every report says so.
 - **Results:** SSH guessing is detected wherever it runs at 10 or more attempts a minute, with no new false alarms. Suricata, on the new recording, caught only the spray.
 - **Also fixed:** existing databases kept showing a detector's old description and thresholds; start-up now refreshes them.
+
+## 2026-12-15 — Each attack credited only with its own detections
+
+- **Why:** the SSH work showed the scorer could credit one attack with a detection made of the previous attack's traffic, because lab attacks follow each other within the behaviour detectors' 60 s window.
+- **Change:** planned before building. During every replay, each attack's time window also goes through a fresh engine of its own, and an attack counts as detected only if the same rule fires both in the full replay and alone. Alerts and precision are judged as before.
+- **Effect:** one attack changed, the slow SSH run, now a miss as its design says. Nothing else moved on any recording, for either engine. Two times to detect grew where an earlier attack had made them look sooner. The current engine detects 30 of 34.
+- **Kept fair:** the extra replays are left out of reported throughput. Suricata can't be replayed per attack without one run each, so its scores stay as they were, which can only favour it.
