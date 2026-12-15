@@ -14,15 +14,18 @@ from app.core.logging import ids_logger
 
 def get_local_ips() -> Set[str]:
     """
-    Get the local machine's IP addresses.
+    Get the local machine's IP addresses, on every interface.
 
-    Uses the UDP connect trick to discover the primary interface IP
-    without sending any actual packets.  Includes loopback addresses.
+    Reads each network interface's addresses, so it works on machines with
+    no route to the internet and on machines with several interfaces. As a
+    fallback it asks which address would be used to reach the internet,
+    without sending anything. Loopback addresses are always included.
 
     Returns:
         set: Set of local IP address strings (e.g. {"127.0.0.1", "::1", "192.168.1.10"})
     """
     ips: Set[str] = {"127.0.0.1", "::1"}
+    ips |= _interface_addresses()
 
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -30,10 +33,28 @@ def get_local_ips() -> Set[str]:
         s.connect(("8.8.8.8", 53))
         ips.add(s.getsockname()[0])
         s.close()
-    except Exception:
-        pass
+    except OSError as e:
+        # Expected on a network with no internet route; the interface
+        # addresses above still apply.
+        ids_logger.debug(f"No internet route to find the primary address ({e}); using interfaces")
 
     return ips
+
+
+def _interface_addresses() -> Set[str]:
+    """Every IPv4 and IPv6 address configured on this machine's interfaces."""
+    try:
+        from scapy.all import conf
+
+        interfaces = list(conf.ifaces.values())
+    except Exception as e:  # scapy raises varied errors when interfaces can't be read
+        ids_logger.warning(f"Could not list network interfaces: {e}")
+        return set()
+    addresses: Set[str] = set()
+    for interface in interfaces:
+        for family in getattr(interface, "ips", {}).values():
+            addresses.update(str(ip) for ip in family if ip)
+    return addresses - {"0.0.0.0", "::"}
 
 
 def is_valid_ip(ip_string: str) -> bool:
