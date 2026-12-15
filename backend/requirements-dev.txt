@@ -6,7 +6,7 @@ mypy==2.4.1
 ruff==0.17.7
 
 # Tests: pytest, and httpx2 for Starlette's test client
-certifi==2026.6.17
+certifi==2026.10.18
 httpcore2==2.9.1
 httpcore==1.0.9
 httpx2==2.9.1
