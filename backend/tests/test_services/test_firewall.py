@@ -10,7 +10,24 @@ class TestBlockIP:
         result = fw.block_ip("10.0.0.1")
         assert result is True
         # Inserted first, so it can't be overridden by an earlier allow rule.
-        mock_run.assert_called_once_with("insert", "1", "deny", "from", "10.0.0.1")
+        mock_run.assert_called_once_with(
+            "insert", "1", "deny", "from", "10.0.0.1", warn_on_failure=False
+        )
+
+    @patch("app.services.firewall._run_ufw")
+    def test_empty_rule_list_falls_back_to_adding_the_rule(self, mock_run):
+        # Real UFW answers this when it has no rules yet: there is no
+        # position 1 to insert before. Found by the live blocking test.
+        mock_run.side_effect = [(False, "ERROR: Invalid position '1'"), (True, "Rule added")]
+
+        assert fw.block_ip("10.0.0.1") is True
+        assert mock_run.call_args_list[1].args == ("deny", "from", "10.0.0.1")
+
+    @patch("app.services.firewall._run_ufw")
+    def test_failed_fallback_is_a_failure(self, mock_run):
+        mock_run.side_effect = [(False, "ERROR: Invalid position '1'"), (False, "ERROR: problem")]
+
+        assert fw.block_ip("10.0.0.1") is False
 
     @patch("app.services.firewall._run_ufw")
     def test_block_ip_failure(self, mock_run):

@@ -4,12 +4,14 @@ import subprocess
 from app.core.logging import ids_logger
 
 
-def _run_ufw(*args: str) -> tuple[bool, str]:
+def _run_ufw(*args: str, warn_on_failure: bool = True) -> tuple[bool, str]:
     """
     Run a ufw command and return (success, output_or_error).
 
     Args:
         *args: Arguments to pass to ufw (e.g. "deny", "from", "1.2.3.4")
+        warn_on_failure: Log a failure as a warning; off when the caller
+            expects some failures and handles them
     """
     try:
         result = subprocess.run(
@@ -20,7 +22,7 @@ def _run_ufw(*args: str) -> tuple[bool, str]:
         )
         output = result.stdout.strip() or result.stderr.strip()
         success = result.returncode == 0
-        if not success:
+        if not success and warn_on_failure:
             ids_logger.warning(f"ufw {' '.join(args)} failed: {output}")
         return success, output
     except FileNotFoundError:
@@ -41,7 +43,11 @@ def block_ip(ip: str) -> bool:
 
     Returns True if the ufw deny rule was added or already present.
     """
-    success, output = _run_ufw("insert", "1", "deny", "from", ip)
+    success, output = _run_ufw("insert", "1", "deny", "from", ip, warn_on_failure=False)
+    if not success and "invalid position" in output.lower():
+        # UFW can't insert before rule 1 while it has no rules at all;
+        # appended to an empty list, the rule is first anyway.
+        success, output = _run_ufw("deny", "from", ip, warn_on_failure=False)
     if success:
         ids_logger.info(f"UFW: blocked {ip}")
         return True
@@ -52,6 +58,7 @@ def block_ip(ip: str) -> bool:
     if "already" in lowered or "exist" in lowered:
         ids_logger.info(f"UFW: rule for {ip} already present, treating as success")
         return True
+    ids_logger.warning(f"UFW: could not block {ip}: {output}")
     return False
 
 
