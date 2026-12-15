@@ -4,7 +4,7 @@
 # Set SENTRYWATCH_API to the backend's address (default http://backend:8000)
 # and SENTRYWATCH_LISTEN to where nginx listens (default 8080).
 
-FROM node:24-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci
