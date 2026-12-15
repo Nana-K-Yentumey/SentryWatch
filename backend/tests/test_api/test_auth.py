@@ -2,15 +2,27 @@
 
 from datetime import timedelta
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from app.api.routes.auth import get_login_throttle
 from app.core.auth import create_access_token
+from app.core.login_throttle import LoginThrottle
+from app.main import app
 from app.models.user import User
 
 PREFIX = "/api/v1/auth"
 PASSWORD = "testpass123"  # the test user's, shorter than today's minimum
 NEW_PASSWORD = "a-new-password-of-length"
+
+
+@pytest.fixture(autouse=True)
+def fresh_throttle():
+    throttle = LoginThrottle(max_failures_per_account=3, max_failures_per_address=10)
+    app.dependency_overrides[get_login_throttle] = lambda: throttle
+    yield throttle
+    app.dependency_overrides.pop(get_login_throttle, None)
 
 
 def login(client: TestClient, username: str = "testuser", password: str = PASSWORD):
@@ -50,6 +62,30 @@ class TestLogin:
         db_session.commit()
 
         assert login(client).status_code == 401
+
+
+class TestLoginThrottle:
+    def test_repeated_failures_are_refused_with_retry_after(self, client):
+        for _ in range(3):
+            assert login(client, password="wrong-password").status_code == 401
+
+        response = login(client)
+
+        assert response.status_code == 429
+        assert int(response.headers["Retry-After"]) > 0
+
+    def test_a_success_resets_the_account_count(self, client):
+        for _ in range(2):
+            login(client, password="wrong-password")
+        login(client)
+
+        assert login(client, password="wrong-password").status_code == 401
+
+    def test_guessing_unknown_users_counts_too(self, client):
+        for _ in range(3):
+            login(client, username="nobody", password="wrong-password")
+
+        assert login(client, username="nobody", password="x").status_code == 429
 
 
 class TestTokens:

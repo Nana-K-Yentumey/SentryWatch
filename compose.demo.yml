@@ -21,6 +21,9 @@ services:
     environment:
       UFW_ENABLED: "false"
       AUTO_BLOCK_ENABLED: "false"
+      # Only the dashboard's nginx can reach the backend, so trust the client
+      # address it forwards; login throttling then counts real clients.
+      FORWARDED_ALLOW_IPS: "*"
       # Loaded once into a new database.
       DEMO_CAPTURES: >-
         /demo/baseline/capture.pcap
