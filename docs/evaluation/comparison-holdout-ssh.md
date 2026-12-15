@@ -1,6 +1,6 @@
 # SentryWatch and Suricata: holdout-ssh
 
-Generated 2026-12-15 10:19 UTC. Method: `docs/COMPARISON.md`.
+Generated 2026-12-15 11:23 UTC. Method: `docs/COMPARISON.md`.
 
 - **SentryWatch:** engine v2, 6 enabled content rules plus the behaviour detectors
 - **Suricata:** version 8.0.8, ET Open rules downloaded 2026-12-14 (53,737 enabled; sids 2200073, 2200074, 2200075 left out), HOME_NET [172.28.0.20]
@@ -9,20 +9,20 @@ Generated 2026-12-15 10:19 UTC. Method: `docs/COMPARISON.md`.
 
 | Measure | SentryWatch, strict | SentryWatch, any alert | Suricata, strict | Suricata, any alert |
 |---|---|---|---|---|
-| Attacks detected | 4 of 4 | 4 of 4 | 0 of 4 | 1 of 4 |
+| Attacks detected | 3 of 4 | 3 of 4 | 0 of 4 | 1 of 4 |
 | Alerts | 5 | 5 | 37 | 37 |
 | Alerts that point at a real attack | 5 (100%) | 5 (100%) | 0 (0%) | 2 (5%) |
 | False-positive alerts | 0 | 0 | 37 | 35 |
-| Median time to detect | 14.8 s | 14.8 s | — | 0.4 s |
+| Median time to detect | 31.5 s | 31.5 s | — | 0.4 s |
 
 ## Attack episodes
 
 | # | Attack | ATT&CK | SentryWatch, strict | SentryWatch, any alert | Suricata, strict | Suricata, any alert |
 |---|---|---|---|---|---|---|
 | 1 | `ssh_bruteforce_1_thread` | T1110.001 | yes, 64.3 s | yes, 64.3 s | **no** | **no** |
-| 2 | `ssh_password_spray` | T1110.003 | yes, 0.4 s | yes, 0.4 s | **no** | yes, 0.4 s |
-| 3 | `ssh_guessing_openssh_client` | T1110.001 | yes, 24.7 s | yes, 24.7 s | **no** | **no** |
-| 4 | `ssh_bruteforce_slow` | T1110.001 | yes, 4.9 s | yes, 4.9 s | **no** | **no** |
+| 2 | `ssh_password_spray` | T1110.003 | yes, 7.0 s | yes, 7.0 s | **no** | yes, 0.4 s |
+| 3 | `ssh_guessing_openssh_client` | T1110.001 | yes, 31.5 s | yes, 31.5 s | **no** | **no** |
+| 4 | `ssh_bruteforce_slow` | T1110.001 | **no** | **no** | **no** | **no** |
 
 ## Rules that fired during each attack (any-alert score)
 
@@ -31,7 +31,7 @@ Generated 2026-12-15 10:19 UTC. Method: `docs/COMPARISON.md`.
 | `ssh_bruteforce_1_thread` | Brute force | — |
 | `ssh_password_spray` | Brute force | ET SCAN LibSSH Based Frequent SSH Connections Likely BruteForce Attack, ET SCAN Potential SSH Scan |
 | `ssh_guessing_openssh_client` | Brute force | — |
-| `ssh_bruteforce_slow` | Brute force | — |
+| `ssh_bruteforce_slow` | — | — |
 
 ## False positives (any-alert score)
 
@@ -52,7 +52,7 @@ Suricata's severities 1, 2 and 3–4 are shown as high, medium and low.
 
 | Tool | Processing time | Throughput | Total run time |
 |---|---|---|---|
-| SentryWatch | 5.3 s | 1,117 packets/s | — |
+| SentryWatch | 2.8 s | 2,074 packets/s | — |
 | Suricata | 0.6 s | 9,063 packets/s | 126.2 s |
 
 Suricata's processing time is its own figure, from engine start to stop; its total run time includes loading and compiling its rules in Docker. SentryWatch's is the replay alone. With recordings this small, fixed costs weigh heavily, so treat the throughput as rough.

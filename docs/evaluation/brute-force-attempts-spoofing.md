@@ -1,6 +1,6 @@
 # Detection evaluation: spoofing
 
-Generated 2026-12-15 10:10 UTC. Engine: v2, behaviour detectors and the content rules they don't replace, 6 enabled content rules.
+Generated 2026-12-15 11:23 UTC. Engine: v2, behaviour detectors and the content rules they don't replace, 6 enabled content rules.
 
 ## Summary
 
@@ -14,7 +14,7 @@ Generated 2026-12-15 10:10 UTC. Engine: v2, behaviour detectors and the content 
 | Web attack requests caught | 2 of 2 (100%) |
 | Packets replayed | 2,664 (2,664 IP or ARP) |
 | Per-packet detections | 6 |
-| Replay throughput | 2,030 packets/s |
+| Replay throughput | 1,489 packets/s |
 
 ## Attack episodes
 
@@ -61,6 +61,7 @@ What automatic blocking would have done if switched on, with minimum severity hi
 - **Alerts:** detections are folded into alerts as the live engine does: same rule, source and destination, within 60 s of the alert's previous packet.
 - **True positive:** an alert with a detection from the attack's source, between 1 s before the attack started and 5 s after it ended, from a rule or detector that declares one of the attack's ATT&CK techniques (sub-techniques match their parent). Rules that declare none never count as detecting an attack.
 - **False positive:** every other alert, including alerts on attack traffic from a rule meant for a different technique.
+- **Detected:** an attack with a true-positive alert that the same rule also raises when the attack's time window is replayed alone, through a fresh engine with no history. A detection resting on an earlier attack's traffic doesn't count. Time to detect comes from that replay.
 - **Requests caught:** for attacks that send HTTP requests, how many of the requests the attack's source sent during the attack raised a detection for the attack's technique. An attack can count as detected while most of its requests go unrecognised.
 - **Recall** is the share of attack episodes with at least one true-positive alert; **precision** is the share of alerts that are true positives.
 - **Throughput** is replay speed on the evaluation machine, not live capture speed.

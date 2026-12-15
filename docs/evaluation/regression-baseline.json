@@ -42,7 +42,6 @@
       "episodes": 4,
       "detected": [
         "ssh_bruteforce_1_thread",
-        "ssh_bruteforce_slow",
         "ssh_guessing_openssh_client",
         "ssh_password_spray"
       ],

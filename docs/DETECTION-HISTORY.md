@@ -112,7 +112,7 @@ Scored on all six recordings ([summary](evaluation/README.md#brute-force-attempt
 
 - **Detected:** SSH password guessing on the development recording (11.2 s), the held-out recording's 2-thread run (17.6 s), and on the held-out SSH recording hydra with one thread, the password spray and the OpenSSH client. Each is also detected when replayed on its own.
 - **One thread is a real detection:** hydra averaged about 8 passwords a minute, but in bursts of 6 on one connection with a pause of about 30 s between them. The 60 s window ending at the alert holds 11 passwords, 10 of them counted.
-- **Slow guessing stays a miss,** as planned. The scorer still credits it, with the previous attack's attempts.
+- **Slow guessing stays a miss,** as planned. The scorer still credits it, with the previous attack's attempts. (Later the same day, the scorer was changed to credit each attack only with its own detections, and it now counts as missed: [details](evaluation/README.md#crediting-each-attack-with-its-own-detections-planned-2026-12-15).)
 - **No new false alarms** on any recording, including the held-out SSH recording's mistyped passwords, deploy script and longer sessions. Each mistyped password counts as one attempt.
 
 ## Content rules

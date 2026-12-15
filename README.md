@@ -15,13 +15,11 @@ On the six lab recordings: 34 attacks with scripted normal traffic around them, 
 
 | | Original rules | Current engine | Suricata 8 with ET Open |
 |---|---|---|---|
-| Attacks detected (of 34) | 26 | **31**\* | 24\*\* |
+| Attacks detected (of 34) | 26 | **30** | 24\* |
 | False-positive alerts | 319 | **2** | 123 |
 | Alerts that point at a real attack | 6% | **94%** | 33% |
 
-\* One of these, a slow SSH password-guessing run, is credited only because the previous attack's attempts were still in the detector's 60 s window. On its own it isn't detected.
-
-\*\* Suricata's figure counts any alert raised against the attacker during an attack, because most ET Open rules name no ATT&CK technique (6 of 34 under the strict score the other columns use). Suricata ran untuned, and SentryWatch was built in this lab, which favours it.
+\* Suricata's figure counts any alert raised against the attacker during an attack, because most ET Open rules name no ATT&CK technique (6 of 34 under the strict score the other columns use). Suricata ran untuned, and SentryWatch was built in this lab, which favours it.
 
 - **The original rules** are the ones SentryWatch started from. Replayed, they reproduce the first measurement exactly. They alert on every ping and every packet to an SSH or FTP port, which is why they seem to "detect" so much while 319 of their 341 alerts are false.
 - **The current engine** replaces those rules with behaviour detectors that track per-source activity over time, and web rules that decode requests and match attack structure.

@@ -1,13 +1,13 @@
 {
   "about": "How each engine scores on the committed lab recordings. Regenerate with 'python -m app.cli evaluation-summary'; method: docs/evaluation/README.md.",
-  "generated": "2026-12-15T10:25:24+00:00",
+  "generated": "2026-12-15T11:18:34+00:00",
   "engines": {
     "current": "Current engine",
     "original": "Original rules"
   },
   "totals": {
     "current": {
-      "detected": 31,
+      "detected": 30,
       "alerts": 31,
       "false_positives": 2,
       "attacks": 34
@@ -70,7 +70,7 @@
       "label": "Held-out SSH",
       "attacks": 4,
       "current": {
-        "detected": 4,
+        "detected": 3,
         "alerts": 5,
         "false_positives": 0
       },
@@ -130,7 +130,7 @@
       "id": "T1110.001",
       "name": "Brute Force: Password Guessing",
       "attacks": 9,
-      "current": 8,
+      "current": 7,
       "original": 8
     },
     {

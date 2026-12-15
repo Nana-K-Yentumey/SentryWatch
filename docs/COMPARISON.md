@@ -21,9 +21,9 @@ Both tools' alerts are scored the same way. Detections are folded into alerts as
 - **Strict (technique declared):** an alert counts for an attack only if its rule declares one of the attack's ATT&CK techniques. For Suricata that's the rule's `mitre_technique_id` metadata, which about half of ET Open's rules carry. SentryWatch has always been scored this way.
 - **Any alert:** an alert counts for an attack if it was raised during the attack and the attacker's address is its source **or** its destination. Some ET rules alert on the server's reply to the attacker, such as "Potential FTP Brute-Force attempt response".
 
-Under both scores, every other alert is a false positive.
+Under both scores, every other alert is a false positive. Suricata's false positives are also broken down by its severity (1 = highest), because many ET rules are informational.
 
-*Added 2026-12-15:* SentryWatch's attacks also have to be detected when each attack's time window is replayed alone through a fresh engine, so a detection resting on an earlier attack's traffic doesn't count ([why](evaluation/README.md#crediting-each-attack-with-its-own-detections-planned-2026-12-15)). Suricata's alerts come from one run over the whole recording, so its attacks aren't checked this way. That can only favour Suricata. Suricata's false positives are also broken down by its severity (1 = highest), because many ET rules are informational.
+*Added 2026-12-15:* SentryWatch's attacks also have to be detected when each attack's time window is replayed alone through a fresh engine, so a detection resting on an earlier attack's traffic doesn't count ([why](evaluation/README.md#crediting-each-attack-with-its-own-detections-planned-2026-12-15)). Suricata's alerts come from one run over the whole recording, so its attacks aren't checked this way. That can only favour Suricata.
 
 No hand-made mapping from Suricata rules to techniques is used. A mapping written after seeing which rules fired would grade the competitor by my own judgement.
 
@@ -56,10 +56,8 @@ Full reports: `docs/evaluation/comparison-<recording>.md`.
 | Held-out web | 5 of 5 | 1 of 5 | 4 of 5 |
 | Held-out SQL injection | 4 of 4 | 4 of 4 | 4 of 4 |
 | Spoofing | 3 of 3 | 0 of 3 | 2 of 3 |
-| Held-out SSH | 4 of 4\* | 0 of 4 | 1 of 4 |
-| **All** | **31 of 34** | **6 of 34** | **24 of 34** |
-
-\* 3 of 4 in fact: the slow run is credited only because the previous attack's attempts were still in SentryWatch's 60 s window. Replayed on its own, it isn't detected.
+| Held-out SSH | 3 of 4 | 0 of 4 | 1 of 4 |
+| **All** | **30 of 34** | **6 of 34** | **24 of 34** |
 
 SentryWatch's strict and any-alert scores are the same on every recording, so it has one column.
 
