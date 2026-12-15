@@ -11,12 +11,11 @@ from typing import Optional
 
 from sqlalchemy.orm import Session
 
-from app.core.auth import hash_password, verify_password
+from app.core.auth import MIN_PASSWORD_LENGTH, hash_password, verify_password
 from app.models.user import User
 
 ADMIN_USERNAME = "admin"
 OLD_DEFAULT_PASSWORD = "admin123"
-MIN_PASSWORD_LENGTH = 12
 
 
 def create_first_admin(db: Session, password: Optional[str] = None) -> Optional[str]:
