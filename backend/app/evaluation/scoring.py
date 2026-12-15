@@ -1,6 +1,6 @@
 """Scoring alerts against labelled attack episodes."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import Enum
 from statistics import median
@@ -113,6 +113,7 @@ def score(
     host_roles: dict[str, str],
     requests: Sequence[RequestRecord] = (),
     match: MatchRule = MatchRule.TECHNIQUE,
+    alone: Optional[Mapping[int, Sequence[Alert]]] = None,
 ) -> Score:
     """
     Decide which alerts are true positives and which episodes were detected.
@@ -123,12 +124,18 @@ def score(
     Rules that declare none never match an episode. Every
     other alert is a false positive, labelled with the role of its source.
 
+    With `alone`, an episode also has to be detected, by the same rule, when
+    replayed alone (see app.evaluation.isolation), so a detection resting on
+    an earlier attack's traffic isn't credited to it. Its time to detect then
+    comes from that replay. Alert verdicts don't change.
+
     Args:
         alerts: Alerts to score, from group_into_alerts
         episodes: Ground truth
         host_roles: Role of each lab address, for labelling false positives
         requests: HTTP requests seen during replay, for per-request rates
         match: When an alert counts as detecting an attack (see MatchRule)
+        alone: Alerts from replaying each episode alone, by episode ID
 
     Returns:
         Score: Per-episode and per-alert results
@@ -148,16 +155,32 @@ def score(
                 result.first_detection = first
         verdict = TRUE_POSITIVE if matched else _false_positive_reason(alert, episodes, host_roles)
         scored.append(ScoredAlert(alert, verdict))
+    if alone is not None:
+        for result in results:
+            _require_detection_alone(result, alone.get(result.episode.episode_id, ()), match)
     for result in results:
         _count_requests(result, requests)
     return Score(episodes=results, alerts=scored)
 
 
+def _require_detection_alone(
+    result: EpisodeResult, alerts: Sequence[Alert], match: MatchRule
+) -> None:
+    """Keep only the detecting rules that also detect the episode on its own."""
+    first_by_rule: dict[str, float] = {}
+    for alert in alerts:
+        if alert.rule not in result.detecting_rules:
+            continue
+        first = _first_match(alert, result.episode, alert.attck_ids, match)
+        if first is not None and first < first_by_rule.get(alert.rule, float("inf")):
+            first_by_rule[alert.rule] = first
+    result.detecting_rules = set(first_by_rule)
+    result.first_detection = min(first_by_rule.values(), default=None)
+
+
 def _count_requests(result: EpisodeResult, requests: Sequence[RequestRecord]) -> None:
     episode = result.episode
-    during = [
-        r for r in requests if r.src_ip == episode.src_ip and _in_window(r.timestamp, episode)
-    ]
+    during = [r for r in requests if r.src_ip == episode.src_ip and in_window(r.timestamp, episode)]
     result.requests = len(during)
     result.requests_caught = sum(
         techniques_overlap(r.techniques, episode.attck_ids) for r in during
@@ -175,7 +198,8 @@ def techniques_overlap(rule_ids: tuple[str, ...], episode_ids: tuple[str, ...]) 
     return any(technique.split(".")[0] in rule_parents for technique in episode_ids)
 
 
-def _in_window(timestamp: float, episode: Episode) -> bool:
+def in_window(timestamp: float, episode: Episode) -> bool:
+    """Whether a capture time falls in an episode's window, with the grace periods."""
     return episode.start - GRACE_BEFORE_SECONDS <= timestamp <= episode.end + GRACE_AFTER_SECONDS
 
 
@@ -187,7 +211,7 @@ def _first_match(
             return None
     elif alert.src_ip != episode.src_ip or not techniques_overlap(techniques, episode.attck_ids):
         return None
-    return next((t for t in alert.detection_times if _in_window(t, episode)), None)
+    return next((t for t in alert.detection_times if in_window(t, episode)), None)
 
 
 def _false_positive_reason(
@@ -197,8 +221,7 @@ def _false_positive_reason(
     if role != "attacker":
         return f"source is the {role} host"
     during_attack = any(
-        alert.src_ip == episode.src_ip
-        and any(_in_window(t, episode) for t in alert.detection_times)
+        alert.src_ip == episode.src_ip and any(in_window(t, episode) for t in alert.detection_times)
         for episode in episodes
     )
     if during_attack:

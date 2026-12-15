@@ -22,6 +22,8 @@ class ToolRun:
     Attributes:
         name: Tool name for the report
         alerts: The tool's alerts, grouped as the live engine groups them
+        alone: The tool's alerts from replaying each attack alone, by episode
+            ID, if it was run that way (see app.evaluation.isolation)
         processing_seconds: Time spent on the packets, if known
         wall_seconds: Total run time, start-up included, if known
         setup: One line describing version, rules and settings
@@ -32,6 +34,7 @@ class ToolRun:
     processing_seconds: Optional[float]
     wall_seconds: Optional[float]
     setup: str
+    alone: Optional[dict[int, list[Alert]]] = None
 
 
 @dataclass(frozen=True)
@@ -65,7 +68,9 @@ def render_comparison(data: ComparisonInput, generated: Optional[datetime] = Non
     """
     generated = generated or datetime.now(timezone.utc)
     scores = {
-        (tool.name, rule): score(tool.alerts, data.episodes, data.host_roles, match=rule)
+        (tool.name, rule): score(
+            tool.alerts, data.episodes, data.host_roles, match=rule, alone=tool.alone
+        )
         for tool in data.tools
         for rule in MatchRule
     }

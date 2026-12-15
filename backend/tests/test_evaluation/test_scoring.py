@@ -197,3 +197,35 @@ class TestAnyAlertMatching:
 
     def test_strict_matching_is_the_default(self):
         assert not run([alert(102, rule="Policy")], [episode()]).alerts[0].is_true_positive
+
+
+class TestDetectionAlone:
+    def test_attack_detected_alone_keeps_its_credit(self):
+        result = score([alert(103)], [episode()], ROLES, alone={1: [alert(105)]})
+
+        assert result.episodes[0].detected
+        assert result.episodes[0].time_to_detect == 5
+
+    def test_attack_not_detected_alone_loses_its_credit(self):
+        # The full replay's detection rested on an earlier attack's traffic.
+        result = score([alert(103)], [episode()], ROLES, alone={1: []})
+
+        assert not result.episodes[0].detected
+        assert result.episodes[0].detecting_rules == set()
+
+    def test_alert_stays_a_true_positive_without_credit(self):
+        result = score([alert(103)], [episode()], ROLES, alone={1: []})
+
+        assert result.alerts[0].verdict == TRUE_POSITIVE
+
+    def test_alone_detection_must_come_from_the_same_rule(self):
+        brute = episode(attck=("T1046", "T1110"))
+
+        result = score([alert(103)], [brute], ROLES, alone={1: [alert(104, rule="Brute")]})
+
+        assert not result.episodes[0].detected
+
+    def test_detection_alone_without_one_in_the_full_replay_is_not_enough(self):
+        result = score([], [episode()], ROLES, alone={1: [alert(104)]})
+
+        assert not result.episodes[0].detected

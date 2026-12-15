@@ -14,11 +14,11 @@ The method was written down before each round of changes: plans and thresholds i
 
 | Metric | Definition |
 |---|---|
-| **Attack detected** | At least one true-positive alert for it |
+| **Attack detected** | At least one true-positive alert for it, from a rule that also fires when the attack's time window is replayed alone through a fresh engine. A detection resting on an earlier attack's traffic doesn't count |
 | **True-positive alert** | From the attacker's address, between 1 s before the attack started and 5 s after it ended, from a rule that names one of the attack's ATT&CK techniques (sub-techniques match their parent) |
 | **False-positive alert** | Every other alert, including alerts on attack traffic from a rule meant for a different technique |
 | **Alerts that point at a real attack** | True-positive alerts as a share of all alerts (precision) |
-| **Time to detect** | From the attack's start to its first true-positive detection |
+| **Time to detect** | From the attack's start to its first true-positive detection in the replay alone |
 | **Requests caught** | For web attacks: the share of the attacker's HTTP requests during the attack that raised a detection for its technique. A tool that sends hundreds of requests can count as "detected" while most of them go unrecognised; this exposes that. |
 
 A rule that names no technique never counts as detecting an attack. The [Suricata comparison](COMPARISON.md) adds an "any alert" score for tools whose rules mostly name none.

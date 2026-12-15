@@ -21,7 +21,9 @@ Both tools' alerts are scored the same way. Detections are folded into alerts as
 - **Strict (technique declared):** an alert counts for an attack only if its rule declares one of the attack's ATT&CK techniques. For Suricata that's the rule's `mitre_technique_id` metadata, which about half of ET Open's rules carry. SentryWatch has always been scored this way.
 - **Any alert:** an alert counts for an attack if it was raised during the attack and the attacker's address is its source **or** its destination. Some ET rules alert on the server's reply to the attacker, such as "Potential FTP Brute-Force attempt response".
 
-Under both scores, every other alert is a false positive. Suricata's false positives are also broken down by its severity (1 = highest), because many ET rules are informational.
+Under both scores, every other alert is a false positive.
+
+*Added 2026-12-15:* SentryWatch's attacks also have to be detected when each attack's time window is replayed alone through a fresh engine, so a detection resting on an earlier attack's traffic doesn't count ([why](evaluation/README.md#crediting-each-attack-with-its-own-detections-planned-2026-12-15)). Suricata's alerts come from one run over the whole recording, so its attacks aren't checked this way. That can only favour Suricata. Suricata's false positives are also broken down by its severity (1 = highest), because many ET rules are informational.
 
 No hand-made mapping from Suricata rules to techniques is used. A mapping written after seeing which rules fired would grade the competitor by my own judgement.
 
