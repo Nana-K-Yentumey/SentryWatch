@@ -221,13 +221,13 @@ export default function SystemPage({ status }) {
           <Panel title="Account">
             <form onSubmit={handleChangePassword}>
               <div className="field" style={{ marginBottom: 12 }}>
-                <label className="field__label">Signed in as</label>
+                <span className="field__label">Signed in as</span>
                 <div className="mono" style={{ fontSize: 13 }}>{user?.username ?? '—'}</div>
               </div>
 
               <div className="field" style={{ marginBottom: 12 }}>
-                <label className="field__label">Current password</label>
-                <input
+                <label htmlFor="system-current-password" className="field__label">Current password</label>
+                <input id="system-current-password"
                   type="password"
                   className="input"
                   autoComplete="current-password"
@@ -237,8 +237,8 @@ export default function SystemPage({ status }) {
               </div>
 
               <div className="field" style={{ marginBottom: 12 }}>
-                <label className="field__label">New password</label>
-                <input
+                <label htmlFor="system-new-password" className="field__label">New password</label>
+                <input id="system-new-password"
                   type="password"
                   className="input"
                   autoComplete="new-password"
@@ -249,8 +249,8 @@ export default function SystemPage({ status }) {
               </div>
 
               <div className="field">
-                <label className="field__label">Confirm new password</label>
-                <input
+                <label htmlFor="system-confirm-new-password" className="field__label">Confirm new password</label>
+                <input id="system-confirm-new-password"
                   type="password"
                   className="input"
                   autoComplete="new-password"
@@ -277,8 +277,8 @@ export default function SystemPage({ status }) {
           <Panel title="Backend connection">
             <form onSubmit={handleSaveUrl}>
               <div className="field">
-                <label className="field__label">API base URL</label>
-                <input
+                <label htmlFor="system-api-base-url" className="field__label">API base URL</label>
+                <input id="system-api-base-url"
                   className="input mono"
                   value={apiUrl}
                   onChange={(e) => { setApiUrl(e.target.value); setSavedNote(false); }}
@@ -295,9 +295,9 @@ export default function SystemPage({ status }) {
 
           <Panel title="Alert cleanup">
             <div className="field">
-              <label className="field__label">Delete alerts older than</label>
+              <label htmlFor="system-delete-alerts-older-than" className="field__label">Delete alerts older than</label>
               <div style={{ display: 'flex', gap: 8 }}>
-                <input
+                <input id="system-delete-alerts-older-than"
                   type="number"
                   className="input"
                   min={1}

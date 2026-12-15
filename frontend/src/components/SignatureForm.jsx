@@ -58,8 +58,8 @@ export default function SignatureForm({ initial, onSubmit, onCancel }) {
     <form onSubmit={handleSubmit}>
       <div className="form-grid">
         <div className="field form-grid--full">
-          <label className="field__label">Name</label>
-          <input
+          <label htmlFor="signature-name" className="field__label">Name</label>
+          <input id="signature-name"
             className="input"
             required
             maxLength={255}
@@ -70,8 +70,8 @@ export default function SignatureForm({ initial, onSubmit, onCancel }) {
         </div>
 
         <div className="field form-grid--full">
-          <label className="field__label">Description</label>
-          <textarea
+          <label htmlFor="signature-description" className="field__label">Description</label>
+          <textarea id="signature-description"
             className="textarea"
             maxLength={1000}
             value={form.description || ''}
@@ -82,42 +82,42 @@ export default function SignatureForm({ initial, onSubmit, onCancel }) {
         </div>
 
         <div className="field">
-          <label className="field__label">Protocol</label>
-          <select className="select" value={form.protocol} onChange={(e) => set('protocol', e.target.value)}>
+          <label htmlFor="signature-protocol" className="field__label">Protocol</label>
+          <select id="signature-protocol" className="select" value={form.protocol} onChange={(e) => set('protocol', e.target.value)}>
             {PROTOCOLS.map((p) => <option key={p} value={p}>{p.toUpperCase()}</option>)}
           </select>
         </div>
 
         <div className="field">
-          <label className="field__label">Severity</label>
-          <select className="select" value={form.severity} onChange={(e) => set('severity', e.target.value)}>
+          <label htmlFor="signature-severity" className="field__label">Severity</label>
+          <select id="signature-severity" className="select" value={form.severity} onChange={(e) => set('severity', e.target.value)}>
             {SEVERITIES.map((s) => <option key={s} value={s}>{s[0].toUpperCase() + s.slice(1)}</option>)}
           </select>
         </div>
 
         <div className="field">
-          <label className="field__label">Source IP / CIDR</label>
-          <input className="input mono" value={form.source_ip || ''} onChange={(e) => set('source_ip', e.target.value)} placeholder="any" />
+          <label htmlFor="signature-source-ip-cidr" className="field__label">Source IP / CIDR</label>
+          <input id="signature-source-ip-cidr" className="input mono" value={form.source_ip || ''} onChange={(e) => set('source_ip', e.target.value)} placeholder="any" />
         </div>
 
         <div className="field">
-          <label className="field__label">Source port</label>
-          <input className="input mono" value={form.source_port || ''} onChange={(e) => set('source_port', e.target.value)} placeholder="any" />
+          <label htmlFor="signature-source-port" className="field__label">Source port</label>
+          <input id="signature-source-port" className="input mono" value={form.source_port || ''} onChange={(e) => set('source_port', e.target.value)} placeholder="any" />
         </div>
 
         <div className="field">
-          <label className="field__label">Destination IP / CIDR</label>
-          <input className="input mono" value={form.dest_ip || ''} onChange={(e) => set('dest_ip', e.target.value)} placeholder="any" />
+          <label htmlFor="signature-destination-ip-cidr" className="field__label">Destination IP / CIDR</label>
+          <input id="signature-destination-ip-cidr" className="input mono" value={form.dest_ip || ''} onChange={(e) => set('dest_ip', e.target.value)} placeholder="any" />
         </div>
 
         <div className="field">
-          <label className="field__label">Destination port</label>
-          <input className="input mono" value={form.dest_port || ''} onChange={(e) => set('dest_port', e.target.value)} placeholder="e.g. 22, 80, 1-1024" />
+          <label htmlFor="signature-destination-port" className="field__label">Destination port</label>
+          <input id="signature-destination-port" className="input mono" value={form.dest_port || ''} onChange={(e) => set('dest_port', e.target.value)} placeholder="e.g. 22, 80, 1-1024" />
         </div>
 
         <div className="field form-grid--full">
-          <label className="field__label">Payload pattern (regex)</label>
-          <textarea
+          <label htmlFor="signature-payload-pattern-regex" className="field__label">Payload pattern (regex)</label>
+          <textarea id="signature-payload-pattern-regex"
             className="textarea"
             value={form.pattern || ''}
             onChange={(e) => set('pattern', e.target.value)}
@@ -127,13 +127,13 @@ export default function SignatureForm({ initial, onSubmit, onCancel }) {
         </div>
 
         <div className="field">
-          <label className="field__label">Category</label>
-          <input className="input" value={form.category || ''} onChange={(e) => set('category', e.target.value)} placeholder="e.g. recon, exploit, malware" />
+          <label htmlFor="signature-category" className="field__label">Category</label>
+          <input id="signature-category" className="input" value={form.category || ''} onChange={(e) => set('category', e.target.value)} placeholder="e.g. recon, exploit, malware" />
         </div>
 
         <div className="field">
-          <label className="field__label">Reference</label>
-          <input className="input" value={form.reference || ''} onChange={(e) => set('reference', e.target.value)} placeholder="CVE-XXXX-XXXXX or URL" />
+          <label htmlFor="signature-reference" className="field__label">Reference</label>
+          <input id="signature-reference" className="input" value={form.reference || ''} onChange={(e) => set('reference', e.target.value)} placeholder="CVE-XXXX-XXXXX or URL" />
         </div>
 
         <div className="field form-grid--full" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>

@@ -189,8 +189,8 @@ function BlockForm({ onSubmit, onCancel }) {
     <form onSubmit={handleSubmit}>
       <div className="form-grid">
         <div className="field form-grid--full">
-          <label className="field__label">IP address</label>
-          <input
+          <label htmlFor="firewall-ip-address" className="field__label">IP address</label>
+          <input id="firewall-ip-address"
             className="input mono"
             required
             minLength={7}
@@ -203,8 +203,8 @@ function BlockForm({ onSubmit, onCancel }) {
         </div>
 
         <div className="field form-grid--full">
-          <label className="field__label">Reason</label>
-          <textarea
+          <label htmlFor="firewall-reason" className="field__label">Reason</label>
+          <textarea id="firewall-reason"
             className="textarea"
             maxLength={500}
             value={form.reason}

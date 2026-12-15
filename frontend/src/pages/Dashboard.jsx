@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import Panel from '../components/Panel';
 import StatTile from '../components/StatTile';
 import SeverityBadge from '../components/SeverityBadge';
@@ -96,7 +96,11 @@ export default function Dashboard({ status }) {
                   {recent.alerts.map((a) => (
                     <tr key={a.id} className="is-clickable" onClick={() => navigate(`/alerts/${a.id}`)}>
                       <td><SeverityBadge severity={a.severity} /></td>
-                      <td>{a.signature_name || `Signature #${a.signature_id}`}</td>
+                      <td>
+                        <Link to={`/alerts/${a.id}`} className="table-link" onClick={(e) => e.stopPropagation()}>
+                          {a.signature_name || `Signature #${a.signature_id}`}
+                        </Link>
+                      </td>
                       <td className="mono">{a.source_ip}{a.source_port ? `:${a.source_port}` : ''}</td>
                       <td><StatusBadge status={a.status} /></td>
                       <td className="cell-muted">{formatRelativeTime(a.timestamp)}</td>

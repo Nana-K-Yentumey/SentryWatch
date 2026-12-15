@@ -118,13 +118,13 @@ export default function Signatures() {
       </div>
 
       <div className="filter-bar">
-        <select className="select" value={filters.enabled} onChange={(e) => { setPage(1); setFilters((f) => ({ ...f, enabled: e.target.value })); }}>
+        <select className="select" aria-label="Filter by state" value={filters.enabled} onChange={(e) => { setPage(1); setFilters((f) => ({ ...f, enabled: e.target.value })); }}>
           <option value="">All states</option>
           <option value="true">Active only</option>
           <option value="false">Disabled only</option>
         </select>
 
-        <select className="select" value={filters.severity} onChange={(e) => { setPage(1); setFilters((f) => ({ ...f, severity: e.target.value })); }}>
+        <select className="select" aria-label="Filter by severity" value={filters.severity} onChange={(e) => { setPage(1); setFilters((f) => ({ ...f, severity: e.target.value })); }}>
           <option value="">All severities</option>
           {['low', 'medium', 'high', 'critical'].map((s) => (
             <option key={s} value={s}>{s[0].toUpperCase() + s.slice(1)}</option>
@@ -132,7 +132,7 @@ export default function Signatures() {
         </select>
 
         {categories.length > 0 && (
-          <select className="select" value={filters.category} onChange={(e) => { setPage(1); setFilters((f) => ({ ...f, category: e.target.value })); }}>
+          <select className="select" aria-label="Filter by category" value={filters.category} onChange={(e) => { setPage(1); setFilters((f) => ({ ...f, category: e.target.value })); }}>
             <option value="">All categories</option>
             {categories.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
@@ -141,6 +141,7 @@ export default function Signatures() {
         <input
           className="input"
           placeholder="Search name or description…"
+          aria-label="Search name or description"
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
           style={{ minWidth: 220 }}
