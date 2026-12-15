@@ -108,3 +108,46 @@ class TestNormalizeIp:
 
     def test_normalize_invalid(self):
         assert normalize_ip("bad") is None
+
+
+class TestGetLocalIps:
+    class FakeInterface:
+        def __init__(self, ips):
+            self.ips = ips
+
+    def fake_ifaces(self, monkeypatch, *interfaces):
+        import scapy.all
+
+        monkeypatch.setattr(
+            scapy.all.conf, "ifaces", {str(n): i for n, i in enumerate(interfaces)}, raising=False
+        )
+
+    def no_internet_route(self, monkeypatch):
+        import socket
+
+        def refuse(self, address):
+            raise OSError("Network is unreachable")
+
+        monkeypatch.setattr(socket.socket, "connect", refuse)
+
+    def test_finds_every_interface_without_an_internet_route(self, monkeypatch):
+        # The case the live blocking test found: an internal network with no
+        # default route, where only loopback used to be found.
+        from app.utils.ip_utils import get_local_ips
+
+        self.no_internet_route(monkeypatch)
+        self.fake_ifaces(
+            monkeypatch,
+            self.FakeInterface({4: ["172.28.0.50"]}),
+            self.FakeInterface({4: ["10.1.0.5"], 6: ["fe80::1"]}),
+        )
+
+        assert get_local_ips() >= {"127.0.0.1", "::1", "172.28.0.50", "10.1.0.5", "fe80::1"}
+
+    def test_ignores_unassigned_addresses(self, monkeypatch):
+        from app.utils.ip_utils import get_local_ips
+
+        self.no_internet_route(monkeypatch)
+        self.fake_ifaces(monkeypatch, self.FakeInterface({4: ["", "0.0.0.0"], 6: ["::"]}))
+
+        assert get_local_ips() == {"127.0.0.1", "::1"}
