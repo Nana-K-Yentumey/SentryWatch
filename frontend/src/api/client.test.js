@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { api, clearToken, setToken } from './client';
+import { api, ApiError, clearToken, describeError, setToken } from './client';
 
 function jsonResponse(status, body) {
   return {
@@ -33,6 +33,28 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe('describeError', () => {
+  it('keeps a plain message', () => {
+    expect(describeError(401, 'Invalid username or password')).toBe('Invalid username or password');
+  });
+
+  it('names each field of a validation error', () => {
+    const detail = [
+      { loc: ['body', 'new_password'], msg: 'String should have at least 12 characters' },
+      { loc: ['body', 'username'], msg: 'Field required' },
+    ];
+
+    expect(describeError(422, detail)).toBe(
+      'new_password: String should have at least 12 characters; username: Field required'
+    );
+  });
+
+  it('falls back to the status for anything else', () => {
+    expect(describeError(500, null)).toBe('Request failed (500)');
+    expect(describeError(500, [])).toBe('Request failed (500)');
+  });
+});
+
 describe('request', () => {
   it('sends the stored token', async () => {
     setToken('abc');
@@ -42,6 +64,18 @@ describe('request', () => {
     await api.get('/api/v1/system/status');
 
     expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer abc');
+  });
+
+  it('throws a readable ApiError for a validation error', async () => {
+    vi.stubGlobal('fetch', async () =>
+      jsonResponse(422, { detail: [{ loc: ['body', 'password'], msg: 'Field required' }] })
+    );
+
+    const error = await api.post('/api/v1/auth/register', {}).catch((e) => e);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error.status).toBe(422);
+    expect(error.message).toBe('password: Field required');
   });
 
   it('ends the session when a logged-in request is refused', async () => {
