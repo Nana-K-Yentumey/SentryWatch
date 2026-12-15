@@ -66,17 +66,20 @@ class AlertManager:
             packet: Matched packet
             aggregate: Whether to aggregate similar alerts
             detection: The behaviour detection behind the alert, if any. Its
-                destination (a /24 network for a host sweep), ATT&CK IDs and
-                evidence are stored on the alert.
+                source and destination (a /24 network for a host sweep),
+                ATT&CK IDs and evidence are stored on the alert. The packet
+                that completed it may be the target's reply, so its addresses
+                aren't used.
 
         Returns:
             Alert: Created or updated alert
         """
+        source_ip = detection.src_ip if detection else packet.source_ip
         dest_ip = detection.dest_ip if detection else packet.dest_ip
 
         # Check for existing recent alert to aggregate
         if aggregate:
-            existing = self._find_aggregatable_alert(db, signature, packet, dest_ip)
+            existing = self._find_aggregatable_alert(db, signature, packet, source_ip, dest_ip)
             if existing:
                 return self._aggregate_alert(db, existing, packet, detection)
 
@@ -85,7 +88,7 @@ class AlertManager:
 
         alert = Alert(
             signature_id=signature.id,
-            source_ip=packet.source_ip,
+            source_ip=source_ip,
             source_port=detection.src_port if detection else packet.source_port,
             dest_ip=dest_ip,
             dest_port=detection.dest_port if detection else packet.dest_port,
@@ -106,12 +109,17 @@ class AlertManager:
         if self.alert_log is not None:
             self.alert_log.write(alert, signature)
 
-        ids_logger.info(f"Alert created: {signature.name} ({packet.source_ip} -> {packet.dest_ip})")
+        ids_logger.info(f"Alert created: {signature.name} ({source_ip} -> {dest_ip})")
 
         return alert
 
     def _find_aggregatable_alert(
-        self, db: Session, signature: Signature, packet: ParsedPacket, dest_ip: str
+        self,
+        db: Session,
+        signature: Signature,
+        packet: ParsedPacket,
+        source_ip: str,
+        dest_ip: str,
     ) -> Optional[Alert]:
         """
         Find an existing alert that can be aggregated.
@@ -123,6 +131,8 @@ class AlertManager:
             db: Database session
             signature: Triggering signature
             packet: Matched packet
+            source_ip: The alert's source
+            dest_ip: The alert's destination
 
         Returns:
             Alert: Existing alert to aggregate or None
@@ -133,7 +143,7 @@ class AlertManager:
             db.query(Alert)
             .filter(
                 Alert.signature_id == signature.id,
-                Alert.source_ip == packet.source_ip,
+                Alert.source_ip == source_ip,
                 Alert.dest_ip == dest_ip,
                 Alert.timestamp >= window_start,
                 Alert.status == AlertStatus.NEW,
