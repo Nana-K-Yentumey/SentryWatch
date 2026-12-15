@@ -37,6 +37,10 @@ class SystemStatus(BaseModel):
     connections_tracked: int = 0
     connection_evictions: int = 0
     alert_log_failures: int = 0
+    # Automatic response: how many detections ended in each decision (docs/
+    # RESPONSE.md), and blocks UFW failed to make or remove.
+    response_decisions: dict[str, int] = {}
+    auto_block_failures: int = 0
     uptime_seconds: float
     network_interface: str
     capture_filter: str
@@ -127,6 +131,8 @@ def get_status(detector: DetectionEngine = Depends(get_detector)):
         connections_tracked=status_info["connections_tracked"],
         connection_evictions=status_info["connection_evictions"],
         alert_log_failures=status_info["alert_log_failures"],
+        response_decisions=status_info.get("response_decisions", {}),
+        auto_block_failures=status_info.get("auto_block_failures", 0),
         uptime_seconds=status_info["uptime_seconds"],
         network_interface=status_info["interface"],
         capture_filter=status_info["capture_filter"],

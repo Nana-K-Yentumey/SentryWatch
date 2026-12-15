@@ -43,6 +43,16 @@ class TestStatus:
         assert resp.status_code == 200
         assert resp.json()["packets_dropped_queue_full"] == 7
 
+    def test_get_status_reports_blocking_decisions(self, client: TestClient, mock_detector):
+        # The engine counted these all along, but the API used to drop them.
+        mock_detector._status["response_decisions"] = {"BLOCK": 1, "NOT_ESTABLISHED": 3}
+        mock_detector._status["auto_block_failures"] = 2
+
+        data = client.get("/api/v1/system/status").json()
+
+        assert data["response_decisions"] == {"BLOCK": 1, "NOT_ESTABLISHED": 3}
+        assert data["auto_block_failures"] == 2
+
     def test_get_status_reports_tracking_and_alert_log(self, client: TestClient, mock_detector):
         mock_detector._status.update(
             connections_tracked=40, connection_evictions=2, alert_log_failures=1
