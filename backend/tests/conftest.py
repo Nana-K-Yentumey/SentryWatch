@@ -46,6 +46,16 @@ def _no_real_database(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("app.core.config.settings.ALERT_LOG_FILE", "")
 
 
+def sessions_on_test_database(db_session: Session):
+    """
+    Sessions on the test database's connection, for code that commits.
+
+    A commit releases a savepoint inside the test's transaction, so the work
+    is visible to db_session and still rolled back after the test.
+    """
+    return lambda: Session(bind=db_session.connection(), join_transaction_mode="create_savepoint")
+
+
 @pytest.fixture(scope="session")
 def db_engine():
     engine = create_engine(TEST_DATABASE_URL, connect_args={"check_same_thread": False})

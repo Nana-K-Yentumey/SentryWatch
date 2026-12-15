@@ -9,10 +9,12 @@ import queue
 import threading
 import time
 from collections import Counter
+from collections.abc import Callable, Iterable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -109,6 +111,11 @@ class DetectionEngine:
         self._signatures_lock = threading.Lock()
         self.behaviour = BehaviourDetector()
         self._stats = DetectionStats()
+        self._session_factory: Callable[[], Session] = get_session
+        # Blocks decided in the batch being written: (address, reason, whether
+        # this engine created the record). UFW applies them once the batch,
+        # with their records, is committed (see _write_batch).
+        self._pending_blocks: list[tuple[str, str, bool]] = []
 
         # In-memory set of this machine's own IPs.  Packets whose source
         # IP matches a local address originate from this host and should
@@ -324,7 +331,8 @@ class DetectionEngine:
         decision = self.response_policy.decide(
             detection,
             established=established,
-            already_blocked=self.is_ip_blocked(detection.src_ip),
+            already_blocked=self.is_ip_blocked(detection.src_ip)
+            or any(ip == detection.src_ip for ip, _, _ in self._pending_blocks),
             now=now,
         )
         self._response_decisions[decision.name] += 1
@@ -333,26 +341,20 @@ class DetectionEngine:
                 f"No block for {detection.src_ip} ({detection.rule}): {decision.value}"
             )
             return
-        if self._apply_block(db, detection.src_ip, f"Auto-block: {detection.rule}"):
+        if self._queue_block(db, detection.src_ip, f"Auto-block: {detection.rule}"):
             self.response_policy.record_block(now)
 
-    def _apply_block(self, db: Session, ip: str, reason: str) -> bool:
+    def _queue_block(self, db: Session, ip: str, reason: str) -> bool:
         """
-        Block an address in UFW and record the block with its expiry.
+        Record a block with its expiry, in the current packet's transaction.
 
-        A block is only recorded once UFW has applied it, so the block list
-        never claims a block that isn't in force.
+        UFW applies it only after the batch is committed (see _write_batch),
+        so a firewall rule never exists without its record: a rule without a
+        record would never expire and couldn't be removed from the dashboard.
 
         Returns:
-            bool: Whether the block was made
+            bool: Whether a block was queued
         """
-        from app.services import firewall as fw
-
-        if settings.UFW_ENABLED and not fw.block_ip(ip):
-            self.auto_block_failures += 1
-            ids_logger.error(f"UFW could not block {ip}; no block recorded ({reason})")
-            return False
-
         existing = db.query(BlockedIP).filter(BlockedIP.ip_address == ip).first()
         if existing is None:
             db.add(
@@ -364,10 +366,40 @@ class DetectionEngine:
                     + timedelta(seconds=self.response_policy.settings.ttl_seconds),
                 )
             )
+            db.flush()
+        self._pending_blocks.append((ip, reason, existing is None))
+        return True
+
+    def _enforce_block(self, ip: str, reason: str, created_record: bool) -> None:
+        """
+        Apply a committed block in UFW.
+
+        If UFW refuses, the record is removed again, so the block list never
+        claims a block that isn't in force.
+        """
+        from app.services import firewall as fw
+
+        if settings.UFW_ENABLED and not fw.block_ip(ip):
+            self.auto_block_failures += 1
+            ids_logger.error(f"UFW could not block {ip}; block not kept ({reason})")
+            if created_record:
+                self._remove_block_record(ip)
+            return
         with self._blocked_lock:
             self._blocked_ips.add(ip)
         ids_logger.warning(f"Blocked {ip}: {reason}")
-        return True
+
+    def _remove_block_record(self, ip: str) -> None:
+        db = self._session_factory()
+        try:
+            db.query(BlockedIP).filter(BlockedIP.ip_address == ip).delete()
+            db.commit()
+        except SQLAlchemyError as e:
+            db.rollback()
+            # Expiry removes it later: unblocking an address UFW doesn't block succeeds.
+            ids_logger.error(f"Could not remove the record of the failed block on {ip}: {e}")
+        finally:
+            db.close()
 
     def expire_blocks(self, db: Session) -> int:
         """
@@ -474,20 +506,7 @@ class DetectionEngine:
                 except queue.Empty:
                     break
 
-            # Process the whole batch under one DB session/transaction.
-            db = get_session()
-            try:
-                for captured in batch:
-                    try:
-                        self.process_packet(captured, db)
-                    except Exception as e:
-                        ids_logger.error(f"Error processing packet: {e}")
-                db.commit()
-            except Exception as e:
-                ids_logger.error(f"Batch commit error: {e}")
-                db.rollback()
-            finally:
-                db.close()
+            self._write_batch(batch)
 
         # Drain remaining packets after stop signal.
         self._drain_queue()
@@ -505,19 +524,43 @@ class DetectionEngine:
             return
 
         ids_logger.info(f"Draining {len(remaining)} remaining packets...")
-        db = get_session()
+        self._write_batch(remaining)
+
+    def _write_batch(self, packets: Iterable[CapturedPacket]) -> None:
+        """
+        Process packets, store their alerts and blocks in one transaction,
+        then apply the blocks in UFW.
+
+        Each packet gets its own savepoint, so a packet that fails (say, the
+        database is briefly locked) loses only its own work, blocks included,
+        not the rest of the batch's. If the batch can't be committed, none of
+        its blocks reach UFW.
+        """
+        self._pending_blocks = []
+        committed = False
+        db = self._session_factory()
         try:
-            for captured in remaining:
+            for captured in packets:
+                blocks_before = len(self._pending_blocks)
+                savepoint = db.begin_nested()
                 try:
                     self.process_packet(captured, db)
+                    savepoint.commit()
                 except Exception as e:
-                    ids_logger.error(f"Error draining packet: {e}")
+                    savepoint.rollback()
+                    del self._pending_blocks[blocks_before:]
+                    ids_logger.error(f"Error processing packet: {e}")
             db.commit()
+            committed = True
         except Exception as e:
-            ids_logger.error(f"Drain commit error: {e}")
+            ids_logger.error(f"Batch commit error: {e}")
             db.rollback()
         finally:
             db.close()
+        pending, self._pending_blocks = self._pending_blocks, []
+        if committed:
+            for ip, reason, created_record in pending:
+                self._enforce_block(ip, reason, created_record)
 
     # ------------------------------------------------------------------
     # Lifecycle

@@ -17,6 +17,7 @@ from app.response.config import response_settings_from
 from app.response.policy import ResponsePolicy, ResponseSettings
 from app.services.detector import DetectionEngine
 from app.services.packet_decoder import decode_packet
+from tests.conftest import sessions_on_test_database
 
 ATTACKER, SERVER = "203.0.113.7", "10.0.0.20"
 SQLI = b"GET /search?q=x%27+UNION+SELECT+1--+ HTTP/1.1\r\nHost: shop\r\n\r\n"
@@ -88,6 +89,7 @@ def engine(db_session: Session, monkeypatch: pytest.MonkeyPatch) -> DetectionEng
     )
     db_session.commit()
     detector = DetectionEngine()
+    detector._session_factory = sessions_on_test_database(db_session)
     detector._local_ips = {"127.0.0.1"}
     detector.response_policy = ResponsePolicy(ResponseSettings(enabled=True))
     detector.load_signatures(db_session)
@@ -95,9 +97,9 @@ def engine(db_session: Session, monkeypatch: pytest.MonkeyPatch) -> DetectionEng
 
 
 def feed(engine: DetectionEngine, db: Session, packets) -> None:
-    for packet in packets:
-        engine.process_packet(packet, db)
-    db.flush()
+    """Write packets as the live engine does: one batch, then blocks applied in UFW."""
+    engine._write_batch(packets)
+    db.expire_all()
 
 
 def blocked(db: Session) -> dict[str, BlockedIP]:

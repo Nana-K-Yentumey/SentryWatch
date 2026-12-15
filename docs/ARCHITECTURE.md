@@ -36,7 +36,7 @@ flowchart TB
     alerts --> policy
 ```
 
-- **Live capture:** packets go onto a bounded queue, and a writer thread processes them in batches, so a burst of traffic doesn't hold SQLite's write lock packet by packet. If the queue is full, packets are dropped and counted, never silently lost.
+- **Live capture:** packets go onto a bounded queue, and a writer thread processes them in batches, so a burst of traffic doesn't hold SQLite's write lock packet by packet. Each packet has its own savepoint within the batch, so one that fails, such as on a briefly locked database, loses only its own alerts. If the queue is full, packets are dropped and counted, never silently lost.
 - **Offline replay:** recorded traffic goes through the same decoder and the same detection core. The `load-capture` command writes the results into the dashboard; `evaluate` scores them against labelled attacks.
 
 ## Measuring it
