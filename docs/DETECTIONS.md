@@ -42,6 +42,9 @@ The scan and brute-force detectors need to know whether a TCP connection actuall
 
 Each keeps a little state per source and fires when behaviour crosses a threshold within a time window. While the behaviour continues, a detector fires again at most once per window, and the engine folds the repeats into the same alert, so one ongoing incident is one alert whose count and evidence keep updating.
 
+- **Bounded state:** each detector holds each item (a port, a host, a login attempt) once, with the last time it was seen, so a flood of packets to the same few targets doesn't grow memory with every packet. Each tracks at most 65,536 sources, evicting the least recently seen when full.
+- **Evasion that follows:** an attacker who sends traffic from more than 65,536 forged sources at once can push a real attacker's state out, resetting that attacker's count. Such a flood also fills the connection table, whose evictions the engine status reports (`connection_evictions`), so the pressure is visible.
+
 ### Port scan
 
 **ATT&CK:** T1046 Network Service Discovery. **Severity:** medium.

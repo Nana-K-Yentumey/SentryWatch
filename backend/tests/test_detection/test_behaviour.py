@@ -68,6 +68,22 @@ class TestSlidingDistinct:
 
         assert window.add("k", 10, "b") == 2
 
+    def test_repeating_an_item_keeps_one_entry(self):
+        # A flood of pings to the same host must not grow memory per packet.
+        window = SlidingDistinct(window_seconds=10)
+        for i in range(10_000):
+            window.add("k", i * 0.0001, "the same host")
+
+        assert window.tracked_entries("k") == 1
+
+    def test_a_repeated_item_stays_until_its_last_sighting_expires(self):
+        window = SlidingDistinct(window_seconds=10)
+        window.add("k", 0, "a")
+        window.add("k", 8, "a")
+
+        assert window.items("k", 15) == {"a"}
+        assert window.items("k", 18.5) == set()
+
     def test_key_limit_evicts_least_recently_used(self):
         window = SlidingDistinct(window_seconds=10, max_keys=2)
         window.add("a", 0, 1)
