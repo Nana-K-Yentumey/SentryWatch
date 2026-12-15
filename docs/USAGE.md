@@ -27,6 +27,7 @@ The UI polls the backend at configurable intervals (dashboards polls every 4–5
 | POST   | `/api/v1/auth/login`    | Login, get JWT token (no token needed)       |
 | POST   | `/api/v1/auth/register` | Add a user (needs a logged-in user's token)  |
 | GET    | `/api/v1/auth/me`       | Get current user details                     |
+| PATCH  | `/api/v1/auth/me/password` | Change your own password                  |
 
 ### System Control
 

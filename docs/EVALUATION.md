@@ -71,6 +71,7 @@ Per-recording reports, before and after each change: [evaluation/](evaluation/RE
 - **Small and synthetic:** six recordings and 34 attacks, on a Docker network, with scripted normal traffic. Real networks have far more traffic and variety, so the false-positive rate here is a lower bound, not a forecast.
 - **One author:** the same person wrote the attacks, the detection rules and the scoring. The held-out recordings limit how far detection could be fitted to the data, but don't remove the bias.
 - **Seen data:** the web rules were revised after the held-out web and SQL injection recordings had been scored, and the brute-force detector after the held-out SSH recording, so later results on those recordings are on data the detection has seen. [DETECTION-HISTORY.md](DETECTION-HISTORY.md) labels each result.
+- **IPv4 only:** IPv6 packets are neither captured nor inspected, so attacks over IPv6 on a dual-stack network go unseen.
 - **Encrypted traffic:** content rules can't read encrypted payloads. Behaviour detectors still work, because they count connections and look at packet sizes rather than reading payloads.
 - **Replay, not a live network:** results come from replaying recordings. Live capture uses the same code and was checked against the lab, but not measured at scale. Throughput is about 1,700 packets a second, limited mostly by packet parsing.
 
