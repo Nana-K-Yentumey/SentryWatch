@@ -9,5 +9,7 @@
 !holdout-web/**
 !holdout-sqli/
 !holdout-sqli/**
+!holdout-ssh/
+!holdout-ssh/**
 !spoofing/
 !spoofing/**
