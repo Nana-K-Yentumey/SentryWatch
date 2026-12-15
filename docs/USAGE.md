@@ -255,7 +255,7 @@ The report gives recall (attacks detected), precision (alerts that point at a re
 
 **Compared with Suricata:** [docs/COMPARISON.md](COMPARISON.md) scores Suricata 8 with the free ET Open rules on the same recordings, by the same rules. Across the six recordings:
 
-- **Attacks detected:** SentryWatch 31 of 34 (30 on their own; one is credited from the attack before it), Suricata 24 of 34. Suricata only gets 24 when any alert during an attack counts, because most of its rules declare no ATT&CK technique.
+- **Attacks detected:** SentryWatch 30 of 34, Suricata 24 of 34. Suricata only gets 24 when any alert during an attack counts, because most of its rules declare no ATT&CK technique.
 - **False alarms on normal traffic:** SentryWatch 2, Suricata 123.
 - **Each catches attacks the other misses:** Suricata catches slow scans; SentryWatch catches host sweeps, hand-written SQL injection, and SSH password guessing that opens few connections.
 - **Speed:** Suricata is about 2.5 times faster in this setup.

@@ -44,16 +44,14 @@ Across all 34 attacks (the dashboard's **Evaluation** page shows the same, from 
 
 | | Original rules | Current engine |
 |---|---|---|
-| Attacks detected | 26 | 31\* |
+| Attacks detected | 26 | 30 |
 | Alerts that point at a real attack | 22 of 341 (6%) | 29 of 31 (94%) |
 | False-positive alerts | 319 | 2 |
-
-\* Including the slow SSH password guessing run, which is credited only because the previous attack's attempts were still in the detector's 60 s window. Replayed on its own, it isn't detected.
 
 - **The original rules** are the rule files SentryWatch started from ([original-rules/](evaluation/original-rules/README.md)). Replayed, they reproduce the first measurement exactly.
 - **Why the original rules "detect" so much:** they alert on every ping and every packet to an SSH or FTP port. They fire throughout the recordings and overlap some attacks by chance. That's why they count a few scans and password-guessing runs the current engine misses.
 - **The current engine's two false positives** are the decoy scans in the spoofing recording: forged scans the scan detector correctly reports as scans. Automatic blocking refuses to act on them.
-- **Held-out recordings:** the current engine detects 5 of 6, 5 of 5, 4 of 4 and 4 of 4 (3 of them real, see above), with no false positives. All four have since informed changes: one revealed a bug that was then fixed, the web rules were revised after two others were scored, and the SSH recording revealed a double count that was then fixed. So these aren't unseen results. Each recording's first score is kept in [evaluation/](evaluation/README.md).
+- **Held-out recordings:** the current engine detects 5 of 6, 5 of 5, 4 of 4 and 3 of 4, with no false positives. All four have since informed changes: one revealed a bug that was then fixed, the web rules were revised after two others were scored, and the SSH recording revealed a double count that was then fixed. So these aren't unseen results. Each recording's first score is kept in [evaluation/](evaluation/README.md).
 - **SSH password guessing:** detected at 10 or more attempts a minute, even when one connection carries several passwords, by inferring failed logins from encrypted packet sizes ([details](evaluation/README.md#brute-force-attempts-inside-ssh-connections)).
 - **Web requests caught:** after the second SQL injection revision, 97–99% of `sqlmap`'s requests on the unseen recording, up from about 40%.
 
@@ -64,7 +62,7 @@ Per-recording reports, before and after each change: [evaluation/](evaluation/RE
 | Attack | Why it's missed |
 |---|---|
 | Slow port scans (one probe every few seconds) | Below the scan detector's rate threshold: a documented miss, set before testing ([DETECTIONS.md](DETECTIONS.md)) |
-| Slow password guessing (below 10 attempts a minute) | Below the brute-force threshold: a documented miss, set before testing. The totals count the lab's slow SSH run as detected only because of the previous attack, as noted above |
+| Slow password guessing (below 10 attempts a minute) | Below the brute-force threshold: a documented miss, set before testing |
 | Web-form password guessing | No detector counts failed web logins |
 | SQL injection in POST bodies sent in their own packet | Each packet is checked on its own; this needs TCP stream reassembly |
 

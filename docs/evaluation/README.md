@@ -71,22 +71,23 @@ Counting completed connections → counting login attempts, including failed SSH
 | Development | `ssh_bruteforce` (hydra, 4 threads) | missed | detected, 7.0 s | **detected, 11.2 s** |
 | Held-out (seen) | `ssh_bruteforce_2_threads` | missed | not scored | **detected, 17.6 s** |
 | **Held-out SSH** (unseen as planned, seen after the fix) | `ssh_bruteforce_1_thread` | missed | detected, 55.9 s ¹ | **detected, 64.3 s** ² |
-| | `ssh_password_spray` | detected, 6.1 s | detected, 0.4 s | detected, 0.4 s ³ |
-| | `ssh_guessing_openssh_client` | detected, 31.5 s | detected, 24.7 s | detected, 24.7 s ³ |
-| | `ssh_bruteforce_slow` (evasion) | missed | detected, 4.9 s ⁴ | detected, 4.9 s ⁴ |
+| | `ssh_password_spray` | detected, 6.1 s | detected, 0.4 s ³ | detected, 7.0 s |
+| | `ssh_guessing_openssh_client` | detected, 31.5 s | detected, 24.7 s ³ | detected, 31.5 s |
+| | `ssh_bruteforce_slow` (evasion) | missed | detected, 4.9 s ⁴ | missed |
 | Held-out SSH | False-positive alerts | 0 | 0 | 0 |
 
 1. Only because of double counting: a connection and the failure reply to its first password both counted.
 2. A real detection. Hydra averaged about 8 passwords a minute, but in bursts of 6 on one connection, then a pause of about 30 s. The 60 s window ending at the alert holds 11 passwords, 10 of them counted.
-3. Earlier than the attack alone would give, because the previous attack's attempts were still in the window. Replayed on their own: 7.0 s for the spray, 31.5 s for the OpenSSH client.
-4. Not a real detection: the previous attack's attempts were still in the 60 s window, and the alert's evidence holds only those. Replayed on its own, the slow run raises nothing, as planned for guessing below 10 attempts a minute.
+3. Earlier than the attack alone would give, because the previous attack's attempts were still in the window.
+4. Not a real detection: the previous attack's attempts were still in the 60 s window, and the alert's evidence holds only those.
+
+The first two columns were scored before [each attack was credited only with its own detections](#crediting-each-attack-with-its-own-detections-planned-2026-12-15); the current column after. Since then, slow guessing is a miss, as planned for fewer than 10 attempts a minute.
 
 Reports: `brute-force-connections*.md` (counting connections), `brute-force-attempts-planned-holdout-ssh.md` (as planned) and `brute-force-attempts*.md` (current) in this folder.
 
 - **SSH password guessing is now detected** on every recording where it runs at 10 or more attempts a minute: hydra with 1, 2 and 4 threads, a password spray, and the OpenSSH client.
 - **The office client's SSH use raised nothing:** mistyped passwords before a successful login, a deploy script's three quick connections, longer sessions, and the regular logins and port checks of every recording.
 - **The two false positives** on these recordings are the decoy scans in the spoofing recording, as before.
-- **Credit across episodes:** the scorer counts any alert from the attacker during an episode. Attacks here follow each other 15 s apart, inside the 60 s window, so an alert can be credited to the next attack. That makes `ssh_bruteforce_slow` count as detected in the totals, though it isn't.
 
 ## Crediting each attack with its own detections (planned 2026-12-15)
 
@@ -102,6 +103,15 @@ Reports: `brute-force-connections*.md` (counting connections), `brute-force-atte
 **Expected effect:** the slow SSH run stops counting as detected. Other attacks that start within 60 s of an earlier one from the same attacker may change too; every change is reported, whichever way it goes.
 
 **Limit:** an attack replayed alone loses state from before its window, such as connections opened earlier. The grace period before each attack is 1 s, and every lab attack opens its own connections, so this shouldn't hide any detection, but it isn't proven.
+
+### Results (2026-12-15)
+
+Built as planned and rescored on all six recordings, for the original rules and the current engine:
+
+- **One attack changed:** `ssh_bruteforce_slow` is no longer counted as detected, as expected. No other attack changed, for either engine, on any recording.
+- **Times to detect** changed where an earlier attack's traffic had made a detection come sooner: on the held-out SSH recording, 7.0 s for the password spray (was 0.4 s) and 31.5 s for the OpenSSH client (was 24.7 s).
+- **Totals:** the current engine detects 30 of 34 attacks, the original rules 26 of 34. Alerts and false positives are unchanged.
+- **Cost:** the extra per-attack replays are timed separately and left out of reported throughput. `check-detections` over all six recordings takes about 55 s.
 
 ## What the numbers mean
 
