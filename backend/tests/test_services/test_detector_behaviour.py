@@ -119,6 +119,18 @@ class TestBehaviourAlerts:
         assert alerts[0].dest_port == 22
         assert alerts[0].evidence["service"] == "SSH"
 
+    def test_ssh_guessing_inside_connections_against_this_machine_is_detected(
+        self, engine, db_session
+    ):
+        # Failed logins are inferred from the server's replies, which are
+        # this machine's own packets when the IDS runs on the server.
+        engine._local_ips = {SERVER}
+
+        alerts = feed(engine, db_session, two_hydra_connections())
+
+        assert [a.signature.name for a in alerts] == ["Brute force"]
+        assert alerts[0].evidence["attempts"] == 10
+
     def test_alert_names_the_attacker_when_a_server_reply_completes_it(self, engine, db_session):
         alerts = feed(engine, db_session, two_hydra_connections())
 
