@@ -11,7 +11,7 @@ from typing import Optional
 
 from sqlalchemy.orm import Session
 
-from app.core.auth import MIN_PASSWORD_LENGTH, hash_password, verify_password
+from app.core.auth import MIN_PASSWORD_LENGTH, hash_password, password_changed_now, verify_password
 from app.models.user import User
 
 ADMIN_USERNAME = "admin"
@@ -73,6 +73,7 @@ def set_password(db: Session, username: str, password: str) -> None:
     if user is None:
         raise LookupError(f"no user named {username!r}")
     user.hashed_password = hash_password(password)  # type: ignore[assignment]
+    user.password_changed_at = password_changed_now()  # type: ignore[assignment]
 
 
 def _check_length(password: str) -> None:

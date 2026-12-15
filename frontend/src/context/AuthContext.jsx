@@ -27,6 +27,13 @@ export function AuthProvider({ children }) {
     return me;
   }, []);
 
+  // After a password change the server ends every session and hands back a
+  // new token for this one.
+  const replaceToken = useCallback((newToken) => {
+    persistToken(newToken);
+    setTokenState(newToken);
+  }, []);
+
   // If any request comes back 401 (expired/invalid token), the client
   // dispatches this event - drop the session so ProtectedRoute redirects.
   useEffect(() => {
@@ -56,6 +63,7 @@ export function AuthProvider({ children }) {
         checking,
         login,
         logout,
+        replaceToken,
       }}
     >
       {children}

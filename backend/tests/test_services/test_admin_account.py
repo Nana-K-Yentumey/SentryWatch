@@ -73,6 +73,14 @@ class TestSetPassword:
 
         assert verify_password(GOOD, str(admin(db_session).hashed_password))
 
+    def test_records_when_the_password_changed(self, db_session):
+        # Tokens issued before then are refused, so other sessions end.
+        create_first_admin(db_session)
+
+        set_password(db_session, "admin", GOOD)
+
+        assert admin(db_session).password_changed_at is not None
+
     def test_unknown_user(self, db_session):
         with pytest.raises(LookupError):
             set_password(db_session, "nobody", GOOD)
