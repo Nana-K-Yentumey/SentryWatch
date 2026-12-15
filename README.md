@@ -102,6 +102,7 @@ CI builds both images and runs this demo on every change.
 | [DEVELOPMENT.md](docs/DEVELOPMENT.md) | Project structure, tests and CI checks |
 | [lab/README.md](lab/README.md) | The attack lab: scenarios, normal traffic, recordings |
 | [LOG.md](docs/LOG.md) | What was done, in order, including what went wrong |
+| [SECURITY.md](SECURITY.md) | How to report a vulnerability, and what counts as one |
 
 ## Project History
 
