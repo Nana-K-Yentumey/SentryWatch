@@ -76,5 +76,12 @@ python -m pytest lab/tests   # from the repository root
 ```bash
 cd frontend
 npm run lint    # Oxlint (React linting)
+npm test        # Vitest
 npm run build   # production build
 ```
+
+## Merging and Dependency Updates
+
+- **CI must pass to merge:** branch protection on `main` requires all five CI checks. It doesn't require reviews or force-push permissions; force pushes and deleting `main` are refused.
+- **Dependabot** proposes dependency updates every week ([`.github/dependabot.yml`](../.github/dependabot.yml)), and opens security fixes as soon as an advisory is published.
+- **Minor and patch updates merge themselves** once CI passes ([`.github/workflows/dependabot-auto-merge.yml`](../.github/workflows/dependabot-auto-merge.yml)). Major updates wait for a person: they're the ones that change behaviour, and some need more than a version bump, such as the CI workflow's own Python or Node version.
