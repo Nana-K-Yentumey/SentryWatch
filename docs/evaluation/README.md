@@ -62,6 +62,24 @@ Reports: `sqli-first-revision*.md` and `sqli-second-revision*.md` in this folder
 - **Four hand-written structures are still missed:** `admin'/*`, `1' || '1'='1`, `HAVING 1=1`, and `ASCII(SUBSTRING(…))>64`. These were the held-out-only structures deliberately left out of the revision, so the held-out check worked as intended.
 - **Some requests are uncatchable:** `sqlmap` also sends the parameter's original value and random numbers, which aren't attacks.
 
+## Brute force: attempts inside SSH connections
+
+Counting completed connections → counting login attempts, including failed SSH logins inferred inside a connection ([DETECTION-HISTORY.md](../DETECTION-HISTORY.md#brute-force-password-attempts-inside-ssh-connections-planned-2026-12-15), [issue #18](https://github.com/Nana-K-Yentumey/SentryWatch/issues/18)).
+
+| Recording | Attack | Counting connections | As planned |
+|---|---|---|---|
+| Development | `ssh_bruteforce` (hydra, 4 threads) | **missed** | detected, 7.0 s |
+| **Held-out SSH (unseen, scored once)** | `ssh_bruteforce_1_thread` | missed | detected, 55.9 s ¹ |
+| | `ssh_password_spray` | detected, 6.1 s | detected, 0.4 s |
+| | `ssh_guessing_openssh_client` | detected, 31.5 s | detected, 24.7 s |
+| | `ssh_bruteforce_slow` (evasion) | missed | detected, 4.9 s ² |
+| | False-positive alerts | 0 | 0 |
+
+¹ Only because of double counting: one-password connections counted twice.
+² Not a real detection: the 60 s window still held the previous attack's attempts. On its own the episode peaks at 7 counted attempts in 60 s.
+
+Reports: `brute-force-connections*.md` (counting connections) and `brute-force-attempts-planned-holdout-ssh.md` (as planned) in this folder.
+
 ## What the numbers mean
 
 - **The behaviour detectors raised no false positives** on either recording. Every remaining v2 false positive comes from content rules that are still running unchanged: rules that only check a port number (Telnet, RDP, SMB, DNS, FTP) firing on scan probes and normal FTP use, and a SQL rule matching a menu search.
