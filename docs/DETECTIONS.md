@@ -142,7 +142,7 @@ ARP handling is tested in `test_packet_decoder.py`, `test_replay.py` and `test_d
 - `TestBruteForceOverSsh` in `test_behaviour.py`: several passwords per connection adding up, successful logins counting once, and failures inferred only on port 22.
 - `test_ssh.py`: the failure count on packet sizes from the development recording, including a successful login, a mistyped password, a session after login, and retransmitted replies.
 
-Lab scenarios: `ftp_bruteforce` and `ssh_bruteforce` (detected), `web_login_bruteforce` (expected miss), held-out variants with 2 and 8 threads, and the held-out SSH set (`holdout-ssh`).
+Lab scenarios: `ftp_bruteforce` and `ssh_bruteforce` (detected), `web_login_bruteforce` (expected miss), held-out variants with 2 and 8 threads (detected), and the held-out SSH set: one thread, a password spray and the OpenSSH client (detected), and slow guessing (expected miss).
 
 ## Content rules
 

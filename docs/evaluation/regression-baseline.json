@@ -12,6 +12,7 @@
         "port_scan_fast",
         "service_scan",
         "sql_injection",
+        "ssh_bruteforce",
         "xss"
       ],
       "false_positives": 0
@@ -22,7 +23,8 @@
         "ftp_bruteforce_8_threads",
         "host_sweep_tcp",
         "port_scan_connect",
-        "port_scan_range"
+        "port_scan_range",
+        "ssh_bruteforce_2_threads"
       ],
       "false_positives": 0
     },
@@ -33,6 +35,16 @@
         "sqlmap_error_and_time",
         "sqlmap_login_form",
         "sqlmap_randomcase_charencode"
+      ],
+      "false_positives": 0
+    },
+    "holdout-ssh": {
+      "episodes": 4,
+      "detected": [
+        "ssh_bruteforce_1_thread",
+        "ssh_bruteforce_slow",
+        "ssh_guessing_openssh_client",
+        "ssh_password_spray"
       ],
       "false_positives": 0
     },

@@ -64,21 +64,29 @@ Reports: `sqli-first-revision*.md` and `sqli-second-revision*.md` in this folder
 
 ## Brute force: attempts inside SSH connections
 
-Counting completed connections → counting login attempts, including failed SSH logins inferred inside a connection ([DETECTION-HISTORY.md](../DETECTION-HISTORY.md#brute-force-password-attempts-inside-ssh-connections-planned-2026-12-15), [issue #18](https://github.com/Nana-K-Yentumey/SentryWatch/issues/18)).
+Counting completed connections → counting login attempts, including failed SSH logins inferred inside a connection ([DETECTION-HISTORY.md](../DETECTION-HISTORY.md#brute-force-password-attempts-inside-ssh-connections-planned-2026-12-15), [issue #18](https://github.com/Nana-K-Yentumey/SentryWatch/issues/18)). Scored once as planned, then again after fixing a double count that scoring found.
 
-| Recording | Attack | Counting connections | As planned |
-|---|---|---|---|
-| Development | `ssh_bruteforce` (hydra, 4 threads) | **missed** | detected, 7.0 s |
-| **Held-out SSH (unseen, scored once)** | `ssh_bruteforce_1_thread` | missed | detected, 55.9 s ¹ |
-| | `ssh_password_spray` | detected, 6.1 s | detected, 0.4 s |
-| | `ssh_guessing_openssh_client` | detected, 31.5 s | detected, 24.7 s |
-| | `ssh_bruteforce_slow` (evasion) | missed | detected, 4.9 s ² |
-| | False-positive alerts | 0 | 0 |
+| Recording | Attack | Counting connections | As planned | After the fix (current) |
+|---|---|---|---|---|
+| Development | `ssh_bruteforce` (hydra, 4 threads) | missed | detected, 7.0 s | **detected, 11.2 s** |
+| Held-out (seen) | `ssh_bruteforce_2_threads` | missed | not scored | **detected, 17.6 s** |
+| **Held-out SSH** (unseen as planned, seen after the fix) | `ssh_bruteforce_1_thread` | missed | detected, 55.9 s ¹ | **detected, 64.3 s** ² |
+| | `ssh_password_spray` | detected, 6.1 s | detected, 0.4 s | detected, 0.4 s ³ |
+| | `ssh_guessing_openssh_client` | detected, 31.5 s | detected, 24.7 s | detected, 24.7 s ³ |
+| | `ssh_bruteforce_slow` (evasion) | missed | detected, 4.9 s ⁴ | detected, 4.9 s ⁴ |
+| Held-out SSH | False-positive alerts | 0 | 0 | 0 |
 
-¹ Only because of double counting: one-password connections counted twice.
-² Not a real detection: the 60 s window still held the previous attack's attempts. On its own the episode peaks at 7 counted attempts in 60 s.
+1. Only because of double counting: a connection and the failure reply to its first password both counted.
+2. A real detection. Hydra averaged about 8 passwords a minute, but in bursts of 6 on one connection, then a pause of about 30 s. The 60 s window ending at the alert holds 11 passwords, 10 of them counted.
+3. Earlier than the attack alone would give, because the previous attack's attempts were still in the window. Replayed on their own: 7.0 s for the spray, 31.5 s for the OpenSSH client.
+4. Not a real detection: the previous attack's attempts were still in the 60 s window, and the alert's evidence holds only those. Replayed on its own, the slow run raises nothing, as planned for guessing below 10 attempts a minute.
 
-Reports: `brute-force-connections*.md` (counting connections) and `brute-force-attempts-planned-holdout-ssh.md` (as planned) in this folder.
+Reports: `brute-force-connections*.md` (counting connections), `brute-force-attempts-planned-holdout-ssh.md` (as planned) and `brute-force-attempts*.md` (current) in this folder.
+
+- **SSH password guessing is now detected** on every recording where it runs at 10 or more attempts a minute: hydra with 1, 2 and 4 threads, a password spray, and the OpenSSH client.
+- **The office client's SSH use raised nothing:** mistyped passwords before a successful login, a deploy script's three quick connections, longer sessions, and the regular logins and port checks of every recording.
+- **The two false positives** on these recordings are the decoy scans in the spoofing recording, as before.
+- **Credit across episodes:** the scorer counts any alert from the attacker during an episode. Attacks here follow each other 15 s apart, inside the 60 s window, so an alert can be credited to the next attack. That makes `ssh_bruteforce_slow` count as detected in the totals, though it isn't.
 
 ## What the numbers mean
 

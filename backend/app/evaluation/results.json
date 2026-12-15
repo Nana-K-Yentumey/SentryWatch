@@ -1,22 +1,22 @@
 {
   "about": "How each engine scores on the committed lab recordings. Regenerate with 'python -m app.cli evaluation-summary'; method: docs/evaluation/README.md.",
-  "generated": "2026-12-14T21:00:25+00:00",
+  "generated": "2026-12-15T10:25:24+00:00",
   "engines": {
     "current": "Current engine",
     "original": "Original rules"
   },
   "totals": {
     "current": {
-      "detected": 25,
-      "alerts": 24,
+      "detected": 31,
+      "alerts": 31,
       "false_positives": 2,
-      "attacks": 30
+      "attacks": 34
     },
     "original": {
-      "detected": 22,
-      "alerts": 261,
-      "false_positives": 240,
-      "attacks": 30
+      "detected": 26,
+      "alerts": 341,
+      "false_positives": 319,
+      "attacks": 34
     }
   },
   "by_recording": [
@@ -25,8 +25,8 @@
       "label": "Development",
       "attacks": 12,
       "current": {
-        "detected": 9,
-        "alerts": 9,
+        "detected": 10,
+        "alerts": 10,
         "false_positives": 0
       },
       "original": {
@@ -40,8 +40,8 @@
       "label": "Held-out",
       "attacks": 6,
       "current": {
-        "detected": 4,
-        "alerts": 3,
+        "detected": 5,
+        "alerts": 4,
         "false_positives": 0
       },
       "original": {
@@ -63,6 +63,21 @@
         "detected": 3,
         "alerts": 27,
         "false_positives": 25
+      }
+    },
+    {
+      "recording": "holdout-ssh",
+      "label": "Held-out SSH",
+      "attacks": 4,
+      "current": {
+        "detected": 4,
+        "alerts": 5,
+        "false_positives": 0
+      },
+      "original": {
+        "detected": 4,
+        "alerts": 80,
+        "false_positives": 79
       }
     },
     {
@@ -114,9 +129,16 @@
     {
       "id": "T1110.001",
       "name": "Brute Force: Password Guessing",
-      "attacks": 6,
-      "current": 3,
-      "original": 5
+      "attacks": 9,
+      "current": 8,
+      "original": 8
+    },
+    {
+      "id": "T1110.003",
+      "name": "Brute Force: Password Spraying",
+      "attacks": 1,
+      "current": 1,
+      "original": 1
     },
     {
       "id": "T1190",
@@ -130,30 +152,30 @@
     {
       "rule": "ICMP Ping Sweep",
       "current": 0,
-      "original": 156
+      "original": 222
     },
     {
       "rule": "FTP Login Attempt",
       "current": 0,
-      "original": 22
-    },
-    {
-      "rule": "SSH Brute Force Attempt",
-      "current": 0,
-      "original": 14
+      "original": 29
     },
     {
       "rule": "TCP SYN Scan Detection",
       "current": 0,
-      "original": 12
+      "original": 16
     },
     {
-      "rule": "SMB Connection Attempt",
+      "rule": "SSH Brute Force Attempt",
       "current": 0,
-      "original": 7
+      "original": 15
     },
     {
       "rule": "SQL Injection Attempt",
+      "current": 0,
+      "original": 8
+    },
+    {
+      "rule": "SMB Connection Attempt",
       "current": 0,
       "original": 7
     },
