@@ -106,6 +106,15 @@ Scored once on the unseen held-out SSH recording, and on the development, held-o
 
 **Effect on the held-out check:** the held-out SSH recording has been scored, so results after this change are on seen data. The numbers as planned are kept alongside them.
 
+#### Results after the fix (2026-12-15)
+
+Scored on all six recordings ([summary](evaluation/README.md#brute-force-attempts-inside-ssh-connections)):
+
+- **Detected:** SSH password guessing on the development recording (11.2 s), the held-out recording's 2-thread run (17.6 s), and on the held-out SSH recording hydra with one thread, the password spray and the OpenSSH client. Each is also detected when replayed on its own.
+- **One thread is a real detection:** hydra averaged about 8 passwords a minute, but in bursts of 6 on one connection with a pause of about 30 s between them. The 60 s window ending at the alert holds 11 passwords, 10 of them counted.
+- **Slow guessing stays a miss,** as planned. The scorer still credits it, with the previous attack's attempts.
+- **No new false alarms** on any recording, including the held-out SSH recording's mistyped passwords, deploy script and longer sessions. Each mistyped password counts as one attempt.
+
 ## Content rules
 
 Content rules match the bytes of a single packet. The baseline and v2 evaluations show they have three problems:
