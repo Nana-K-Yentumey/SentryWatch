@@ -354,6 +354,17 @@
   cursor: default;
 }
 
+/* A row's link: looks like the row's text, but reachable from the keyboard. */
+.table-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.table-link:hover,
+.table-link:focus-visible {
+  text-decoration: underline;
+}
+
 .table tbody tr.is-clickable {
   cursor: pointer;
 }

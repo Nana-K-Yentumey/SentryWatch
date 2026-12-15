@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import Panel from '../components/Panel';
 import SeverityBadge from '../components/SeverityBadge';
 import EmptyState from '../components/EmptyState';
@@ -96,6 +96,7 @@ export default function Alerts() {
       <div className="filter-bar">
         <select
           className="select"
+          aria-label="Filter by severity"
           value={filters.severity}
           onChange={(e) => { setPage(1); setFilters((f) => ({ ...f, severity: e.target.value })); }}
         >
@@ -107,6 +108,7 @@ export default function Alerts() {
 
         <select
           className="select"
+          aria-label="Filter by status"
           value={filters.status}
           onChange={(e) => { setPage(1); setFilters((f) => ({ ...f, status: e.target.value })); }}
         >
@@ -119,6 +121,7 @@ export default function Alerts() {
         <input
           className="input"
           placeholder="Filter by source IP…"
+          aria-label="Filter by source IP"
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
           style={{ minWidth: 200 }}
@@ -166,7 +169,12 @@ export default function Alerts() {
                   {result.alerts.map((a) => (
                     <tr key={a.id}>
                       <td onClick={() => navigate(`/alerts/${a.id}`)} className="is-clickable"><SeverityBadge severity={a.severity} /></td>
-                      <td onClick={() => navigate(`/alerts/${a.id}`)} className="is-clickable">{a.signature_name || `#${a.signature_id}`}</td>
+                      <td onClick={() => navigate(`/alerts/${a.id}`)} className="is-clickable">
+                        {/* The row is clickable with a mouse; the link opens it from the keyboard. */}
+                        <Link to={`/alerts/${a.id}`} className="table-link" onClick={(e) => e.stopPropagation()}>
+                          {a.signature_name || `#${a.signature_id}`}
+                        </Link>
+                      </td>
                       <td onClick={() => navigate(`/alerts/${a.id}`)} className="is-clickable mono">{a.source_ip}{a.source_port ? `:${a.source_port}` : ''}</td>
                       <td onClick={() => navigate(`/alerts/${a.id}`)} className="is-clickable mono">{a.dest_ip}{a.dest_port ? `:${a.dest_port}` : ''}</td>
                       <td onClick={() => navigate(`/alerts/${a.id}`)} className="is-clickable mono">{a.protocol?.toUpperCase()}</td>
