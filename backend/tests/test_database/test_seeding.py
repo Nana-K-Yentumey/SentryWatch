@@ -22,7 +22,7 @@ class TestSyncBehaviourDetectors:
         brute = rows["Brute force"]
         assert brute.enabled is True
         assert brute.severity == SeverityLevel.HIGH
-        assert brute.params["min_connections"] == 10
+        assert brute.params["min_attempts"] == 10
         assert brute.params["ports"] == [21, 22, 23, 3389]
         assert "T1110.001" in brute.reference
 

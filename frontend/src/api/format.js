@@ -74,7 +74,7 @@ export function attackUrl(id) {
 const THRESHOLD_NOUNS = {
   min_ports: 'ports',
   min_hosts: 'hosts',
-  min_connections: 'connections',
+  min_attempts: 'login attempts',
 };
 
 /**

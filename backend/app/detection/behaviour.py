@@ -11,10 +11,11 @@ and their reasoning are documented in docs/DETECTIONS.md.
 import ipaddress
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass
-from typing import Any, Optional
+from typing import Any, NamedTuple, Optional
 
-from app.detection.connections import ConnectionEvent, ConnectionTable, EventKind
+from app.detection.connections import Connection, ConnectionEvent, ConnectionTable, EventKind
 from app.detection.models import Detection
+from app.detection.ssh import SSH_PORT, SshAuthState
 from app.detection.windows import Cooldown, SlidingDistinct
 from app.services.parser import ParsedPacket
 
@@ -24,6 +25,8 @@ ARP_REQUEST = 1
 UNSPECIFIED_ADDRESS = "0.0.0.0"
 LOGIN_SERVICES = {21: "FTP", 22: "SSH", 23: "Telnet", 3389: "RDP"}
 EVIDENCE_SAMPLE_SIZE = 10
+# Only the first bytes of a payload are needed to recognise SSH's NEWKEYS.
+SSH_HEADER_HEX_CHARS = 12
 
 
 @dataclass(frozen=True)
@@ -41,9 +44,23 @@ class HostSweepConfig:
     repeat_seconds: float = 10.0
 
 
+class LoginAttempt(NamedTuple):
+    """
+    One login attempt, as the brute-force detector counts it.
+
+    Attributes:
+        client_port: The client port of the connection it was made on
+        failure: 0 for the connection itself, then 1, 2, ... for each failed
+            login inferred inside it
+    """
+
+    client_port: int
+    failure: int = 0
+
+
 @dataclass(frozen=True)
 class BruteForceConfig:
-    min_connections: int = 10
+    min_attempts: int = 10
     window_seconds: float = 60.0
     ports: frozenset[int] = frozenset(LOGIN_SERVICES)
     repeat_seconds: float = 60.0
@@ -163,7 +180,13 @@ class HostSweepDetector:
 
 
 class BruteForceDetector:
-    """Many completed connections to one login service in a short time."""
+    """
+    Many login attempts to one login service in a short time.
+
+    Each completed connection counts as one attempt. SSH allows several
+    passwords on one connection, so there each failed login inferred from
+    the encrypted traffic (app.detection.ssh) adds one more.
+    """
 
     RULE = "Brute force"
     ATTCK_IDS = ("T1110.001",)
@@ -171,40 +194,69 @@ class BruteForceDetector:
     CATEGORY = "brute-force"
     PROTOCOL = "tcp"
     DESCRIPTION = (
-        "Many completed connections to one login service (FTP, SSH, Telnet, RDP) in a short time."
+        "Many login attempts to one login service (FTP, SSH, Telnet, RDP) in a short time: "
+        "completed connections, plus failed SSH logins inferred inside them."
     )
 
     def __init__(self, config: BruteForceConfig = BruteForceConfig()):
         self._config = config
-        self._connections = SlidingDistinct(config.window_seconds)
+        self._attempts = SlidingDistinct(config.window_seconds)
         self._cooldown = Cooldown(config.repeat_seconds)
 
     def observe(self, event: ConnectionEvent) -> Optional[Detection]:
         """Record a connection event; return a detection for brute force."""
-        if event.kind is not EventKind.ESTABLISHED or event.server_port not in self._config.ports:
+        if event.kind is not EventKind.ESTABLISHED:
             return None
         key = (event.client, event.server, event.server_port)
-        connections = self._connections.add(key, event.timestamp, event.client_port)
-        if connections < self._config.min_connections or not self._cooldown.ready(
-            key, event.timestamp
-        ):
+        return self._record(key, event.timestamp, LoginAttempt(event.client_port))
+
+    def observe_failed_login(self, connection: Connection, timestamp: float) -> Optional[Detection]:
+        """
+        Record a failed login inferred inside an established connection.
+
+        Args:
+            connection: The connection, whose ssh_auth holds the failures so far
+            timestamp: Capture time of the server's failure reply
+
+        Returns:
+            Detection: if this attempt completes a brute force, otherwise None
+        """
+        failures = connection.ssh_auth.failures if connection.ssh_auth else 0
+        key = (connection.client, connection.server, connection.server_port)
+        return self._record(key, timestamp, LoginAttempt(connection.client_port, failures))
+
+    def _record(
+        self, key: tuple[str, str, int], timestamp: float, attempt: LoginAttempt
+    ) -> Optional[Detection]:
+        client, server, server_port = key
+        if server_port not in self._config.ports:
+            return None
+        attempts = self._attempts.add(key, timestamp, attempt)
+        if attempts < self._config.min_attempts or not self._cooldown.ready(key, timestamp):
             return None
 
-        self._cooldown.start(key, event.timestamp)
+        self._cooldown.start(key, timestamp)
+        connections = sum(
+            1
+            for seen in self._attempts.items(key, timestamp)
+            if isinstance(seen, LoginAttempt) and seen.failure == 0
+        )
         return Detection(
-            timestamp=event.timestamp,
+            timestamp=timestamp,
             detector=DETECTOR_KIND,
             rule=self.RULE,
             category=self.CATEGORY,
             severity=self.SEVERITY,
             protocol="TCP",
-            src_ip=event.client,
+            src_ip=client,
             src_port=None,
-            dest_ip=event.server,
-            dest_port=event.server_port,
+            dest_ip=server,
+            dest_port=server_port,
             evidence={
+                "attempts": attempts,
                 "connections": connections,
-                "service": LOGIN_SERVICES.get(event.server_port, str(event.server_port)),
+                "failed_logins_inferred": attempts - connections,
+                "service": LOGIN_SERVICES.get(server_port, str(server_port)),
                 "window_s": self._config.window_seconds,
                 "established": True,
             },
@@ -272,7 +324,33 @@ class BehaviourDetector:
                         event.client, event.server, event.timestamp, "TCP"
                     )
                 )
+        failed_login = self._follow_ssh_auth(packet)
+        if failed_login is not None:
+            found.append(self._brute_force.observe_failed_login(failed_login, packet.timestamp))
         return [d for d in found if d is not None and d.rule in self._enabled]
+
+    def _follow_ssh_auth(self, packet: ParsedPacket) -> Optional[Connection]:
+        """
+        Follow authentication on established SSH connections.
+
+        Returns:
+            Connection: the packet's connection if the packet answers a
+            failed login, otherwise None
+        """
+        if packet.payload_size == 0 or SSH_PORT not in (packet.source_port, packet.dest_port):
+            return None
+        found = self.connections.find(packet)
+        if found is None:
+            return None
+        connection, from_client = found
+        if not connection.was_established or connection.server_port != SSH_PORT:
+            return None
+        if connection.ssh_auth is None:
+            connection.ssh_auth = SshAuthState()
+        header = bytes.fromhex(packet.payload_hex[:SSH_HEADER_HEX_CHARS])
+        if connection.ssh_auth.observe(from_client, header, packet.payload_size):
+            return connection
+        return None
 
 
 @dataclass(frozen=True)

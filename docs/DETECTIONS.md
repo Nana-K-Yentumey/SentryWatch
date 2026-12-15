@@ -8,7 +8,7 @@ What SentryWatch detects and how: one section per detection, with its logic, ATT
 |---|---|---|---|---|
 | [Port scan](#port-scan) | Behaviour | T1046 | medium | 15+ ports on one host in 10 s, mostly not established |
 | [Host sweep](#host-sweep) | Behaviour | T1018 | medium | 10+ hosts in one /24 probed in 10 s (ICMP, TCP SYN or ARP) |
-| [Brute force](#brute-force) | Behaviour | T1110.001 | high | 10+ completed connections to one login port in 60 s |
+| [Brute force](#brute-force) | Behaviour | T1110.001 | high | 10+ login attempts to one login port in 60 s, including failed SSH logins inside a connection |
 | [SQL Injection Attempt](#web-attack-rules) | Content | T1190 | critical | SQL injection structure in a decoded HTTP request |
 | [XSS Attempt Detection](#web-attack-rules) | Content | T1190 | high | Script tag, event handler or `javascript:` in a decoded request |
 | [Directory Traversal Attempt](#web-attack-rules) | Content | T1190 | high | `../`, `/etc/passwd` or `win.ini` in a decoded request |
@@ -111,32 +111,38 @@ ARP handling is tested in `test_packet_decoder.py`, `test_replay.py` and `test_d
 
 **ATT&CK:** T1110.001 Password Guessing. **Severity:** high.
 
-**Logic:** a source completes many TCP connections to the same login port on the same host within a minute. It counts completed connections, not attempts, so it works on encrypted protocols such as SSH, and a spoofed source can't trigger it.
+**Logic:** a source makes many login attempts to the same login port on the same host within a minute.
+- **Each completed connection** counts as one attempt, on every login port.
+- **On SSH, each failed login inside a connection** adds one more. SSH allows several passwords per connection, and it's encrypted, so failures are inferred from packet sizes (below).
+- **No spoofing:** only completed connections are followed, so a spoofed source can't trigger it.
 
 | Parameter | Value | Why |
 |---|---|---|
-| Completed connections | 10 or more, to one login port on one host | A person logs in a few times an hour; guessing tools open a new connection every few seconds, usually with several threads |
+| Login attempts | 10 or more, to one login port on one host | A person logs in a few times an hour; guessing tools try a password every few seconds, usually with several threads |
 | Login ports | 21 (FTP), 22 (SSH), 23 (Telnet), 3389 (RDP) | |
 | Window | 60 s | |
 | Repeat | at most every 60 s while the guessing continues | |
 
-**Evidence:** number of connections, port, window.
+**Failed SSH logins** (`app/detection/ssh.py`): the key exchange ends with a NEWKEYS message, still in cleartext. After it, the server answers every failed login with the same message, the list of login methods still allowed, so on one connection every failure reply has the same size. The detector looks for a run of same-sized server packets starting at the server's second or third packet after NEWKEYS. Each repeat in that run that answers a client packet counts as one failure. The first packet of a different size ends the count for that connection: a successful login, or the server disconnecting. The reasoning is in [DETECTION-HISTORY.md](DETECTION-HISTORY.md#brute-force-password-attempts-inside-ssh-connections-planned-2026-12-15).
 
-**False-positive sources:** automation that opens many SSH connections quickly, such as configuration management tools. Allowlist them.
+**Evidence:** attempts, of which connections and inferred failed logins, service, window.
+
+**False-positive sources:**
+- **Automation** that opens many SSH connections quickly, such as configuration management tools. Allowlist them.
+- **Rejected SSH keys:** a client that offers several keys the server rejects gets one failure reply per key. The SSH server counts those against its own limit (`MaxAuthTries`) too.
 
 **Known evasions:**
-- **Slow guessing** below 10 connections a minute.
+- **Slow guessing** below 10 attempts a minute.
 - **Distributed guessing:** spread across many source addresses.
-- **Several passwords per connection:** SSH allows several attempts on each connection. The lab's SSH password guessing is missed for this reason ([issue #18](https://github.com/Nana-K-Yentumey/SentryWatch/issues/18)).
+- **Hidden SSH failures:** the count rests on packet sizes. A server that sends extra messages before its failure replies, or a client that merges messages into one TCP segment, can hide failures. That gives a miss, not a false alarm.
 - **Web login forms:** they run on web ports, where many connections are normal. This needs content inspection.
 
-**Tests:** `TestBruteForce` in `test_behaviour.py` checks:
-- at the threshold
-- nine connections
-- spaced-out logins
-- attempts without a handshake, which never count
+**Tests:**
+- `TestBruteForce` in `test_behaviour.py`: at the threshold, nine connections, spaced-out logins, and attempts without a handshake, which never count.
+- `TestBruteForceOverSsh` in `test_behaviour.py`: several passwords per connection adding up, successful logins counting once, and failures inferred only on port 22.
+- `test_ssh.py`: the failure count on packet sizes from the development recording, including a successful login, a mistyped password, a session after login, and retransmitted replies.
 
-Lab scenarios: `ftp_bruteforce` (detected), `ssh_bruteforce` (expected miss), `web_login_bruteforce` (expected miss), and held-out variants with 2 and 8 threads.
+Lab scenarios: `ftp_bruteforce` and `ssh_bruteforce` (detected), `web_login_bruteforce` (expected miss), held-out variants with 2 and 8 threads, and the held-out SSH set (`holdout-ssh`).
 
 ## Content rules
 

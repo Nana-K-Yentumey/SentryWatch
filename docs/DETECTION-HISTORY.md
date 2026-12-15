@@ -77,6 +77,14 @@ On the development recording this counts each hydra connection as six attempts, 
 - **Rejected keys count as failures:** a client that offers several SSH keys the server rejects gets one failure reply per key. The SSH server counts those against its own limit (`MaxAuthTries`) too.
 - **Slow guessing** below 10 attempts a minute is still missed.
 
+#### Change to the plan: a reply counts only after a client packet (2026-12-15, during the build, before scoring)
+
+**Before:** every repeat in the run of same-sized server packets counted as a failed attempt.
+
+**After:** a repeat counts only if the client sent data since the server's previous packet.
+
+**Why:** a retransmitted failure reply, or a second same-sized message from the server, would otherwise count as another attempt. Found while writing the tests, not from any recording's results.
+
 ## Content rules
 
 Content rules match the bytes of a single packet. The baseline and v2 evaluations show they have three problems:
