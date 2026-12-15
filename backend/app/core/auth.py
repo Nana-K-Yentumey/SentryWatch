@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 from typing import Optional
 
 import jwt as pyjwt
@@ -15,6 +16,21 @@ MIN_PASSWORD_LENGTH = 12
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     return password_hash.verify(plain_password, hashed_password)
+
+
+def spend_password_check_time(plain_password: str) -> None:
+    """
+    Take as long as checking a password, for a username that doesn't exist.
+
+    Without this, a login for an unknown username would answer faster than
+    one with a wrong password, which tells an attacker which usernames exist.
+    """
+    password_hash.verify(plain_password, _dummy_hash())
+
+
+@lru_cache(maxsize=1)
+def _dummy_hash() -> str:
+    return password_hash.hash("not a real account's password")
 
 
 def hash_password(password: str) -> str:

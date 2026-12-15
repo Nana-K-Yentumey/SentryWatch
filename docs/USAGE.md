@@ -87,6 +87,8 @@ The full, interactive API reference is at `/docs` on a running backend (Swagger 
 > **Note**: All API endpoints (except `/`, `/ping` and `/auth/login`) require a JWT Bearer token in the `Authorization` header. New users are added by a logged-in user; there is no public sign-up.
 
 **Login protection:**
+- **Throttling:** after 5 failed logins for one username from one address within 15 minutes, or 20 from one address across any usernames, further attempts get `429 Too Many Requests` with a `Retry-After` header. The counts are kept in memory by each API process and reset when it restarts.
+- **Behind a reverse proxy,** the API sees the proxy's address, so all clients share one count, unless uvicorn trusts the proxy: set `FORWARDED_ALLOW_IPS` to its address. The Docker demo does this. The Linux sensor's proxy connects from 127.0.0.1, which uvicorn trusts by default.
 - **Passwords** need at least 12 characters, whether set through the API, the dashboard or the CLI. Accounts with older, shorter passwords can still log in.
 
 ### Authentication
