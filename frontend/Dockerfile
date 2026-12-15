@@ -13,7 +13,7 @@ COPY . .
 ENV VITE_API_BASE_URL=""
 RUN npm run build
 
-FROM nginxinc/nginx-unprivileged:1.29-alpine
+FROM nginxinc/nginx-unprivileged:1.31-alpine
 ENV SENTRYWATCH_API=http://backend:8000 \
     SENTRYWATCH_LISTEN=8080
 # The image's start-up fills in only these variables, leaving nginx's own.
