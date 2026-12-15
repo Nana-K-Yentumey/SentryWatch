@@ -88,6 +88,21 @@ Reports: `brute-force-connections*.md` (counting connections), `brute-force-atte
 - **The two false positives** on these recordings are the decoy scans in the spoofing recording, as before.
 - **Credit across episodes:** the scorer counts any alert from the attacker during an episode. Attacks here follow each other 15 s apart, inside the 60 s window, so an alert can be credited to the next attack. That makes `ssh_bruteforce_slow` count as detected in the totals, though it isn't.
 
+## Crediting each attack with its own detections (planned 2026-12-15)
+
+**Why:** an attack counts as detected when an alert from its source, for its technique, has a detection inside its time window. That can't tell where the detection's evidence came from. Lab attacks follow each other 15 s apart, and the behaviour detectors look back up to 60 s, so a detection made of one attack's traffic can be credited to the next. On the held-out SSH recording, the slow password-guessing run counted as detected on the previous attack's attempts, though replaying it alone raises nothing.
+
+**Planned change**, written before the code and before rescoring:
+
+1. **Each attack is also replayed alone:** during the normal replay, every packet inside an attack's time window (the same window and grace periods as now) also goes to a fresh engine kept for that attack only. It starts with no history, so its detections can only come from traffic inside the window. That window still holds the office client's normal traffic.
+2. **Detected means detected both ways:** in the full replay, as now, and alone. Time to detect is taken from the replay alone, because the full replay's first detection may be the previous attack's.
+3. **Alerts are judged as before:** an alert that points at a real attack stays a true positive even when it is credited to the wrong attack, so precision and false positives don't change.
+4. **Where it applies:** every SentryWatch score, for the original rules and the current engine, in `evaluate`, `check-detections`, `evaluation-summary` and `compare`. Suricata's alerts come from one run over the whole recording, so its attacks can't be replayed alone without running Suricata once per attack. Its scores stay as they are, which can only favour Suricata.
+
+**Expected effect:** the slow SSH run stops counting as detected. Other attacks that start within 60 s of an earlier one from the same attacker may change too; every change is reported, whichever way it goes.
+
+**Limit:** an attack replayed alone loses state from before its window, such as connections opened earlier. The grace period before each attack is 1 s, and every lab attack opens its own connections, so this shouldn't hide any detection, but it isn't proven.
+
 ## What the numbers mean
 
 - **The behaviour detectors raised no false positives** on either recording. Every remaining v2 false positive comes from content rules that are still running unchanged: rules that only check a port number (Telnet, RDP, SMB, DNS, FTP) firing on scan probes and normal FTP use, and a SQL rule matching a menu search.
