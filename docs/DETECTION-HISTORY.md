@@ -85,6 +85,17 @@ On the development recording this counts each hydra connection as six attempts, 
 
 **Why:** a retransmitted failure reply, or a second same-sized message from the server, would otherwise count as another attempt. Found while writing the tests, not from any recording's results.
 
+#### Results as planned (2026-12-15)
+
+Scored once on the unseen held-out SSH recording, and on the development, held-out and spoofing recordings ([summary](evaluation/README.md#brute-force-attempts-inside-ssh-connections)):
+
+- **Development:** `ssh_bruteforce` is detected 7 s in. No new false alarms.
+- **Held-out SSH:** the scorer counts 4 of 4 attacks as detected, up from 2 of 4. The office client's mistyped passwords, deploy script and longer sessions raised no alerts.
+- **Two of those four aren't real detections:**
+  - **`ssh_bruteforce_slow`** is credited only because the 60 s window still held attempts from the previous attack, which ended 16 s before it started. On its own it peaks at 7 counted attempts in 60 s, below the threshold, as expected for slow guessing.
+  - **`ssh_bruteforce_1_thread`** tried about 8 passwords a minute, also below the threshold. It was caught only because of double counting, below.
+- **Double counting:** a connection counts as one attempt, and the failure reply to its first password counts as another. A client that tries one password per connection and then closes, such as the OpenSSH client or hydra's password spray, is counted twice: the OpenSSH run's 20 passwords counted as 40 attempts. On hydra's connections in the development recording, the server disconnected after the last password instead of replying, which hid the double count.
+
 ## Content rules
 
 Content rules match the bytes of a single packet. The baseline and v2 evaluations show they have three problems:
