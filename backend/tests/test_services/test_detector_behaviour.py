@@ -5,7 +5,7 @@ from scapy.layers.inet import IP, TCP
 from scapy.layers.l2 import ARP, Ether
 from sqlalchemy.orm import Session
 
-from app.database.init_db import add_missing_behaviour_detectors
+from app.database.init_db import sync_behaviour_detectors
 from app.models.alert import Alert
 from app.models.signature import Signature
 from app.services.detector import DetectionEngine
@@ -37,7 +37,7 @@ def handshake(dport: int, t: float, sport: int):
 
 @pytest.fixture
 def engine(db_session: Session) -> DetectionEngine:
-    add_missing_behaviour_detectors(db_session)
+    sync_behaviour_detectors(db_session)
     db_session.commit()
     detector = DetectionEngine()
     detector._local_ips = {"127.0.0.1"}
