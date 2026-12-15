@@ -243,6 +243,10 @@ def _method(info: RunInfo) -> str:
             "their parent). Rules that declare none never count as detecting an attack.",
             "- **False positive:** every other alert, including alerts on attack "
             "traffic from a rule meant for a different technique.",
+            "- **Detected:** an attack with a true-positive alert that the same rule "
+            "also raises when the attack's time window is replayed alone, through a "
+            "fresh engine with no history. A detection resting on an earlier attack's "
+            "traffic doesn't count. Time to detect comes from that replay.",
             "- **Requests caught:** for attacks that send HTTP requests, how many of the "
             "requests the attack's source sent during the attack raised a detection for "
             "the attack's technique. An attack can count as detected while most of its "

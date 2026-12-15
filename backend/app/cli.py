@@ -73,9 +73,10 @@ from app.detection import (
 )
 from app.detection.connections import ConnectionTable
 from app.detection.replay import replay_pcap
-from app.evaluation.alerts import group_into_alerts
+from app.evaluation.alerts import Alert, group_into_alerts
 from app.evaluation.comparison import ComparisonInput, ToolRun, render_comparison
 from app.evaluation.eve import EveError, read_eve_alerts
+from app.evaluation.isolation import EpisodeIsolation
 from app.evaluation.recording import Recording, RecordingError, load_recording
 from app.evaluation.regression import (
     BaselineError,
@@ -364,19 +365,22 @@ def _run_evaluate(
     )
     detections: list[Detection] = []
     tally = RequestTally(simulation)
+    isolation = _isolate(tally, recording, engine, rules_dir)
     started = time.perf_counter()
     try:
-        summary = replay_pcap(recording.capture_path, tally, detections.append)
+        summary = replay_pcap(recording.capture_path, isolation, detections.append)
     except Scapy_Exception as e:
         print(f"error: {recording.capture_path} is not readable: {e}", file=sys.stderr)
         return EXIT_INPUT_ERROR
-    elapsed = time.perf_counter() - started
+    # The per-attack replays are a scoring aid, not part of the engine's speed.
+    elapsed = time.perf_counter() - started - isolation.seconds_alone
 
     result = score(
         group_into_alerts(detections),
         list(recording.episodes),
         recording.host_roles,
         tally.records,
+        alone=_alone_alerts(isolation),
     )
     report = render_report(
         result,
@@ -421,13 +425,14 @@ def _run_compare(
         print(f"error: no enabled rules found in {rules_dir}", file=sys.stderr)
         return EXIT_INPUT_ERROR
     detections: list[Detection] = []
+    isolation = _isolate(detector, recording, DEFAULT_ENGINE, rules_dir)
     started = time.perf_counter()
     try:
-        summary = replay_pcap(recording.capture_path, detector, detections.append)
+        summary = replay_pcap(recording.capture_path, isolation, detections.append)
     except Scapy_Exception as e:
         print(f"error: {recording.capture_path} is not readable: {e}", file=sys.stderr)
         return EXIT_INPUT_ERROR
-    elapsed = time.perf_counter() - started
+    elapsed = time.perf_counter() - started - isolation.seconds_alone
 
     report = render_comparison(
         ComparisonInput(
@@ -439,6 +444,7 @@ def _run_compare(
                 ToolRun(
                     name="SentryWatch",
                     alerts=group_into_alerts(detections),
+                    alone=_alone_alerts(isolation),
                     processing_seconds=elapsed,
                     wall_seconds=None,
                     setup=f"engine {DEFAULT_ENGINE}, {rule_count} enabled content rules "
@@ -531,10 +537,36 @@ def _score_recording(
     if detector is None:
         raise ValueError(f"no enabled rules found in {rules_dir}")
     detections: list[Detection] = []
-    replay_pcap(recording.capture_path, detector, detections.append)
+    isolation = _isolate(detector, recording, engine, rules_dir)
+    replay_pcap(recording.capture_path, isolation, detections.append)
     return recording, score(
-        group_into_alerts(detections), list(recording.episodes), recording.host_roles
+        group_into_alerts(detections),
+        list(recording.episodes),
+        recording.host_roles,
+        alone=_alone_alerts(isolation),
     )
+
+
+def _isolate(
+    detector: Detector, recording: Recording, engine: str, rules_dir: Path
+) -> EpisodeIsolation:
+    """Wrap a replay's detector so each attack is also replayed alone, on a fresh engine."""
+
+    def fresh_engine() -> Detector:
+        engine_detector, _, _ = _build_engine(engine, rules_dir)
+        if engine_detector is None:
+            raise ValueError(f"no enabled rules found in {rules_dir}")
+        return engine_detector
+
+    return EpisodeIsolation(detector, recording.episodes, fresh_engine)
+
+
+def _alone_alerts(isolation: EpisodeIsolation) -> dict[int, list[Alert]]:
+    """Each attack's detections when replayed alone, grouped into alerts."""
+    return {
+        episode_id: group_into_alerts(detections)
+        for episode_id, detections in isolation.alone.items()
+    }
 
 
 def _committed_recordings() -> list[Path]:
