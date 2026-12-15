@@ -3,6 +3,7 @@
 import pytest
 from scapy.layers.inet import IP, TCP
 from scapy.layers.l2 import ARP, Ether
+from scapy.packet import Raw
 from sqlalchemy.orm import Session
 
 from app.database.init_db import sync_behaviour_detectors
@@ -10,6 +11,7 @@ from app.models.alert import Alert
 from app.models.signature import Signature
 from app.services.detector import DetectionEngine
 from app.services.packet_decoder import decode_packet
+from tests.test_detection.test_ssh import FAILED_HYDRA_CONNECTION
 
 ATTACKER, SERVER = "172.28.0.10", "172.28.0.20"
 
@@ -35,6 +37,27 @@ def handshake(dport: int, t: float, sport: int):
             t + 0.002,
         ),
     ]
+
+
+def ssh_guessing(t: float, sport: int) -> list:
+    """A hydra connection: a handshake, then six passwords, five refused."""
+    data = [
+        captured(
+            IP(src=ATTACKER, dst=SERVER) / TCP(sport=sport, dport=22, flags="PA") / Raw(payload)
+            if from_client
+            else IP(src=SERVER, dst=ATTACKER)
+            / TCP(sport=22, dport=sport, flags="PA")
+            / Raw(payload),
+            t + 0.01 + i * 0.5,
+        )
+        for i, (from_client, payload) in enumerate(FAILED_HYDRA_CONNECTION)
+    ]
+    return handshake(22, t, sport) + data
+
+
+def two_hydra_connections() -> list:
+    """Ten attempts in all; the tenth is a server reply refusing a password."""
+    return sorted(ssh_guessing(0, 51000) + ssh_guessing(0.2, 51001), key=lambda p: p.timestamp)
 
 
 @pytest.fixture
@@ -95,6 +118,11 @@ class TestBehaviourAlerts:
         assert [a.signature.name for a in alerts] == ["Brute force"]
         assert alerts[0].dest_port == 22
         assert alerts[0].evidence["service"] == "SSH"
+
+    def test_alert_names_the_attacker_when_a_server_reply_completes_it(self, engine, db_session):
+        alerts = feed(engine, db_session, two_hydra_connections())
+
+        assert (alerts[0].source_ip, alerts[0].dest_ip) == (ATTACKER, SERVER)
 
     def test_this_machines_own_scans_raise_no_alert(self, engine, db_session):
         engine._local_ips = {ATTACKER}
