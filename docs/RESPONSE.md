@@ -112,4 +112,31 @@ The scan detector reports scans from both decoy addresses, so the detection repo
 
 Under the old rule (block on any critical content match), replaying the development recording blocked the office client, because one of its menu searches contained SQL words.
 
-These are simulations: the evaluation runs the same `ResponsePolicy` as the live engine, timed by capture time. UFW is not run. The UFW commands, the record kept only after UFW succeeds, and expiry are covered by unit tests, not by a lab run.
+These are simulations: the evaluation runs the same `ResponsePolicy` as the live engine, timed by capture time, and doesn't run UFW. The live test below does.
+
+## Live test with real UFW (2026-12-15)
+
+**Setup:**
+- **The server:** SentryWatch installed by hand on a copy of the lab's victim (Ubuntu 24.04, SSH, FTP and the web app), at 172.28.0.50 on the lab network.
+- **Its firewall:** UFW enabled, allowing everything by default, so only SentryWatch's rules block.
+- **Settings:** automatic blocking on, with a 60-second block lifetime so expiry could be watched.
+- **The attackers:** the lab's attacker container, with the office client and spare host as bystanders and decoys.
+- **Kernel:** real Linux (Docker Desktop's virtual machine), with real UFW and iptables.
+
+| Check | Result |
+|---|---|
+| Hydra guesses FTP passwords, UFW has no rules yet | SentryWatch raised **Brute force** and added `DENY IN from 172.28.0.10` as UFW rule 1. The attacker could no longer connect to FTP; the office client still could |
+| The block's 60 s expire | At the next expiry check, the UFW rule and the block record were both removed, and the attacker could connect again |
+| An `allow 21/tcp` rule exists, then the attack repeats | The deny went in as rule 1, **above** the allow, and the attacker was blocked while FTP stayed open to everyone else |
+| Decoy scan (`nmap -D` from the office client's and spare host's addresses), minimum severity lowered to `low` | Three port-scan alerts, one from the attacker and one from each decoy, all refused as possibly spoofed (`NOT_ESTABLISHED`: 3); no UFW rule added |
+| The server's own address | Protected: never a block candidate |
+
+**Found by the first run, and fixed before the results above:**
+
+- **Blocking failed on an empty UFW:** UFW rejects inserting at position 1 when it has no rules (`Invalid position '1'`), so nothing was blocked. SentryWatch, as designed, recorded no block it hadn't made. It now adds the rule normally in that case.
+- **The server didn't protect its own address:** local addresses were found by asking which address reaches the internet, which finds nothing on a network with no internet route. Every interface's addresses are now read.
+- **Decisions were invisible:** the status API didn't return the decision counts. It now does.
+
+None of these could appear in unit tests or the offline simulation, which never run UFW and use fixed addresses.
+
+**Still not tested:** a physical machine's network card, and blocking under sustained attack from many sources at once.

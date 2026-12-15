@@ -245,3 +245,15 @@ These three weaknesses were known from the first audit. They were kept out of th
 - **`DETECTIONS.md`:** now a reference, with one section per detection: logic, ATT&CK technique, severity, parameters, evidence, false-positive sources, known evasions and tests. The content rules are covered as fully as the behaviour detectors. The dated plans, changes and results moved unchanged into `DETECTION-HISTORY.md`, because they show each method was written down before its results.
 - **Found while writing it:** the Nmap service-detection and reverse-shell rules had no tests at all. A first draft of the reference claimed they did; checking every test reference against the files caught it. Both rules now have tests.
 
+## 2026-12-15 — Blocking tested against real UFW
+
+- **Why:** automatic blocking had only ever been unit-tested and simulated; no real firewall rule had been made. SentryWatch was installed by hand, with UFW enabled, on a copy of the lab's victim (real Linux kernel, real UFW), and attacked from the lab.
+- **The first run found three problems:**
+  - **Empty firewall:** UFW refuses to insert at position 1 when it has no rules, so blocking never worked on a freshly enabled firewall. The Phase 5 rule-order change caused this, and its unit test only checked the command text.
+  - **Own address:** local addresses came from asking which address reaches 8.8.8.8, which finds nothing on a network with no internet route, so the server didn't protect its own address.
+  - **Hidden counts:** the status API dropped the blocking decision counts.
+
+  All three were fixed with tests.
+- **The rerun passed every check:** the attacker was blocked by a real UFW rule while the office client wasn't; the block expired and was removed; a block went in above an existing `allow 21/tcp` and still stopped the attacker; a decoy scan blocked no one.
+- **Lesson:** the safety design held even while the feature was broken. A failed UFW command recorded no block, so the dashboard never claimed protection that didn't exist. But it took a real firewall to find the break.
+
