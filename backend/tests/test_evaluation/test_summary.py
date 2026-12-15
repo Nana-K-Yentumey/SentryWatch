@@ -4,9 +4,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from app.evaluation.alerts import Alert
-from app.evaluation.recording import Episode, Recording
+from app.evaluation.recording import Episode, Recording, load_recording
 from app.evaluation.scoring import score
 from app.evaluation.summary import (
+    RECORDING_LABELS,
+    TECHNIQUE_NAMES,
     ScoredRecording,
     read_summary,
     same_results,
@@ -92,6 +94,27 @@ class TestSummarise:
             "current": "Current engine",
             "original": "Original rules",
         }
+
+
+COMMITTED_RECORDINGS = sorted(
+    p.parent
+    for p in (Path(__file__).resolve().parents[3] / "lab" / "captures").glob("*/labels.csv")
+)
+
+
+class TestCommittedRecordings:
+    def test_every_committed_recording_has_a_label(self):
+        assert {p.name for p in COMMITTED_RECORDINGS} <= set(RECORDING_LABELS)
+
+    def test_every_technique_in_the_recordings_has_a_name(self):
+        techniques = {
+            technique
+            for directory in COMMITTED_RECORDINGS
+            for episode in load_recording(directory).episodes
+            for technique in episode.attck_ids
+        }
+
+        assert techniques <= set(TECHNIQUE_NAMES)
 
 
 class TestFile:
