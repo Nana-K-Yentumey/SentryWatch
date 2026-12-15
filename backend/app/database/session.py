@@ -7,7 +7,7 @@ Uses SQLite as the database backend.
 
 from typing import Generator
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import settings
@@ -23,13 +23,32 @@ engine = create_engine(
 )
 
 
-# Enable WAL mode for better concurrent read/write performance
-@event.listens_for(engine, "connect")
-def set_sqlite_pragma(dbapi_connection, connection_record):
-    cursor = dbapi_connection.cursor()
-    cursor.execute("PRAGMA journal_mode=WAL")
-    cursor.execute("PRAGMA synchronous=NORMAL")
-    cursor.close()
+def configure_sqlite(sqlite_engine: Engine) -> None:
+    """
+    Set up a SQLite engine for concurrent use and real transactions.
+
+    - WAL mode, so readers don't block the writer.
+    - Transactions begin when SQLAlchemy begins them. Python's sqlite3 driver
+      otherwise starts them itself, only before a write, which breaks
+      savepoints: one opened outside a transaction is committed on release
+      and can't be rolled back with its batch. This is SQLAlchemy's
+      documented fix for the pysqlite driver.
+    """
+
+    @event.listens_for(sqlite_engine, "connect")
+    def on_connect(dbapi_connection, connection_record):
+        dbapi_connection.isolation_level = None
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA journal_mode=WAL")
+        cursor.execute("PRAGMA synchronous=NORMAL")
+        cursor.close()
+
+    @event.listens_for(sqlite_engine, "begin")
+    def on_begin(connection):
+        connection.exec_driver_sql("BEGIN")
+
+
+configure_sqlite(engine)
 
 
 # Create session factory
