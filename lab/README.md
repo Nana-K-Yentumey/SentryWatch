@@ -26,7 +26,7 @@ Needs Docker with Compose v2 and Python 3.9+ (standard library only).
 python lab/run_lab.py --output-dir lab/captures/my-run
 ```
 
-The run takes about 15 minutes. It builds and starts the lab, starts the capture and normal traffic, waits 60 seconds, runs each attack with a 15-second gap, waits another 60 seconds, then stops everything. `--set holdout`, `--set holdout-web` or `--set holdout-sqli` runs held-out variants instead (see below), `--only NAME ...` runs a subset of attacks, and `--keep-running` leaves the lab up afterwards.
+The run takes about 15 minutes. It builds and starts the lab, starts the capture and normal traffic, waits 60 seconds, runs each attack with a 15-second gap, waits another 60 seconds, then stops everything. `--set holdout`, `--set holdout-web`, `--set holdout-sqli` or `--set holdout-ssh` runs held-out variants instead (see below), `--only NAME ...` runs a subset of attacks, and `--keep-running` leaves the lab up afterwards.
 
 | File | Contents |
 |---|---|
@@ -91,6 +91,20 @@ Recorded before the SQL injection rule's second revision, to check it on attacks
 | `sqlmap_randomcase_charencode` | T1190 | `sqlmap` boolean and UNION tests | Random keyword case, every character URL-encoded |
 | `sqlmap_login_form` | T1190 | `sqlmap` against the login form's POST body | Payload in the request body |
 | `sql_injection_manual_2` | T1190 | Hand-written: `') OR ('1'='1`, `ORDER BY`, `HAVING`, `IN (SELECT …)`, `ASCII(SUBSTRING(…))`, stacked `SELECT` | |
+
+### Held-out SSH password guessing (`--set holdout-ssh`)
+
+Recorded before the brute-force detector learned to count password attempts inside SSH connections ([issue #18](https://github.com/Nana-K-Yentumey/SentryWatch/issues/18)), to check it on attacks it wasn't built against. The office client adds SSH use that could look like guessing:
+- **A mistyped password:** a failed login followed by a successful one, every 120 s.
+- **A deploy script:** three commands over three connections, every 180 s.
+- **A longer session:** one that prints a same-sized line six times, every 120 s.
+
+| Scenario | ATT&CK | What it does | Evasion |
+|---|---|---|---|
+| `ssh_bruteforce_1_thread` | T1110.001 | 40 passwords against SSH, one connection at a time | |
+| `ssh_password_spray` | T1110.003 | 3 common passwords against 8 user names | |
+| `ssh_guessing_openssh_client` | T1110.001 | 20 passwords with the OpenSSH client instead of hydra, one per connection | |
+| `ssh_bruteforce_slow` | T1110.001 | 15 passwords, 7 seconds between attempts | Fewer than 10 attempts a minute |
 
 ### Automatic blocking (`--set spoofing`)
 

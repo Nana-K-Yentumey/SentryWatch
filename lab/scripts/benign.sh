@@ -42,6 +42,15 @@ fi
 
 quiet_curl() { curl -s -o /dev/null --max-time 5 "$@"; }
 
+# admin_ssh PASSWORD COMMAND...: run a command on the victim as labuser.
+admin_ssh() {
+  local password="$1"
+  shift
+  sshpass -p "${password}" ssh -o StrictHostKeyChecking=no \
+    -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
+    "labuser@${VICTIM}" "$@" > /dev/null
+}
+
 tick=0
 while true; do
   # Every 5 s: browse the menu, or search it.
@@ -69,9 +78,27 @@ while true; do
     for host in 172.28.0.20 172.28.0.40 172.28.0.10; do
       ping -c 1 -W 1 "${host}" > /dev/null
     done
-    sshpass -p "${LAB_USER_PASSWORD}" ssh -o StrictHostKeyChecking=no \
-      -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
-      "labuser@${VICTIM}" uptime > /dev/null
+    admin_ssh "${LAB_USER_PASSWORD}" uptime
+  fi
+
+  # The held-out SSH run adds SSH use that a password-guessing detector
+  # could mistake for an attack.
+  if [[ "${SEARCH_SET:-standard}" == "holdout-ssh" ]]; then
+    # Every 120 s: an admin mistypes the password once, then logs in.
+    if (( tick % 24 == 3 )); then
+      admin_ssh "${LAB_USER_PASSWORD}-typo" uptime || true
+      admin_ssh "${LAB_USER_PASSWORD}" uptime
+    fi
+    # Every 180 s: a deploy script runs three commands, one connection each.
+    if (( tick % 36 == 20 )); then
+      for command in hostname "df -h" "ls /tmp"; do
+        admin_ssh "${LAB_USER_PASSWORD}" "${command}"
+      done
+    fi
+    # Every 120 s: a longer session that prints the same-sized line repeatedly.
+    if (( tick % 24 == 15 )); then
+      admin_ssh "${LAB_USER_PASSWORD}" 'for i in 1 2 3 4 5 6; do date +%T; sleep 1; done' &
+    fi
   fi
 
   # Every 90 s: list the FTP share.
