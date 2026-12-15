@@ -51,7 +51,7 @@ Design decisions and their reasons: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 
 ## Try It with Docker
 
-The quickest way to see SentryWatch: the dashboard and API, filled with alerts from the five committed lab recordings. It runs on Windows, macOS or Linux, and needs only Docker; no Python or Node.
+The quickest way to see SentryWatch: the dashboard and API, filled with alerts from the six committed lab recordings. It runs on Windows, macOS or Linux, and needs only Docker; no Python or Node.
 
 ```bash
 git clone https://github.com/Nana-K-Yentumey/SentryWatch.git
@@ -69,7 +69,7 @@ Missed it, or recreated the containers? Set a new one with `docker compose -f co
 
 What the demo does:
 
-- **Loads the recordings:** the five lab recordings go into a new database at first start (24 alerts), each alert dated when its traffic was recorded.
+- **Loads the recordings:** the six lab recordings go into a new database at first start (30 alerts), each alert dated when its traffic was recorded.
 - **Shows the measured results:** the **Evaluation** page compares the original rules with the current engine on those recordings.
 - **Nothing live:** it captures no live traffic and never blocks anything.
 - **Locked down:**
