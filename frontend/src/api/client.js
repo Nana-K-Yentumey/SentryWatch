@@ -27,6 +27,26 @@ export function clearToken() {
   localStorage.removeItem(TOKEN_KEY);
 }
 
+/**
+ * A readable message for a failed request.
+ *
+ * FastAPI sends most errors as a string, but validation errors (422) as a
+ * list of problems, each naming its field: those become "field: problem".
+ */
+export function describeError(status, detail) {
+  if (typeof detail === 'string' && detail) return detail;
+  if (Array.isArray(detail) && detail.length) {
+    return detail
+      .map((problem) => {
+        const field = (problem?.loc || []).filter((part) => part !== 'body').join('.');
+        const message = problem?.msg || 'invalid value';
+        return field ? `${field}: ${message}` : message;
+      })
+      .join('; ');
+  }
+  return `Request failed (${status})`;
+}
+
 class ApiError extends Error {
   constructor(message, status, detail) {
     super(message);
@@ -87,11 +107,7 @@ async function request(path, { method = 'GET', params, body } = {}) {
 
   if (!res.ok) {
     const detail = isJson ? data?.detail : data;
-    throw new ApiError(
-      typeof detail === 'string' ? detail : `Request failed (${res.status})`,
-      res.status,
-      detail
-    );
+    throw new ApiError(describeError(res.status, detail), res.status, detail);
   }
 
   return data;
