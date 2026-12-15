@@ -22,6 +22,7 @@ RECORDING_LABELS = {
     "holdout": "Held-out",
     "holdout-web": "Held-out web",
     "holdout-sqli": "Held-out SQL injection",
+    "holdout-ssh": "Held-out SSH",
     "spoofing": "Spoofing",
 }
 
@@ -39,6 +40,7 @@ TECHNIQUE_NAMES = {
     "T1046": "Network Service Discovery",
     "T1059.004": "Command and Scripting Interpreter: Unix Shell",
     "T1110.001": "Brute Force: Password Guessing",
+    "T1110.003": "Brute Force: Password Spraying",
     "T1190": "Exploit Public-Facing Application",
 }
 
