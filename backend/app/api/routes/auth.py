@@ -6,6 +6,7 @@ from app.api.deps import get_database
 from app.core.auth import (
     create_access_token,
     hash_password,
+    password_changed_now,
     spend_password_check_time,
     verify_password,
 )
@@ -118,10 +119,12 @@ def get_me(
 
 @router.patch(
     "/me/password",
-    status_code=status.HTTP_204_NO_CONTENT,
+    response_model=Token,
     summary="Change password",
     description=(
-        "Change the currently authenticated user's password. Requires the current password."
+        "Change the currently authenticated user's password. Requires the current "
+        "password. Every existing session of the user ends; the response carries a "
+        "new token for the one making the change."
     ),
 )
 def change_password(
@@ -136,8 +139,9 @@ def change_password(
         )
 
     current_user.hashed_password = hash_password(payload.new_password)  # type: ignore
+    current_user.password_changed_at = password_changed_now()  # type: ignore
     db.add(current_user)
     db.commit()
 
     ids_logger.info(f"Password changed for user: {current_user.username}")
-    return None
+    return Token(access_token=create_access_token(data={"sub": current_user.username}))

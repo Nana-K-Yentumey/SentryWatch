@@ -1,13 +1,15 @@
 """Tests for the login, account and password routes."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
+import jwt
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.api.routes.auth import get_login_throttle
-from app.core.auth import create_access_token
+from app.core.auth import create_access_token, hash_password
+from app.core.config import settings
 from app.core.login_throttle import LoginThrottle
 from app.main import app
 from app.models.user import User
@@ -27,6 +29,17 @@ def fresh_throttle():
 
 def login(client: TestClient, username: str = "testuser", password: str = PASSWORD):
     return client.post(f"{PREFIX}/login", json={"username": username, "password": password})
+
+
+def token_issued(seconds_ago: int, username: str = "testuser") -> str:
+    """A token for username, issued that long ago and still unexpired."""
+    now = datetime.now(timezone.utc)
+    claims = {
+        "sub": username,
+        "iat": now - timedelta(seconds=seconds_ago),
+        "exp": now + timedelta(hours=1),
+    }
+    return jwt.encode(claims, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
 
 
 def bearer(token: str) -> dict:
@@ -144,8 +157,36 @@ class TestPasswordChange:
             headers=headers,
         )
 
+    def test_changing_gives_a_new_working_token(self, client):
+        response = self.change(client)
+
+        assert response.status_code == 200
+        token = response.json()["access_token"]
+        assert client.get(f"{PREFIX}/me", headers=bearer(token)).status_code == 200
+        assert login(client, password=NEW_PASSWORD).status_code == 200
+
+    def test_changing_ends_existing_sessions(self, client):
+        # A session that began a minute ago, such as on another device.
+        earlier_token = token_issued(seconds_ago=60)
+        assert client.get(f"{PREFIX}/me", headers=bearer(earlier_token)).status_code == 200
+
+        self.change(client, headers=bearer(earlier_token))
+
+        response = client.get(f"{PREFIX}/me", headers=bearer(earlier_token))
+        assert response.status_code == 401
+        assert response.json()["detail"] == "Session ended: the password was changed"
+
     def test_wrong_current_password_is_refused(self, client):
         assert self.change(client, current="not-my-password").status_code == 401
 
     def test_short_new_password_is_refused(self, client):
         assert self.change(client, new="short-pw").status_code == 422
+
+
+class TestUsersWithoutAChange:
+    def test_tokens_without_issue_time_work_until_the_first_change(self, client, db_session):
+        db_session.add(User(username="legacy", hashed_password=hash_password(PASSWORD)))
+        db_session.commit()
+        token = create_access_token({"sub": "legacy"})
+
+        assert client.get(f"{PREFIX}/me", headers=bearer(token)).status_code == 200

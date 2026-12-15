@@ -37,12 +37,35 @@ def hash_password(password: str) -> str:
     return password_hash.hash(password)
 
 
+def password_changed_now() -> datetime:
+    """
+    The time to record for a password change, in whole seconds, UTC, naive.
+
+    Token issue times ("iat") are whole seconds, so a token issued in the
+    same second as the change, such as the new one given to the user who
+    changed it, isn't counted as issued before it.
+    """
+    return datetime.now(timezone.utc).replace(microsecond=0, tzinfo=None)
+
+
+def issued_before_password_change(payload: dict, password_changed_at: Optional[datetime]) -> bool:
+    """Whether a token was issued before its user's last password change."""
+    if password_changed_at is None:
+        return False
+    issued_at = payload.get("iat")
+    if not isinstance(issued_at, (int, float)):
+        return True  # tokens from before issue times were recorded
+    changed = password_changed_at.replace(tzinfo=timezone.utc).timestamp()
+    return issued_at < changed
+
+
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
     to_encode = data.copy()
     expire = datetime.now(timezone.utc) + (
         expires_delta or timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     )
-    to_encode.update({"exp": expire})
+    # "iat" lets tokens issued before a password change be refused.
+    to_encode.update({"exp": expire, "iat": datetime.now(timezone.utc)})
     return pyjwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
 
 

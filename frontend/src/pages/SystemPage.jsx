@@ -9,7 +9,7 @@ import { formatDuration, formatNumber, formatTimestamp } from '../api/format';
 import { useAuth } from '../context/AuthContext';
 
 export default function SystemPage({ status }) {
-  const { user } = useAuth();
+  const { user, replaceToken } = useAuth();
   const [network, setNetwork] = useState(null);
   const [config, setConfig] = useState(null);
   const [error, setError] = useState(null);
@@ -97,7 +97,8 @@ export default function SystemPage({ status }) {
 
     setPasswordBusy(true);
     try {
-      await authApi.changePassword(currentPassword, newPassword);
+      const { access_token } = await authApi.changePassword(currentPassword, newPassword);
+      replaceToken(access_token);
       setPasswordSaved(true);
       setCurrentPassword('');
       setNewPassword('');
@@ -261,7 +262,7 @@ export default function SystemPage({ status }) {
               {passwordError && <div className="field__error" style={{ marginTop: 10 }}>{passwordError}</div>}
 
               <div className="form-actions" style={{ borderTop: 'none', paddingTop: 12, marginTop: 12 }}>
-                {passwordSaved && <span className="cell-muted" style={{ fontSize: 11.5, alignSelf: 'center' }}>Password updated.</span>}
+                {passwordSaved && <span className="cell-muted" style={{ fontSize: 11.5, alignSelf: 'center' }}>Password updated. Other sessions are signed out.</span>}
                 <button
                   type="submit"
                   className="btn btn--primary btn--sm"
