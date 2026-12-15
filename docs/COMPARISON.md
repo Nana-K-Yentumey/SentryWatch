@@ -51,8 +51,8 @@ Full reports: `docs/evaluation/comparison-<recording>.md`.
 
 | Recording | SentryWatch | Suricata, strict | Suricata, any alert |
 |---|---|---|---|
-| Development | 9 of 12 | 1 of 12 | 9 of 12 |
-| Held-out | 4 of 6 | 0 of 6 | 4 of 6 |
+| Development | 10 of 12 | 1 of 12 | 9 of 12 |
+| Held-out | 5 of 6 | 0 of 6 | 4 of 6 |
 | Held-out web | 5 of 5 | 1 of 5 | 4 of 5 |
 | Held-out SQL injection | 4 of 4 | 4 of 4 | 4 of 4 |
 | Spoofing | 3 of 3 | 0 of 3 | 2 of 3 |
@@ -104,6 +104,8 @@ Suricata's total run times were 409.5 s, 261.3 s and 164.3 s, including loading 
 Suricata here ran with one processing thread, every enabled rule and Docker Desktop on Windows, so this is far from its best. SentryWatch also has most of its time to win back: on the single recording, reading and parsing packets with Scapy alone runs at 2,386 packets/s, against 1,824 packets/s with detection. So about three-quarters of SentryWatch's time goes into Scapy, before any rule runs. Live capture uses the same parser, so a few thousand packets a second is its ceiling too.
 
 ### Against the expectations written before scoring
+
+Judged on the results of 2026-12-14, the first five recordings:
 
 - **"Suricata should catch more of the web attacks":** wrong. Of the 14 web attacks (T1190), Suricata caught 12 under the any-alert score and SentryWatch caught 14. Suricata did detect the login-form POST attack, but so did SentryWatch, through one of the attack's 41 requests.
 - **"Suricata should be much faster":** only partly true. It was 2.5 times faster in this setup, with wide variation between runs.

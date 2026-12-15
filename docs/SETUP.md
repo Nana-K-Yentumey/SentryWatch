@@ -5,8 +5,8 @@ The quickest way to try SentryWatch is the Docker demo ([README](../README.md#tr
 ## System Requirements
 
 - **Docker demo**: Docker only, on any OS (see [Try It with Docker](../README.md#try-it-with-docker))
-- **OS**: Ubuntu Linux 20.04 / 22.04 (packet capture tested on Linux)
-- **Python**: 3.10+
+- **OS**: Linux for live capture (tested on Ubuntu; CI tests Debian-based images)
+- **Python**: 3.11+ (CI tests 3.13)
 - **Node.js**: 18+
 - **npm**: 9+
 - **Root privileges** or `CAP_NET_RAW` capability for packet capture
@@ -85,11 +85,13 @@ sudo venv/bin/uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
 ```bash
 # One-time setup
-sudo setcap cap_net_raw+ep venv/bin/python3
+sudo setcap cap_net_raw+ep "$(readlink -f venv/bin/python3)"
 
 # Run without sudo
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
+
+`setcap` refuses symlinks, and a venv's `python3` is one, so the command resolves it to the real interpreter. That puts the capability on the system Python itself: every program run with it can open raw sockets. Do this only on a machine dedicated to SentryWatch. The Linux sensor image does the same, but inside a container where SentryWatch is the only program ([DEPLOYMENT.md](DEPLOYMENT.md)).
 
 **Option C: Use startup script**
 
@@ -162,7 +164,7 @@ Run the server with elevated privileges or grant the `CAP_NET_RAW` capability to
 
 ```bash
 # One-time: set capability on the venv Python
-sudo setcap cap_net_raw+ep venv/bin/python3
+sudo setcap cap_net_raw+ep "$(readlink -f venv/bin/python3)"
 
 # Development (quick): run with sudo
 sudo venv/bin/uvicorn app.main:app --reload

@@ -4,8 +4,11 @@ Every result here comes from replaying a labelled lab recording through the dete
 
 - **Development recording** (`lab/captures/baseline`): 12 attacks. Detectors are developed against this one.
 - **Held-out recording** (`lab/captures/holdout`): 6 variants of those attacks with different tools, speeds and thread counts. Used to check that detection wasn't fitted to the development recording.
+- **Four more recordings,** each made to check one later change: held-out web, held-out SQL injection, spoofing and held-out SSH. They're described in [lab/README.md](../../lab/README.md).
 
-## Summary
+The current totals across all six recordings are under [In the dashboard](#in-the-dashboard), and the history of each change below.
+
+## Behaviour detectors (Phases 2–3)
 
 | Engine | Recording | Attacks detected | Alerts that point at a real attack | False-positive alerts | Report |
 |---|---|---|---|---|---|
@@ -15,12 +18,12 @@ Every result here comes from replaying a labelled lab recording through the dete
 | v2, first version | Held-out (unseen) | 2 of 6 | 3 of 18 (17%) | 15 | `behaviour-holdout.md` at commit `be10383` |
 | v2 + change 1 | Development | 5 of 12 | 6 of 25 (24%) | 19 | `behaviour.md` at commit `4b3ef4c` |
 | v2 + change 1 | Held-out (seen) | 3 of 6 | 3 of 18 (17%) | 15 | `behaviour-holdout.md` at commit `4b3ef4c` |
-| **v2 + changes 1–2, current** | Development | 7 of 12 | 7 of 26 (27%) | 19 | [behaviour.md](behaviour.md) |
-| **v2 + changes 1–2, current** | Held-out (seen) | 4 of 6 | 4 of 19 (21%) | 15 | [behaviour-holdout.md](behaviour-holdout.md) |
+| v2 + changes 1–2 | Development | 7 of 12 | 7 of 26 (27%) | 19 | [behaviour.md](behaviour.md) |
+| v2 + changes 1–2 | Held-out (seen) | 4 of 6 | 4 of 19 (21%) | 15 | [behaviour-holdout.md](behaviour-holdout.md) |
 
 *v1* results were recorded while the per-packet scan, ping and SSH rules were switched on. They are now switched off, so `--engine v1` today runs the remaining content rules only; the v1 reports above are reproducible from the commit that added them.
 
-*v2* runs the behaviour detectors ([DETECTIONS.md](../DETECTIONS.md)) and the content rules they don't replace. [Change 1](../DETECTION-HISTORY.md#changes) keeps reporting an attack while it continues; change 2 counts ARP requests as host-sweep probes. Only the first v2 row was scored on unseen held-out data.
+*v2* runs the behaviour detectors ([DETECTIONS.md](../DETECTIONS.md)) and the content rules they don't replace. [Change 1](../DETECTION-HISTORY.md#changes) keeps reporting an attack while it continues; change 2 counts ARP requests as host-sweep probes. Only the first v2 row was scored on unseen held-out data. These rows are the state after Phase 3; later changes, below, improved them.
 
 ## Content rules (Phase 4)
 
@@ -150,13 +153,13 @@ python -m app.cli evaluation-summary            # regenerate after changing rule
 python -m app.cli evaluation-summary --check    # fail if the committed file is out of date (CI runs this)
 ```
 
-Across the 30 attacks:
+Across all 34 attacks in the six recordings:
 
 | | Original rules | Current engine |
 |---|---|---|
-| Attacks detected | 22 | 25 |
-| Alerts that point at a real attack | 21 of 261 (8%) | 22 of 24 (92%) |
-| False alarms | 240 | 2 |
+| Attacks detected | 26 | 30 |
+| Alerts that point at a real attack | 22 of 341 (6%) | 29 of 31 (94%) |
+| False alarms | 319 | 2 |
 
 The original rules count a few more scans and password-guessing runs as detected, because they alert on every ping and every packet to an SSH or FTP port, and so overlap some attacks by chance. The page says so next to the numbers.
 
