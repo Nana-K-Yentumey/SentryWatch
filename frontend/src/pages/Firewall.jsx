@@ -76,8 +76,10 @@ export default function Firewall() {
       </div>
 
       <p style={{ color: 'var(--text-secondary)', fontSize: 12.5, lineHeight: 1.6, marginBottom: 16, maxWidth: 640 }}>
-        Blocks are applied via <span className="mono">ufw</span>. Critical-severity alerts trigger an automatic
-        block; you can also block or unblock an IP by hand below.
+        Blocks are applied via <span className="mono">ufw</span>. Automatic blocking is off unless
+        switched on (<span className="mono">AUTO_BLOCK_ENABLED</span>), and then only acts on evidence a
+        forged address can't produce, such as password guessing over completed connections. Automatic
+        blocks expire; you can also block or unblock an IP by hand below.
       </p>
 
       {error && <div className="field__error" style={{ marginBottom: 12 }}>{error.message}</div>}
@@ -88,7 +90,7 @@ export default function Firewall() {
         ) : !result || result.blocked_ips.length === 0 ? (
           <EmptyState
             title="No IPs blocked"
-            body="Blocked IPs — whether added automatically from critical alerts or blocked manually — will show up here."
+            body="Blocked IPs — whether added automatically or blocked by hand — will show up here."
             action={<button className="btn btn--primary btn--sm" onClick={() => setBlocking({})}>+ Block IP</button>}
           />
         ) : (
