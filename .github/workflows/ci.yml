@@ -85,7 +85,7 @@ jobs:
         run: python -m app.cli evaluation-summary --check
 
   frontend:
-    name: Frontend lint and build
+    name: Frontend lint, tests and build
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -109,6 +109,9 @@ jobs:
 
       - name: Lint
         run: npm run lint
+
+      - name: Test
+        run: npm test
 
       - name: Build
         run: npm run build
