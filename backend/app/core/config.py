@@ -9,7 +9,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Published in this repository, so never safe to use; the API refuses to
 # start with it unless DEBUG is on (see app/core/startup_checks.py).
@@ -93,10 +93,11 @@ class Settings(BaseSettings):
     # .env files keep working.
     ALLOWED_HOSTS: Optional[list[str]] = None
 
-    class Config:
-        env_file = ".env.local"
-        env_file_encoding = "utf-8"
-        case_sensitive = True
+    model_config = SettingsConfigDict(
+        env_file=".env.local",
+        env_file_encoding="utf-8",
+        case_sensitive=True,
+    )
 
 
 @lru_cache

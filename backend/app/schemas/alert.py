@@ -8,7 +8,7 @@ related to alert management and querying.
 from datetime import datetime
 from typing import Any, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.enums import AlertStatus, SeverityLevel
 from app.schemas.types import UtcDateTime
@@ -53,8 +53,7 @@ class AlertResponse(AlertBase):
         None, description="Why the detector fired, e.g. the ports a scan touched"
     )
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class AlertStatusUpdate(BaseModel):
