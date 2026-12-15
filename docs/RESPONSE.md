@@ -17,7 +17,7 @@ A detection leads to a block only if **all** of these hold. Otherwise it raises 
 
 ### 1. The evidence can't come from a spoofed address
 
-A forged source address can send packets but never receives the replies, so it can't complete a TCP handshake. Only detections on **established TCP connections** may lead to a block:
+A forged source address can send packets but never receives the replies, so it can't complete a TCP handshake: its final ACK would have to acknowledge the sequence number in a SYN-ACK it never saw, and the connection tracker checks that number ([DETECTIONS.md](DETECTIONS.md#connection-tracking)). Only detections on **established TCP connections** may lead to a block:
 
 - **Brute force** qualifies: it counts completed handshakes.
 - **Port scan and host sweep** never qualify. They're built from SYNs, pings and ARP requests, all of which can be forged. `nmap -D` sends decoy scans from other addresses precisely to confuse defenders.
@@ -71,6 +71,7 @@ The old `AUTO_BLOCK_CRITICAL` setting is still accepted. `true` switches blockin
 |---|---|
 | Forge scans "from" a victim's address so the IDS blocks the victim | Scan and sweep detections never lead to a block (rule 1) |
 | Forge a single packet carrying an attack payload | Content detections need an established connection (rule 1) |
+| Forge whole handshakes "from" a victim's address, guessing the ACK | The connection tracker only accepts an ACK of the server's actual SYN-ACK sequence number, and never trusts a connection with two disagreeing SYN-ACKs |
 | Get the gateway, the sensor or administrators blocked | Protected addresses (rule 3) |
 | Trigger detections from many addresses to block a whole network or fill the firewall | Block limit (rule 4); expiry keeps the rule set from growing for ever |
 | Lock a user out permanently with one false positive | Blocks expire |

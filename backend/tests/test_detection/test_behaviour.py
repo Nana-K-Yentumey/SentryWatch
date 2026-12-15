@@ -30,8 +30,8 @@ def handshake(dport: int, t: float, sport: int, src=ATTACKER, dst=VICTIM):
     """The three packets of a completed handshake."""
     return [
         syn(dport, t, src, dst, sport),
-        parse(IP(src=dst, dst=src) / TCP(sport=dport, dport=sport, flags="SA"), t + 0.001),
-        parse(IP(src=src, dst=dst) / TCP(sport=sport, dport=dport, flags="A"), t + 0.002),
+        parse(IP(src=dst, dst=src) / TCP(sport=dport, dport=sport, flags="SA", ack=1), t + 0.001),
+        parse(IP(src=src, dst=dst) / TCP(sport=sport, dport=dport, flags="A", ack=1), t + 0.002),
     ]
 
 

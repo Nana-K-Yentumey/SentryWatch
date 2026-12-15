@@ -31,10 +31,12 @@ Also in the rule files, switched off by default: six [opt-in policy checks](#opt
 The scan and brute-force detectors need to know whether a TCP connection actually completed its handshake.
 
 - **What's tracked:** each TCP connection, keyed by client address and port and server address and port. Only a SYN without ACK creates a connection. Packets for unknown connections create no state, so a flood of stray ACKs can't fill the table.
-- **States:** *attempted* (SYN seen), *answered* (SYN-ACK seen), *established* (the client's ACK after the SYN-ACK), *reset* or *closed*.
+- **States:** *attempted* (SYN seen), *answered* (a SYN-ACK that acknowledges the SYN), *established* (the client's ACK of that SYN-ACK), *reset* or *closed*.
+- **Sequence numbers are checked:** each side of a handshake picks an initial sequence number, and the other side has to acknowledge it plus one. A connection only counts as established when the client's ACK acknowledges the number in the server's SYN-ACK. If two SYN-ACKs for one connection disagree, someone has answered in the server's name, and the connection never counts as established.
 - **Capacity:** at most 65,536 connections. When full, the least recently seen connection is evicted and the eviction is counted, because an attacker can try to exhaust an IDS's memory with fake connection attempts. Connections idle for more than 300 s are dropped.
-- **Why "established" matters:** completing a handshake needs replies to reach the source, so a spoofed source address can't establish a connection. Automatic blocking is only allowed on detections from established connections ([RESPONSE.md](RESPONSE.md)).
-- **Tests:** `backend/tests/test_detection/test_connections.py`.
+- **Why "established" matters:** completing a handshake needs replies to reach the source. A spoofed source never sees the server's SYN-ACK, so it can only guess the number its ACK has to acknowledge, one chance in about four billion per try. Automatic blocking is only allowed on detections from established connections ([RESPONSE.md](RESPONSE.md)).
+- **Limit:** an attacker who can inject packets claiming to come from the server onto the sensor's own link could forge both sides of a handshake. A sensor on the attacked server doesn't see such packets, because they're addressed to the forged client, not to the server.
+- **Tests:** `backend/tests/test_detection/test_connections.py`, and `test_forged_handshakes_never_get_their_address_blocked` in `test_detector_response.py`.
 
 ## Behaviour detectors
 
