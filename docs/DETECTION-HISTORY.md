@@ -46,6 +46,37 @@ All times are packet capture times, so live capture and replay give the same res
 
 **Effect on the held-out check:** the held-out recording has already been scored, so this change is checked on seen data. Its numbers will be reported as such.
 
+### Brute force: password attempts inside SSH connections (planned 2026-12-15)
+
+**Why:** the brute-force detector counts completed connections, but SSH allows several password attempts on one connection. On the development recording, hydra tried 40 passwords over 9 connections in 51 s and wasn't detected ([issue #18](https://github.com/Nana-K-Yentumey/SentryWatch/issues/18)).
+
+**What it's based on:** only the SSH connections in the development recording (`lab/captures/baseline`), which has already been scored. A new held-out recording (`lab/captures/holdout-ssh`) is made alongside this plan and stays unscored until the change is built. It uses other thread counts, a password spray, the OpenSSH client instead of hydra's libssh, and slowed-down guessing. Its normal traffic adds SSH use that could look like guessing: a mistyped password, a deploy script's quick connections, and a longer session.
+
+**What the development recording shows:** the key exchange that sets up encryption ends with a NEWKEYS message, still in cleartext. After it everything is encrypted, but the sizes stay visible:
+- **A failed password:** the client sends a request and the server answers with the same 52-byte packet every time, after a pause of about 2 to 4 seconds. Each hydra connection got five of these before the server disconnected it.
+- **A successful login** (the office client, every 60 s): the server's answer to the password is a different size, and a session follows.
+
+The server answers every failure with the same message, which lists the login methods still allowed. On one connection that message always encrypts to the same size, whatever the cipher.
+
+**Planned change:**
+
+1. **Encrypted phase:** on each completed connection to port 22, the detector finds the client's NEWKEYS message and looks only at server data packets after it.
+2. **The failure reply:** a run of same-sized server packets, starting at the server's second or third packet after NEWKEYS. The server's first packet only accepts the client's request to start authentication. A run may start at the third because a server can send one extra message first.
+3. **Counting:** each repeat in the run counts as one failed attempt. The first packet of the run isn't counted, because it often answers a "none" request: a client asking which methods are allowed, not a guess.
+4. **Stopping:** counting stops for good on that connection at the first server packet of a different size. That is a success followed by a session, or the server disconnecting.
+5. **The threshold:** it counts *login attempts* instead of connections. Each completed connection still counts as one attempt, on every login port, and on SSH each inferred failure adds one. The threshold, window and repeat stay as they are: 10 attempts to one login port on one host within 60 s.
+
+On the development recording this counts each hydra connection as six attempts, which is how many passwords hydra sent on it. A successful login still counts as one.
+
+**What stays the same:**
+- **No spoofing:** only completed connections are followed, so a spoofed source still can't trigger it, and the detection stays safe grounds for automatic blocking.
+- **Other protocols:** FTP, Telnet and RDP are counted as before. FTP's cleartext `530` replies could be counted too, but FTP password guessing is already detected, so that is left out of this change.
+
+**Expected limits:**
+- **Sizes only:** the count rests on packet sizes, not on reading the messages. A server that adds a message before the failure replies, or a client that merges messages into one TCP segment, can hide failures. That gives a miss, not a false alarm.
+- **Rejected keys count as failures:** a client that offers several SSH keys the server rejects gets one failure reply per key. The SSH server counts those against its own limit (`MaxAuthTries`) too.
+- **Slow guessing** below 10 attempts a minute is still missed.
+
 ## Content rules
 
 Content rules match the bytes of a single packet. The baseline and v2 evaluations show they have three problems:
