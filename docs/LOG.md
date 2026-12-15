@@ -257,3 +257,12 @@ These three weaknesses were known from the first audit. They were kept out of th
 - **The rerun passed every check:** the attacker was blocked by a real UFW rule while the office client wasn't; the block expired and was removed; a block went in above an existing `allow 21/tcp` and still stopped the attacker; a decoy scan blocked no one.
 - **Lesson:** the safety design held even while the feature was broken. A failed UFW command recorded no block, so the dashboard never claimed protection that didn't exist. But it took a real firewall to find the break.
 
+## 2026-12-15 — SSH password guessing inside a connection (issue #18)
+
+- **Why:** hydra tried 40 SSH passwords over 9 connections in 51 s and wasn't detected, because the brute-force detector counted connections and SSH allows several passwords on each.
+- **Method:** planned and committed before the code, from the already-scored development recording only. A held-out SSH recording (one thread, a password spray, the OpenSSH client, slowed-down guessing, plus a mistyped password, a deploy script and longer sessions as normal traffic) was made alongside the plan and kept unscored until the change was built.
+- **How it works:** SSH is encrypted after its key exchange, but the server answers every failed login with the same message, so on one connection every failure reply has the same size. The detector now counts login attempts: each connection is one, and each further failed login inferred from those sizes adds one.
+- **The held-out check found a flaw:** a connection and the failure reply to its first password were both counted, so one password per connection counted twice. That double count was the only reason one held-out attack was caught. It was fixed, recorded as a change after scoring, and the held-out recording is now labelled seen.
+- **It also found a scoring quirk:** attacks in the lab follow each other 15 s apart, inside the detector's 60 s window, so the slow run is credited with the previous attack's alert. Replaying each attack on its own showed it really is missed, and every report says so.
+- **Results:** SSH guessing is detected wherever it runs at 10 or more attempts a minute, with no new false alarms. Suricata, on the new recording, caught only the spray.
+- **Also fixed:** existing databases kept showing a detector's old description and thresholds; start-up now refreshes them.
