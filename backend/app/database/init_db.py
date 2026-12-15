@@ -6,6 +6,7 @@ Handles database creation, table setup, and initial data seeding.
 
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from sqlalchemy import inspect
 from sqlalchemy.orm import Session
@@ -15,6 +16,10 @@ from app.core.logging import ids_logger
 from app.database.base import Base
 from app.database.migrations import upgrade_database
 from app.database.session import SessionLocal, engine
+
+if TYPE_CHECKING:
+    from app.detection.behaviour import BehaviourRule
+    from app.models.signature import Signature
 
 
 def create_tables() -> None:
@@ -192,15 +197,15 @@ def seed_default_signatures() -> int:
 
 def seed_behaviour_detectors() -> int:
     """
-    Make sure every behaviour detector has a rule row (see
-    add_missing_behaviour_detectors).
+    Make sure every behaviour detector has an up-to-date rule row (see
+    sync_behaviour_detectors).
 
     Returns:
         int: Number of rows added
     """
     db = SessionLocal()
     try:
-        added = add_missing_behaviour_detectors(db)
+        added = sync_behaviour_detectors(db)
         db.commit()
         if added:
             ids_logger.info(f"Seeded {added} behaviour detectors")
@@ -212,13 +217,15 @@ def seed_behaviour_detectors() -> int:
         db.close()
 
 
-def add_missing_behaviour_detectors(db: Session) -> int:
+def sync_behaviour_detectors(db: Session) -> int:
     """
-    Add a rule row for each behaviour detector that doesn't have one yet.
+    Give each behaviour detector a rule row that describes it as it is now.
 
     Rows let the API and dashboard list the detectors and switch them on
     or off; their logic and thresholds live in app/detection/behaviour.py.
-    Existing rows, including whether they are switched on, are left alone.
+    Missing rows are added. Existing rows get the current description,
+    thresholds and other details, since only the code can change those,
+    but keep whether they are switched on.
 
     Args:
         db: Session to add rows to; the caller commits
@@ -226,7 +233,6 @@ def add_missing_behaviour_detectors(db: Session) -> int:
     Returns:
         int: Number of rows added
     """
-    from app.core.enums import ProtocolType, SeverityLevel
     from app.detection.behaviour import behaviour_rules
     from app.models.signature import KIND_BEHAVIOUR, Signature
 
@@ -239,23 +245,27 @@ def add_missing_behaviour_detectors(db: Session) -> int:
                     f"A content rule is named '{rule.name}'; the behaviour "
                     "detector of that name can't be listed until it is renamed"
                 )
+            else:
+                _describe(existing, rule)
             continue
-        db.add(
-            Signature(
-                name=rule.name,
-                description=rule.description,
-                protocol=ProtocolType(rule.protocol),
-                severity=SeverityLevel(rule.severity),
-                enabled=True,
-                category=rule.category,
-                reference="docs/DETECTIONS.md; MITRE ATT&CK " + ", ".join(rule.attck_ids),
-                kind=KIND_BEHAVIOUR,
-                params=rule.params,
-            )
-        )
+        row = Signature(name=rule.name, enabled=True, kind=KIND_BEHAVIOUR)
+        _describe(row, rule)
+        db.add(row)
         added += 1
     db.flush()
     return added
+
+
+def _describe(row: "Signature", rule: "BehaviourRule") -> None:
+    """Copy a behaviour detector's details from the code onto its rule row."""
+    from app.core.enums import ProtocolType, SeverityLevel
+
+    row.description = rule.description
+    row.protocol = ProtocolType(rule.protocol)
+    row.severity = SeverityLevel(rule.severity)
+    row.category = rule.category
+    row.reference = "docs/DETECTIONS.md; MITRE ATT&CK " + ", ".join(rule.attck_ids)
+    row.params = rule.params
 
 
 def reset_database() -> None:

@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.core.enums import ProtocolType, SeverityLevel
-from app.database.init_db import add_missing_behaviour_detectors
+from app.database.init_db import sync_behaviour_detectors
 from app.models.blocked_ip import BlockedIP
 from app.models.signature import Signature
 from app.response.config import response_settings_from
@@ -48,7 +48,7 @@ def request(payload: bytes, t: float, sport: int):
 @pytest.fixture
 def engine(db_session: Session, monkeypatch: pytest.MonkeyPatch) -> DetectionEngine:
     monkeypatch.setattr("app.services.detector.settings.UFW_ENABLED", False)
-    add_missing_behaviour_detectors(db_session)
+    sync_behaviour_detectors(db_session)
     db_session.add(
         Signature(
             name="SQL injection (test)",

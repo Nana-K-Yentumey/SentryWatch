@@ -391,9 +391,9 @@ class TestLoadCaptureCommand:
     @pytest.fixture
     def database(self, db_session, monkeypatch):
         """Point the command at the test database, already set up."""
-        from app.database.init_db import add_missing_behaviour_detectors
+        from app.database.init_db import sync_behaviour_detectors
 
-        add_missing_behaviour_detectors(db_session)
+        sync_behaviour_detectors(db_session)
         db_session.commit()
         monkeypatch.setattr(db_session, "close", lambda: None)
         monkeypatch.setattr("app.database.init_db.init_database", lambda: None)
