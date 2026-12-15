@@ -1,0 +1,5 @@
+episode_id,name,attck_ids,src_ip,start_ts,end_ts,exit_code,evasion,description
+1,ssh_bruteforce_1_thread,T1110.001,172.28.0.10,1797327928.237357,1797328168.256102,124,,"Password guessing against SSH, 40 passwords, one connection at a time"
+2,ssh_password_spray,T1110.003,172.28.0.10,1797328184.144649,1797328204.719981,0,,Three common passwords tried against eight user names over SSH
+3,ssh_guessing_openssh_client,T1110.001,172.28.0.10,1797328220.499111,1797328285.952172,0,,"20 passwords tried with the OpenSSH client, one per connection"
+4,ssh_bruteforce_slow,T1110.001,172.28.0.10,1797328301.960944,1797328474.114393,0,low and slow: fewer than 10 attempts a minute,"15 passwords against SSH, waiting 7 seconds between attempts"
