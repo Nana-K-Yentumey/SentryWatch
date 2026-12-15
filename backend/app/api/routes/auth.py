@@ -6,7 +6,7 @@ from app.api.deps import get_database
 from app.core.auth import create_access_token, hash_password, verify_password
 from app.core.logging import ids_logger
 from app.models.user import User
-from app.schemas.user import PasswordChange, Token, UserCreate, UserResponse
+from app.schemas.user import LoginRequest, PasswordChange, Token, UserCreate, UserResponse
 
 router = APIRouter()
 
@@ -53,11 +53,11 @@ def register(
     description="Authenticate and get a JWT access token.",
 )
 def login(
-    user_data: UserCreate,
+    user_data: LoginRequest,
     db: Session = Depends(get_database),
 ):
     user = db.query(User).filter(User.username == user_data.username).first()
-    if not user or not verify_password(user_data.password, user.hashed_password):  # type: ignore
+    if user is None or not verify_password(user_data.password, user.hashed_password):  # type: ignore
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid username or password",

@@ -9,6 +9,9 @@ from app.core.config import settings
 
 password_hash = PasswordHash([Argon2Hasher()])
 
+# For every way of setting a password: the API, the CLI and the first admin.
+MIN_PASSWORD_LENGTH = 12
+
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     return password_hash.verify(plain_password, hashed_password)

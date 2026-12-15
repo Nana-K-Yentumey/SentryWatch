@@ -86,6 +86,9 @@ The full, interactive API reference is at `/docs` on a running backend (Swagger 
 
 > **Note**: All API endpoints (except `/`, `/ping` and `/auth/login`) require a JWT Bearer token in the `Authorization` header. New users are added by a logged-in user; there is no public sign-up.
 
+**Login protection:**
+- **Passwords** need at least 12 characters, whether set through the API, the dashboard or the CLI. Accounts with older, shorter passwords can still log in.
+
 ### Authentication
 
 ```bash

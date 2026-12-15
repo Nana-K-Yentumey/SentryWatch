@@ -86,8 +86,8 @@ export default function SystemPage({ status }) {
     setPasswordError(null);
     setPasswordSaved(false);
 
-    if (newPassword.length < 6) {
-      setPasswordError('New password must be at least 6 characters.');
+    if (newPassword.length < 12) {
+      setPasswordError('New password must be at least 12 characters.');
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -244,7 +244,7 @@ export default function SystemPage({ status }) {
                   value={newPassword}
                   onChange={(e) => { setNewPassword(e.target.value); setPasswordSaved(false); }}
                 />
-                <span className="field__hint">At least 6 characters.</span>
+                <span className="field__hint">At least 12 characters.</span>
               </div>
 
               <div className="field">
