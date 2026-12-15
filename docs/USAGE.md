@@ -116,6 +116,8 @@ curl http://localhost:8000/api/v1/system/status \
   -H "Authorization: Bearer $TOKEN"
 ```
 
+If capture fails while running, for example because the interface goes down, detection stops: the status shows `detection_running: false` and the reason in `capture_error`, and detection can be started again. A start request while detection is already running gets `400 Detection is already running`.
+
 ### View Alerts
 
 ```bash

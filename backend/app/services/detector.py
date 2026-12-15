@@ -145,6 +145,10 @@ class DetectionEngine:
         self._packet_queue: queue.Queue = queue.Queue(maxsize=settings.MAX_PACKET_BUFFER)
         self._writer_thread: Optional[threading.Thread] = None
         self._writer_stop_event = threading.Event()
+        # Start and stop run one at a time: two at once (a double-click)
+        # could otherwise stop each other's threads.
+        self._lifecycle_lock = threading.Lock()
+        self.capture_error: Optional[str] = None
         # True while the queue is overflowing, so the warning is logged
         # once per burst of drops rather than once per packet.
         self._queue_full_warned = False
@@ -199,7 +203,7 @@ class DetectionEngine:
         Returns:
             int: Number of signatures loaded
         """
-        db = get_session()
+        db = self._session_factory()
         try:
             return self.load_signatures(db)
         finally:
@@ -238,7 +242,7 @@ class DetectionEngine:
         Returns:
             int: Number of blocked IPs loaded
         """
-        db = get_session()
+        db = self._session_factory()
         try:
             return self.load_blocked_ips(db)
         finally:
@@ -433,7 +437,7 @@ class DetectionEngine:
         if time.monotonic() - self._last_expiry_check < _EXPIRY_CHECK_SECONDS:
             return
         self._last_expiry_check = time.monotonic()
-        db = get_session()
+        db = self._session_factory()
         try:
             self.expire_blocks(db)
             db.commit()
@@ -573,64 +577,86 @@ class DetectionEngine:
         Loads signatures and begins packet capture.  The writer thread
         is started to consume packets from the queue.
         """
-        if self.is_running:
-            ids_logger.warning("Detection engine already running")
-            return False
+        with self._lifecycle_lock:
+            if self.is_running:
+                ids_logger.warning("Detection engine already running")
+                return False
 
-        # Each run starts with fresh behaviour state: connections and
-        # windows from an earlier run describe traffic that is long gone.
-        self.behaviour = BehaviourDetector()
+            # Each run starts with fresh behaviour state: connections and
+            # windows from an earlier run describe traffic that is long gone.
+            self.behaviour = BehaviourDetector()
 
-        db = get_session()
-        try:
-            sig_count = self.load_signatures(db)
-            if sig_count == 0:
-                ids_logger.warning("No signatures loaded - detection may be ineffective")
-            # Prime the in-memory blocked-IP set so that already-blocked
-            # sources are filtered as soon as capture begins.
-            self.load_blocked_ips(db)
-        finally:
-            db.close()
+            db = self._session_factory()
+            try:
+                sig_count = self.load_signatures(db)
+                if sig_count == 0:
+                    ids_logger.warning("No signatures loaded - detection may be ineffective")
+                # Prime the in-memory blocked-IP set so that already-blocked
+                # sources are filtered as soon as capture begins.
+                self.load_blocked_ips(db)
+            finally:
+                db.close()
 
-        self.is_running = True
-        self._stats.start_time = datetime.now(timezone.utc)
-        self._writer_stop_event.clear()
+            self.is_running = True
+            self.capture_error = None
+            self._stats.start_time = datetime.now(timezone.utc)
+            self._writer_stop_event.clear()
 
-        # Start the background writer thread before capture so it is
-        # ready to receive packets immediately.
-        self._writer_thread = threading.Thread(
-            target=self._writer_loop, daemon=True, name="packet-writer"
-        )
-        self._writer_thread.start()
-
-        success = self.sniffer.start_async_capture(callback=self._on_packet_captured)
-
-        if success:
-            ids_logger.info("Detection engine started")
-            ids_logger.info(
-                f"Packet queue capacity: {settings.MAX_PACKET_BUFFER}, batch size: {_BATCH_SIZE}"
+            # Start the background writer thread before capture so it is
+            # ready to receive packets immediately.
+            self._writer_thread = threading.Thread(
+                target=self._writer_loop, daemon=True, name="packet-writer"
             )
-        else:
-            self.is_running = False
-            self._signal_writer_stop()
-            ids_logger.error("Failed to start detection engine")
+            self._writer_thread.start()
 
-        return success
+            success = self.sniffer.start_async_capture(
+                callback=self._on_packet_captured, on_failure=self._on_capture_failed
+            )
+
+            if success:
+                ids_logger.info("Detection engine started")
+                ids_logger.info(
+                    f"Packet queue capacity: {settings.MAX_PACKET_BUFFER}, "
+                    f"batch size: {_BATCH_SIZE}"
+                )
+            else:
+                self.is_running = False
+                self._signal_writer_stop()
+                ids_logger.error("Failed to start detection engine")
+
+            return success
 
     def stop_detection(self):
         """Stop the detection engine."""
-        if not self.is_running:
-            return
+        with self._lifecycle_lock:
+            if not self.is_running:
+                return
 
-        ids_logger.info("Stopping detection engine...")
-        self.sniffer.stop_capture()
-        self.is_running = False
-        self._signal_writer_stop()
+            ids_logger.info("Stopping detection engine...")
+            self.sniffer.stop_capture()
+            self.is_running = False
+            self._signal_writer_stop()
 
-        ids_logger.info(
-            f"Detection stopped - Processed: {self._stats.packets_processed}, "
-            f"Alerts: {self._stats.alerts_generated}"
-        )
+            ids_logger.info(
+                f"Detection stopped - Processed: {self._stats.packets_processed}, "
+                f"Alerts: {self._stats.alerts_generated}"
+            )
+
+    def _on_capture_failed(self, reason: str) -> None:
+        """
+        Called when capture ends without being stopped.
+
+        The engine stops too, so its status doesn't claim detection is running
+        while nothing is inspected, and it can be started again.
+        """
+        with self._lifecycle_lock:
+            self.capture_error = reason
+            if not self.is_running:
+                return
+            # Report stopped only once the writer has finished its last batch.
+            self._signal_writer_stop()
+            self.is_running = False
+        ids_logger.error(f"Detection stopped: capture failed ({reason})")
 
     def _signal_writer_stop(self):
         """Signal the writer thread to stop and wait for it."""
@@ -652,6 +678,7 @@ class DetectionEngine:
 
         return {
             "running": self.is_running,
+            "capture_error": self.capture_error,
             "signatures_loaded": sig_count,
             "packets_processed": self._stats.packets_processed,
             "alerts_generated": self._stats.alerts_generated,

@@ -41,6 +41,8 @@ class SystemStatus(BaseModel):
     # RESPONSE.md), and blocks UFW failed to make or remove.
     response_decisions: dict[str, int] = {}
     auto_block_failures: int = 0
+    # Why capture last stopped on its own, if it did; cleared on start.
+    capture_error: Optional[str] = None
     uptime_seconds: float
     network_interface: str
     capture_filter: str
@@ -133,6 +135,7 @@ def get_status(detector: DetectionEngine = Depends(get_detector)):
         alert_log_failures=status_info["alert_log_failures"],
         response_decisions=status_info.get("response_decisions", {}),
         auto_block_failures=status_info.get("auto_block_failures", 0),
+        capture_error=status_info.get("capture_error"),
         uptime_seconds=status_info["uptime_seconds"],
         network_interface=status_info["interface"],
         capture_filter=status_info["capture_filter"],
@@ -200,6 +203,12 @@ async def start_detection(detector: DetectionEngine = Depends(get_detector)):
 
     # start_detection loads signatures from the DB – offload to thread pool
     success = await asyncio.to_thread(detector.start_detection)
+    if not success and detector.is_running:
+        # Another start request won the race.
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Detection is already running",
+        )
     if not success:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
