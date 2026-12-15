@@ -43,6 +43,8 @@ Both tools' throughput is reported on the same recording, with two caveats. The 
 
 Full reports: `docs/evaluation/comparison-<recording>.md`.
 
+*Updated 2026-12-15:* SentryWatch's brute-force detector now counts failed SSH logins inside a connection ([issue #18](https://github.com/Nana-K-Yentumey/SentryWatch/issues/18)), and the held-out SSH recording was added. Suricata ran on it with the same image, rules and settings as on the others.
+
 ### Attacks detected
 
 | Recording | SentryWatch | Suricata, strict | Suricata, any alert |
@@ -52,7 +54,10 @@ Full reports: `docs/evaluation/comparison-<recording>.md`.
 | Held-out web | 5 of 5 | 1 of 5 | 4 of 5 |
 | Held-out SQL injection | 4 of 4 | 4 of 4 | 4 of 4 |
 | Spoofing | 3 of 3 | 0 of 3 | 2 of 3 |
-| **All** | **25 of 30** | **6 of 30** | **23 of 30** |
+| Held-out SSH | 4 of 4\* | 0 of 4 | 1 of 4 |
+| **All** | **31 of 34** | **6 of 34** | **24 of 34** |
+
+\* 3 of 4 in fact: the slow run is credited only because the previous attack's attempts were still in SentryWatch's 60 s window. Replayed on its own, it isn't detected.
 
 SentryWatch's strict and any-alert scores are the same on every recording, so it has one column.
 
@@ -60,8 +65,8 @@ SentryWatch's strict and any-alert scores are the same on every recording, so it
 
 | | SentryWatch | Suricata (any-alert score) |
 |---|---|---|
-| False-positive alerts, all recordings | 2 | 88 |
-| Share of alerts that point at a real attack | 22 of 24 (92%) | 58 of 146 (40%) |
+| False-positive alerts, all recordings | 2 | 123 |
+| Share of alerts that point at a real attack | 29 of 31 (94%) | 60 of 183 (33%) |
 
 SentryWatch's two false positives are the decoy scans in the spoofing recording, which Suricata also reports. On every recording, most of Suricata's false positives come from the same four rules:
 
@@ -77,7 +82,9 @@ A team running Suricata would turn these off or tune them for its own network. N
 | Attack | Caught by |
 |---|---|
 | Slow port scans (`-T1`, 20 s between probes) | **Suricata only.** SentryWatch's scan detector has a time window that slow scans fall outside, a documented miss. Suricata's alert comes from a single probe that one of its rules flags: a database port, or Remote Desktop on a non-standard port. |
-| SSH password guessing | **Suricata only.** SentryWatch's documented blind spot: SSH tries several passwords per connection, so too few connections are made (issue #18). |
+| SSH password guessing, several threads | **Both.** SentryWatch counted too few connections until it learned to infer failed logins inside a connection (issue #18). |
+| SSH password guessing, one thread or the OpenSSH client | **SentryWatch only.** Suricata's SSH rules count new connections, and these runs open too few: on the held-out SSH recording it caught only the password spray. |
+| SSH password guessing below 10 attempts a minute | **Neither.** |
 | Host sweeps (ICMP, ARP, TCP) | **SentryWatch only.** No enabled ET Open rule fired on them. |
 | TCP connect scan of a port range | **SentryWatch only.** |
 | Hand-written SQL injection (held-out web, spoofing) | **SentryWatch only.** No ET Open rule fired on these requests. |

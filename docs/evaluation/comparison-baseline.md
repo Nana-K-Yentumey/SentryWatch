@@ -1,6 +1,6 @@
 # SentryWatch and Suricata: baseline
 
-Generated 2026-12-14 13:23 UTC. Method: `docs/COMPARISON.md`.
+Generated 2026-12-15 10:18 UTC. Method: `docs/COMPARISON.md`.
 
 - **SentryWatch:** engine v2, 6 enabled content rules plus the behaviour detectors
 - **Suricata:** version 8.0.8, ET Open rules downloaded 2026-12-14 (53,737 enabled; sids 2200073, 2200074, 2200075 left out), HOME_NET [172.28.0.20]
@@ -9,9 +9,9 @@ Generated 2026-12-14 13:23 UTC. Method: `docs/COMPARISON.md`.
 
 | Measure | SentryWatch, strict | SentryWatch, any alert | Suricata, strict | Suricata, any alert |
 |---|---|---|---|---|
-| Attacks detected | 9 of 12 | 9 of 12 | 1 of 12 | 9 of 12 |
-| Alerts | 9 | 9 | 54 | 54 |
-| Alerts that point at a real attack | 9 (100%) | 9 (100%) | 2 (4%) | 23 (43%) |
+| Attacks detected | 10 of 12 | 10 of 12 | 1 of 12 | 9 of 12 |
+| Alerts | 10 | 10 | 54 | 54 |
+| Alerts that point at a real attack | 10 (100%) | 10 (100%) | 2 (4%) | 23 (43%) |
 | False-positive alerts | 0 | 0 | 52 | 31 |
 | Median time to detect | 0.1 s | 0.1 s | 0.7 s | 0.6 s |
 
@@ -24,7 +24,7 @@ Generated 2026-12-14 13:23 UTC. Method: `docs/COMPARISON.md`.
 | 3 | `port_scan_slow` | T1046 | **no** | **no** | **no** | yes, 12.9 s |
 | 4 | `host_sweep_icmp` | T1018 | yes, 0.0 s | yes, 0.0 s | **no** | **no** |
 | 5 | `host_sweep_arp` | T1018 | yes, 0.1 s | yes, 0.1 s | **no** | **no** |
-| 6 | `ssh_bruteforce` | T1110.001 | **no** | **no** | **no** | yes, 0.6 s |
+| 6 | `ssh_bruteforce` | T1110.001 | yes, 11.2 s | yes, 11.2 s | **no** | yes, 0.6 s |
 | 7 | `ftp_bruteforce` | T1110.001 | yes, 19.9 s | yes, 19.9 s | **no** | yes, 6.3 s |
 | 8 | `web_login_bruteforce` | T1110.001 | **no** | **no** | **no** | **no** |
 | 9 | `sql_injection` | T1190 | yes, 0.8 s | yes, 0.8 s | yes, 0.7 s | yes, 0.7 s |
@@ -41,7 +41,7 @@ Generated 2026-12-14 13:23 UTC. Method: `docs/COMPARISON.md`.
 | `port_scan_slow` | — | ET SCAN MS Terminal Server Traffic on Non-standard Port |
 | `host_sweep_icmp` | Host sweep | — |
 | `host_sweep_arp` | Host sweep | — |
-| `ssh_bruteforce` | — | ET SCAN LibSSH Based Frequent SSH Connections Likely BruteForce Attack, ET SCAN Potential SSH Scan |
+| `ssh_bruteforce` | Brute force | ET SCAN LibSSH Based Frequent SSH Connections Likely BruteForce Attack, ET SCAN Potential SSH Scan |
 | `ftp_bruteforce` | Brute force | ET SCAN Potential FTP Brute-Force attempt response |
 | `web_login_bruteforce` | — | — |
 | `sql_injection` | Directory Traversal Attempt, SQL Injection Attempt, XSS Attempt Detection | ET SCAN Sqlmap SQL Injection Scan, ET WEB_SERVER /etc/passwd Detected in URI, ET WEB_SERVER Attempt To Access MSSQL xp_cmdshell Stored Procedure Via URI, ET WEB_SERVER Possible MySQL SQLi Attempt Information Schema Access, and 2 more |
@@ -68,7 +68,7 @@ Suricata's severities 1, 2 and 3–4 are shown as high, medium and low.
 
 | Tool | Processing time | Throughput | Total run time |
 |---|---|---|---|
-| SentryWatch | 4.4 s | 2,053 packets/s | — |
+| SentryWatch | 7.2 s | 1,256 packets/s | — |
 | Suricata | 6.2 s | 1,459 packets/s | 111.5 s |
 
 Suricata's processing time is its own figure, from engine start to stop; its total run time includes loading and compiling its rules in Docker. SentryWatch's is the replay alone. With recordings this small, fixed costs weigh heavily, so treat the throughput as rough.

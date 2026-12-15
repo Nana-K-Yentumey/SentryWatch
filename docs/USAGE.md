@@ -253,11 +253,11 @@ python -m app.cli evaluate ../lab/captures/my-run --output report.md
 
 The report gives recall (attacks detected), precision (alerts that point at a real attack), time to detect, and the false positives broken down by rule and by source. Committed recordings are in `lab/captures/`, and [docs/evaluation/](evaluation/README.md) compares the per-packet rules with the behaviour detectors described in [docs/DETECTIONS.md](DETECTIONS.md). `replay` and `evaluate` run what the live engine runs (`--engine v2`, the default); `--engine v1` runs the content rules alone.
 
-**Compared with Suricata:** [docs/COMPARISON.md](COMPARISON.md) scores Suricata 8 with the free ET Open rules on the same recordings, by the same rules. Across the five recordings:
+**Compared with Suricata:** [docs/COMPARISON.md](COMPARISON.md) scores Suricata 8 with the free ET Open rules on the same recordings, by the same rules. Across the six recordings:
 
-- **Attacks detected:** SentryWatch 25 of 30, Suricata 23 of 30. Suricata only gets 23 when any alert during an attack counts, because most of its rules declare no ATT&CK technique.
-- **False alarms on normal traffic:** SentryWatch 2, Suricata 88.
-- **Each catches attacks the other misses:** Suricata catches slow scans and SSH password guessing; SentryWatch catches host sweeps and hand-written SQL injection.
+- **Attacks detected:** SentryWatch 31 of 34 (30 on their own; one is credited from the attack before it), Suricata 24 of 34. Suricata only gets 24 when any alert during an attack counts, because most of its rules declare no ATT&CK technique.
+- **False alarms on normal traffic:** SentryWatch 2, Suricata 123.
+- **Each catches attacks the other misses:** Suricata catches slow scans; SentryWatch catches host sweeps, hand-written SQL injection, and SSH password guessing that opens few connections.
 - **Speed:** Suricata is about 2.5 times faster in this setup.
 - **Home advantage:** SentryWatch was built and tuned in this lab, and the comparison says how that favours it.
 

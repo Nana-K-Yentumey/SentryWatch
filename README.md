@@ -11,20 +11,23 @@ SentryWatch is a network intrusion detection system (Python, FastAPI, Scapy, Rea
 
 ## Results
 
-On the five lab recordings: 30 attacks with scripted normal traffic around them, scored the same way for every column.
+On the six lab recordings: 34 attacks with scripted normal traffic around them, scored the same way for every column.
 
 | | Original rules | Current engine | Suricata 8 with ET Open |
 |---|---|---|---|
-| Attacks detected (of 30) | 22 | **25** | 23\* |
-| False-positive alerts | 240 | **2** | 88 |
-| Alerts that point at a real attack | 8% | **92%** | 40% |
+| Attacks detected (of 34) | 26 | **31**\* | 24\*\* |
+| False-positive alerts | 319 | **2** | 123 |
+| Alerts that point at a real attack | 6% | **94%** | 33% |
 
-\* Suricata's figure counts any alert raised against the attacker during an attack, because most ET Open rules name no ATT&CK technique (6 of 30 under the strict score the other columns use). Suricata ran untuned, and SentryWatch was built in this lab, which favours it.
+\* One of these, a slow SSH password-guessing run, is credited only because the previous attack's attempts were still in the detector's 60 s window. On its own it isn't detected.
 
-- **The original rules** are the ones SentryWatch started from. Replayed, they reproduce the first measurement exactly. They alert on every ping and every packet to an SSH or FTP port, which is why they seem to "detect" so much while 240 of their 261 alerts are false.
+\*\* Suricata's figure counts any alert raised against the attacker during an attack, because most ET Open rules name no ATT&CK technique (6 of 34 under the strict score the other columns use). Suricata ran untuned, and SentryWatch was built in this lab, which favours it.
+
+- **The original rules** are the ones SentryWatch started from. Replayed, they reproduce the first measurement exactly. They alert on every ping and every packet to an SSH or FTP port, which is why they seem to "detect" so much while 319 of their 341 alerts are false.
 - **The current engine** replaces those rules with behaviour detectors that track per-source activity over time, and web rules that decode requests and match attack structure.
 - **The two remaining false positives** are decoy scans forged to come from innocent hosts. The scan detector reports them; automatic blocking refuses to act on them.
-- **Where Suricata wins:** it catches slow scans and SSH password guessing, which SentryWatch misses, and it's about 2.5 times faster.
+- **SSH password guessing** is detected even though SSH is encrypted and allows several passwords per connection: failed logins are inferred from packet sizes. That catches single-threaded guessing and the OpenSSH client, which Suricata misses.
+- **Where Suricata wins:** it catches slow scans, which SentryWatch misses, and it's about 2.5 times faster.
 
 Method, metrics and limitations: [docs/EVALUATION.md](docs/EVALUATION.md). The comparison in full: [docs/COMPARISON.md](docs/COMPARISON.md). The dashboard's **Evaluation** page shows the same results.
 
