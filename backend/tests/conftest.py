@@ -116,6 +116,8 @@ class MockDetectionEngine:
             "connections_tracked": 0,
             "connection_evictions": 0,
             "alert_log_failures": 0,
+            "response_decisions": {},
+            "auto_block_failures": 0,
             "blocked_ips": 0,
             "start_time": None,
             "uptime_seconds": 0.0,
