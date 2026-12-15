@@ -113,7 +113,7 @@ ARP handling is tested in `test_packet_decoder.py`, `test_replay.py` and `test_d
 
 **Logic:** a source makes many login attempts to the same login port on the same host within a minute.
 - **Each completed connection** counts as one attempt, on every login port.
-- **On SSH, each failed login inside a connection** adds one more. SSH allows several passwords per connection, and it's encrypted, so failures are inferred from packet sizes (below).
+- **On SSH, each failed login after the first on a connection** adds one more. The first is the attempt the connection already counts. SSH allows several passwords per connection, and it's encrypted, so failures are inferred from packet sizes (below).
 - **No spoofing:** only completed connections are followed, so a spoofed source can't trigger it.
 
 | Parameter | Value | Why |
@@ -125,7 +125,7 @@ ARP handling is tested in `test_packet_decoder.py`, `test_replay.py` and `test_d
 
 **Failed SSH logins** (`app/detection/ssh.py`): the key exchange ends with a NEWKEYS message, still in cleartext. After it, the server answers every failed login with the same message, the list of login methods still allowed, so on one connection every failure reply has the same size. The detector looks for a run of same-sized server packets starting at the server's second or third packet after NEWKEYS. Each repeat in that run that answers a client packet counts as one failure. The first packet of a different size ends the count for that connection: a successful login, or the server disconnecting. The reasoning is in [DETECTION-HISTORY.md](DETECTION-HISTORY.md#brute-force-password-attempts-inside-ssh-connections-planned-2026-12-15).
 
-**Evidence:** attempts, of which connections and inferred failed logins, service, window.
+**Evidence:** attempts, connections, service, window.
 
 **False-positive sources:**
 - **Automation** that opens many SSH connections quickly, such as configuration management tools. Allowlist them.
