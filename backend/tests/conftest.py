@@ -25,6 +25,27 @@ def _test_secret_key(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("app.core.config.settings.SECRET_KEY", TEST_SECRET_KEY)
 
 
+@pytest.fixture(autouse=True)
+def _no_real_database(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    Stop the detection engine touching the real database or alert log.
+
+    The engine writes alerts and block records through its own sessions. A
+    test that needs that gives the engine a session factory for the test
+    database instead.
+    """
+
+    def refuse() -> Session:
+        raise RuntimeError(
+            "a test opened a session on the real database; "
+            "set the engine's _session_factory to a test session"
+        )
+
+    monkeypatch.setattr("app.services.detector.get_session", refuse)
+    # Nor append to the real JSON Lines alert log; its own tests give a path.
+    monkeypatch.setattr("app.core.config.settings.ALERT_LOG_FILE", "")
+
+
 @pytest.fixture(scope="session")
 def db_engine():
     engine = create_engine(TEST_DATABASE_URL, connect_args={"check_same_thread": False})
