@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Optional
 
+from app.detection.ssh import SshAuthState
 from app.services.parser import ParsedPacket
 
 DEFAULT_CAPACITY = 65_536
@@ -49,6 +50,8 @@ class Connection:
     # Stays True once the handshake completed, even after a reset or close:
     # the response policy needs to know a real connection existed.
     was_established: bool = False
+    # Authentication progress, followed only on established SSH connections.
+    ssh_auth: Optional[SshAuthState] = None
 
 
 @dataclass(frozen=True)
@@ -109,6 +112,24 @@ class ConnectionTable:
     def get(self, key: ConnectionKey) -> Optional[Connection]:
         """Return the connection with this key, if tracked."""
         return self._connections.get(key)
+
+    def find(self, packet: ParsedPacket) -> Optional[tuple[Connection, bool]]:
+        """
+        The tracked connection a TCP packet belongs to.
+
+        Returns:
+            tuple: The connection, and whether its client sent the packet;
+            None for packets of no tracked connection
+        """
+        if packet.protocol != "TCP" or packet.source_port is None or packet.dest_port is None:
+            return None
+        forward = (packet.source_ip, packet.source_port, packet.dest_ip, packet.dest_port)
+        connection = self._connections.get(forward)
+        if connection is not None:
+            return connection, True
+        reverse = (packet.dest_ip, packet.dest_port, packet.source_ip, packet.source_port)
+        connection = self._connections.get(reverse)
+        return (connection, False) if connection is not None else None
 
     def update(self, packet: ParsedPacket) -> Optional[ConnectionEvent]:
         """

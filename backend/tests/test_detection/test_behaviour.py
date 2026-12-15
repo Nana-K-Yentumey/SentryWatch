@@ -3,6 +3,7 @@
 import pytest
 from scapy.layers.inet import ICMP, IP, TCP
 from scapy.layers.l2 import ARP, Ether
+from scapy.packet import Raw
 
 from app.detection.behaviour import (
     BehaviourDetector,
@@ -12,6 +13,7 @@ from app.detection.behaviour import (
 )
 from app.detection.windows import Cooldown, SlidingDistinct
 from tests.test_detection.conftest import parse
+from tests.test_detection.test_ssh import FAILED_HYDRA_CONNECTION, SUCCESSFUL_LOGIN
 
 ATTACKER, VICTIM = "172.28.0.10", "172.28.0.20"
 
@@ -223,7 +225,9 @@ class TestBruteForce:
         assert attack.severity == "high"
         assert attack.attck_ids == ("T1110.001",)
         assert attack.evidence == {
+            "attempts": 10,
             "connections": 10,
+            "failed_logins_inferred": 0,
             "service": "SSH",
             "window_s": 60.0,
             "established": True,
@@ -252,9 +256,62 @@ class TestBruteForce:
         assert run(BehaviourDetector(), self.logins(30, spacing=1, port=8080)) == []
 
     def test_threshold_is_configurable(self):
-        detector = BehaviourDetector(brute_force=BruteForceConfig(min_connections=2))
+        detector = BehaviourDetector(brute_force=BruteForceConfig(min_attempts=2))
 
         assert len(run(detector, self.logins(2, spacing=1))) == 1
+
+
+def ssh_connection(sport: int, t: float, packets, dport: int = 22) -> list:
+    """A completed handshake, then data packets 0.5 s apart."""
+    data = [
+        parse(
+            IP(src=ATTACKER, dst=VICTIM) / TCP(sport=sport, dport=dport, flags="PA") / Raw(payload)
+            if from_client
+            else IP(src=VICTIM, dst=ATTACKER)
+            / TCP(sport=dport, dport=sport, flags="PA")
+            / Raw(payload),
+            t + 0.01 + i * 0.5,
+        )
+        for i, (from_client, payload) in enumerate(packets)
+    ]
+    return handshake(dport, t, sport) + data
+
+
+class TestBruteForceOverSsh:
+    def test_several_passwords_per_connection_add_up(self):
+        # Two hydra connections, six attempts each: one per connection plus
+        # five inferred failures. The tenth attempt completes the detection.
+        packets = sorted(
+            ssh_connection(51000, 0, FAILED_HYDRA_CONNECTION)
+            + ssh_connection(51001, 0.2, FAILED_HYDRA_CONNECTION),
+            key=lambda p: p.timestamp,
+        )
+
+        detections = run(BehaviourDetector(), packets)
+
+        assert [d.rule for d in detections] == ["Brute force"]
+        assert detections[0].evidence["attempts"] == 10
+        assert detections[0].evidence["connections"] == 2
+        assert detections[0].evidence["failed_logins_inferred"] == 8
+
+    def test_successful_logins_count_once_each(self):
+        packets = [p for i in range(9) for p in ssh_connection(52000 + i, i * 5, SUCCESSFUL_LOGIN)]
+
+        assert run(BehaviourDetector(), packets) == []
+
+    def test_failures_are_inferred_only_on_the_ssh_port(self):
+        packets = [
+            p
+            for i in range(2)
+            for p in ssh_connection(53000 + i, i * 20, FAILED_HYDRA_CONNECTION, dport=21)
+        ]
+
+        assert run(BehaviourDetector(), packets) == []
+
+    def test_data_without_a_handshake_is_ignored(self):
+        packets = ssh_connection(54000, 0, FAILED_HYDRA_CONNECTION)[3:] * 3
+
+        assert run(BehaviourDetector(), packets) == []
 
 
 class TestCombined:
