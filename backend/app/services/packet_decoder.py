@@ -37,6 +37,8 @@ class CapturedPacket:
     icmp_code: Optional[int]
     raw_packet: bytes  # Original packet for forensics
     arp_op: Optional[int] = None  # 1 request, 2 reply; ARP packets only
+    tcp_seq: Optional[int] = None  # TCP sequence number
+    tcp_ack: Optional[int] = None  # TCP acknowledgement number
 
 
 def decode_packet(packet: Packet) -> Optional[CapturedPacket]:
@@ -72,6 +74,8 @@ def decode_packet(packet: Packet) -> Optional[CapturedPacket]:
         source_port = None
         dest_port = None
         flags = None
+        tcp_seq = None
+        tcp_ack = None
         icmp_type = None
         icmp_code = None
         protocol = "UNKNOWN"
@@ -83,6 +87,8 @@ def decode_packet(packet: Packet) -> Optional[CapturedPacket]:
             source_port = tcp_layer.sport
             dest_port = tcp_layer.dport
             flags = str(tcp_layer.flags)
+            tcp_seq = tcp_layer.seq
+            tcp_ack = tcp_layer.ack
 
         elif packet.haslayer(UDP):
             udp_layer = packet[UDP]
@@ -114,6 +120,8 @@ def decode_packet(packet: Packet) -> Optional[CapturedPacket]:
             icmp_type=icmp_type,
             icmp_code=icmp_code,
             raw_packet=raw_packet,
+            tcp_seq=tcp_seq,
+            tcp_ack=tcp_ack,
         )
 
     except Exception as e:

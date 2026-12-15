@@ -30,6 +30,21 @@ class TestDecodePacket:
         assert decoded.payload == b"GET / HTTP/1.1\r\n"
         assert decoded.raw_packet == bytes(packet)
 
+    def test_tcp_sequence_numbers_are_decoded(self):
+        packet = with_time(
+            IP(src="10.0.0.5", dst="10.0.0.9")
+            / TCP(sport=40000, dport=22, flags="A", seq=1001, ack=5001)
+        )
+
+        decoded = decode_packet(packet)
+
+        assert (decoded.tcp_seq, decoded.tcp_ack) == (1001, 5001)
+
+    def test_non_tcp_packets_have_no_sequence_numbers(self):
+        decoded = decode_packet(with_time(IP(src="10.0.0.5", dst="10.0.0.9") / UDP()))
+
+        assert (decoded.tcp_seq, decoded.tcp_ack) == (None, None)
+
     def test_timestamp_is_packet_capture_time(self):
         packet = with_time(IP() / TCP(), timestamp=1234.25)
 
