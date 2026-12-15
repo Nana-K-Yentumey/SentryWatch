@@ -53,3 +53,9 @@ updates:
     commit-message:
       prefix: "build"
       include: "scope"
+    ignore:
+      # A new Python (3.13 -> 3.14 counts as "minor") must move together with
+      # CI's Python version and pyproject.toml's target, so it's done by hand,
+      # not proposed and auto-merged. Patch releases still come through.
+      - dependency-name: "python"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
