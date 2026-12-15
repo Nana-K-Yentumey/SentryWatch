@@ -13,11 +13,13 @@ const SEVERITY_ORDER = ['critical', 'high', 'medium', 'low'];
 
 export default function Dashboard({ status }) {
   const navigate = useNavigate();
-  const { data: stats } = usePolling(() => alertsApi.stats(), 5000);
-  const { data: recent } = usePolling(
+  const { data: stats, error: statsError } = usePolling(() => alertsApi.stats(), 5000);
+  const { data: recent, error: recentError } = usePolling(
     () => alertsApi.list({ page: 1, page_size: 8 }),
     5000
   );
+  // The connection banner only covers the status request; these can fail on their own.
+  const loadError = statsError || recentError;
 
   const sevCounts = stats
     ? {
@@ -39,6 +41,12 @@ export default function Dashboard({ status }) {
           </p>
         </div>
       </div>
+
+      {loadError && (
+        <div className="field__error" role="alert" style={{ marginBottom: 12 }}>
+          Couldn't load the latest alerts: {loadError.message}
+        </div>
+      )}
 
       <div className="stat-grid">
         <StatTile

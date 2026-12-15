@@ -33,6 +33,13 @@ export default function Alerts() {
         status: filters.status || undefined,
         source_ip: filters.source_ip || undefined,
       });
+      // Past the last page, for example after deleting its only alert:
+      // move back rather than show "no alerts" with no way to page back.
+      const lastPage = Math.max(1, Math.ceil(data.total / data.page_size));
+      if (page > lastPage) {
+        setPage(lastPage);
+        return;
+      }
       setResult(data);
       setError(null);
     } catch (err) {
