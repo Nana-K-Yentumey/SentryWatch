@@ -13,7 +13,11 @@ from app.detection.behaviour import (
 )
 from app.detection.windows import Cooldown, SlidingDistinct
 from tests.test_detection.conftest import parse
-from tests.test_detection.test_ssh import FAILED_HYDRA_CONNECTION, SUCCESSFUL_LOGIN
+from tests.test_detection.test_ssh import (
+    FAILED_HYDRA_CONNECTION,
+    ONE_PASSWORD_CONNECTION,
+    SUCCESSFUL_LOGIN,
+)
 
 ATTACKER, VICTIM = "172.28.0.10", "172.28.0.20"
 
@@ -227,7 +231,6 @@ class TestBruteForce:
         assert attack.evidence == {
             "attempts": 10,
             "connections": 10,
-            "failed_logins_inferred": 0,
             "service": "SSH",
             "window_s": 60.0,
             "established": True,
@@ -279,8 +282,9 @@ def ssh_connection(sport: int, t: float, packets, dport: int = 22) -> list:
 
 class TestBruteForceOverSsh:
     def test_several_passwords_per_connection_add_up(self):
-        # Two hydra connections, six attempts each: one per connection plus
-        # five inferred failures. The tenth attempt completes the detection.
+        # Two hydra connections with five failed passwords each. The first
+        # failure on each is the attempt the connection already counts, so
+        # the last failure is the tenth attempt.
         packets = sorted(
             ssh_connection(51000, 0, FAILED_HYDRA_CONNECTION)
             + ssh_connection(51001, 0.2, FAILED_HYDRA_CONNECTION),
@@ -292,7 +296,23 @@ class TestBruteForceOverSsh:
         assert [d.rule for d in detections] == ["Brute force"]
         assert detections[0].evidence["attempts"] == 10
         assert detections[0].evidence["connections"] == 2
-        assert detections[0].evidence["failed_logins_inferred"] == 8
+
+    def test_one_password_per_connection_counts_once(self):
+        packets = [
+            p for i in range(9) for p in ssh_connection(55000 + i, i * 5, ONE_PASSWORD_CONNECTION)
+        ]
+
+        assert run(BehaviourDetector(), packets) == []
+
+    def test_ten_one_password_connections_are_detected(self):
+        packets = [
+            p for i in range(10) for p in ssh_connection(56000 + i, i * 5, ONE_PASSWORD_CONNECTION)
+        ]
+
+        detections = run(BehaviourDetector(), packets)
+
+        assert detections[0].evidence["attempts"] == 10
+        assert detections[0].evidence["connections"] == 10
 
     def test_successful_logins_count_once_each(self):
         packets = [p for i in range(9) for p in ssh_connection(52000 + i, i * 5, SUCCESSFUL_LOGIN)]

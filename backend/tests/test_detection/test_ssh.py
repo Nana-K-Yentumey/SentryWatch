@@ -45,6 +45,8 @@ FAILED_HYDRA_CONNECTION = (
     + failed_attempts(5)
     + [encrypted(True, 84), encrypted(False, 76)]  # disconnected after the sixth
 )
+# The OpenSSH client run by sshpass: one wrong password, then it gives up.
+ONE_PASSWORD_CONNECTION = KEY_EXCHANGE + START_AUTH + failed_attempts(1)
 SUCCESSFUL_LOGIN = (
     KEY_EXCHANGE
     + START_AUTH

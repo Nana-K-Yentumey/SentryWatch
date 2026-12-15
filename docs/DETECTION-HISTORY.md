@@ -96,6 +96,16 @@ Scored once on the unseen held-out SSH recording, and on the development, held-o
   - **`ssh_bruteforce_1_thread`** tried about 8 passwords a minute, also below the threshold. It was caught only because of double counting, below.
 - **Double counting:** a connection counts as one attempt, and the failure reply to its first password counts as another. A client that tries one password per connection and then closes, such as the OpenSSH client or hydra's password spray, is counted twice: the OpenSSH run's 20 passwords counted as 40 attempts. On hydra's connections in the development recording, the server disconnected after the last password instead of replying, which hid the double count.
 
+#### Change after scoring: the first failure is the connection's own attempt (2026-12-15)
+
+**Before:** each completed connection counted as one attempt, and each failed login inferred inside it added one.
+
+**After:** the first failed login on a connection is the attempt the connection already counts. Each further one adds one. A connection with five failed passwords counts as five attempts, and one with a single wrong password counts as one.
+
+**Why:** the double counting found on the held-out SSH recording, above. It made the detector count twice for any client that tries one password per connection, so the threshold acted like 5 passwords a minute for them instead of 10. The threshold, window and repeat are unchanged.
+
+**Effect on the held-out check:** the held-out SSH recording has been scored, so results after this change are on seen data. The numbers as planned are kept alongside them.
+
 ## Content rules
 
 Content rules match the bytes of a single packet. The baseline and v2 evaluations show they have three problems:

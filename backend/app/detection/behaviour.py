@@ -50,12 +50,12 @@ class LoginAttempt(NamedTuple):
 
     Attributes:
         client_port: The client port of the connection it was made on
-        failure: 0 for the connection itself, then 1, 2, ... for each failed
-            login inferred inside it
+        number: 0 for the connection's first attempt, then 1, 2, ... for
+            each further one inferred inside it
     """
 
     client_port: int
-    failure: int = 0
+    number: int = 0
 
 
 @dataclass(frozen=True)
@@ -185,7 +185,8 @@ class BruteForceDetector:
 
     Each completed connection counts as one attempt. SSH allows several
     passwords on one connection, so there each failed login inferred from
-    the encrypted traffic (app.detection.ssh) adds one more.
+    the encrypted traffic (app.detection.ssh) after the first adds one more:
+    the first is the attempt the connection already counts.
     """
 
     RULE = "Brute force"
@@ -195,7 +196,7 @@ class BruteForceDetector:
     PROTOCOL = "tcp"
     DESCRIPTION = (
         "Many login attempts to one login service (FTP, SSH, Telnet, RDP) in a short time: "
-        "completed connections, plus failed SSH logins inferred inside them."
+        "completed connections, plus further failed SSH logins inferred inside them."
     )
 
     def __init__(self, config: BruteForceConfig = BruteForceConfig()):
@@ -221,9 +222,9 @@ class BruteForceDetector:
         Returns:
             Detection: if this attempt completes a brute force, otherwise None
         """
-        failures = connection.ssh_auth.failures if connection.ssh_auth else 0
+        failures = connection.ssh_auth.failures if connection.ssh_auth else 1
         key = (connection.client, connection.server, connection.server_port)
-        return self._record(key, timestamp, LoginAttempt(connection.client_port, failures))
+        return self._record(key, timestamp, LoginAttempt(connection.client_port, failures - 1))
 
     def _record(
         self, key: tuple[str, str, int], timestamp: float, attempt: LoginAttempt
@@ -239,7 +240,7 @@ class BruteForceDetector:
         connections = sum(
             1
             for seen in self._attempts.items(key, timestamp)
-            if isinstance(seen, LoginAttempt) and seen.failure == 0
+            if isinstance(seen, LoginAttempt) and seen.number == 0
         )
         return Detection(
             timestamp=timestamp,
@@ -255,7 +256,6 @@ class BruteForceDetector:
             evidence={
                 "attempts": attempts,
                 "connections": connections,
-                "failed_logins_inferred": attempts - connections,
                 "service": LOGIN_SERVICES.get(server_port, str(server_port)),
                 "window_s": self._config.window_seconds,
                 "established": True,
