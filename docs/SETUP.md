@@ -7,8 +7,8 @@ The quickest way to try SentryWatch is the Docker demo ([README](../README.md#tr
 - **Docker demo**: Docker only, on any OS (see [Try It with Docker](../README.md#try-it-with-docker))
 - **OS**: Linux for live capture (tested on Ubuntu; CI tests Debian-based images)
 - **Python**: 3.11+ (CI tests 3.13)
-- **Node.js**: 18+
-- **npm**: 9+
+- **Node.js**: 22.12+, 24 or 26 (what the build tools support; CI and the Docker image use 26)
+- **npm**: 10+
 - **Root privileges** or `CAP_NET_RAW` capability for packet capture
 
 ## Install and Run
