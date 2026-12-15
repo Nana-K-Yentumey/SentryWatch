@@ -274,19 +274,13 @@ class DetectionEngine:
 
         # Behaviour detection sees every packet, including this machine's
         # own: when the IDS runs on an attacked server, the server's replies
-        # are half of every handshake, and without them no connection would
-        # ever count as established.
+        # are half of every handshake, and its replies refusing a password
+        # are how failed SSH logins are counted. A detection completed by one
+        # of this machine's packets still names the remote attacker, so it is
+        # judged by its source, not by the packet's.
         with self._signatures_lock:
             behaviour_detections = self.behaviour.inspect(parsed)
             behaviour_rows = self._behaviour_rows
-
-        # This machine's own traffic never raises alerts; only traffic from
-        # other hosts is checked against the content rules.
-        if captured.source_ip in self._local_ips:
-            self._stats.packets_dropped_local += 1
-            return []
-
-        self._stats.packets_processed += 1
 
         for detection in behaviour_detections:
             row = behaviour_rows.get(detection.rule)
@@ -297,6 +291,13 @@ class DetectionEngine:
                 db=db, signature=row, packet=parsed, detection=detection
             )
             self._respond(db, detection, established=evidence_is_established(detection))
+
+        # Content rules only check traffic from other hosts.
+        if captured.source_ip in self._local_ips:
+            self._stats.packets_dropped_local += 1
+            return []
+
+        self._stats.packets_processed += 1
 
         with self._signatures_lock:
             matches = self.matcher.match_packet(parsed, self._signatures)
