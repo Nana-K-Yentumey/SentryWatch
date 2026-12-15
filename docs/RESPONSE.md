@@ -49,7 +49,7 @@ It isn't blocked again, but its traffic **keeps being inspected** and still rais
 ### How a block is made
 
 - **The rule goes first:** `ufw insert 1 deny from <ip>`, so no earlier `allow` rule can override it (#14).
-- **Failures aren't recorded as blocks:** if the UFW command fails, no block is recorded, and the failure is logged and counted. The block list never claims a block that isn't in force.
+- **The firewall and the block list stay in step:** a block is recorded in the same transaction as the alert behind it, and UFW is only asked to block once that is committed. If the UFW command then fails, the record is removed, and the failure is logged and counted. If the alerts can't be written, no UFW rule is made. So there's never a firewall rule without a record, which would never expire and couldn't be removed from the dashboard.
 - **Automatic blocks expire** after `AUTO_BLOCK_TTL_SECONDS`, one hour by default, and the UFW rule and the record are then removed. A single false positive can't lock someone out for good. Manual blocks don't expire.
 - **Every decision is counted** by reason (blocked, or skipped for each rule above) in the engine status, so it's visible why something was or wasn't blocked.
 
