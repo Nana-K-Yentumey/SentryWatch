@@ -27,6 +27,7 @@ services:
         /demo/holdout/capture.pcap
         /demo/holdout-web/capture.pcap
         /demo/holdout-sqli/capture.pcap
+        /demo/holdout-ssh/capture.pcap
         /demo/spoofing/capture.pcap
     volumes:
       - sentrywatch-data:/app/data
