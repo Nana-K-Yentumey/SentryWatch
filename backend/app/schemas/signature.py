@@ -8,7 +8,7 @@ related to signature management.
 import re
 from typing import Annotated, Any, Literal, Optional
 
-from pydantic import BaseModel, Field, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from app.core.enums import ProtocolType, SeverityLevel
 from app.schemas.types import UtcDateTime
@@ -174,8 +174,7 @@ class SignatureResponse(SignatureBase):
     created_at: UtcDateTime = Field(..., description="Creation timestamp")
     updated_at: UtcDateTime = Field(..., description="Last update timestamp")
 
-    class Config:
-        from_attributes = True  # Enable ORM mode
+    model_config = ConfigDict(from_attributes=True)
 
 
 class SignatureList(BaseModel):
