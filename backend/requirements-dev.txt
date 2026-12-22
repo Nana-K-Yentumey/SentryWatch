@@ -2,8 +2,8 @@
 -r requirements.txt
 
 # Linting and type checks
-mypy==2.4.1
-ruff==0.17.7
+mypy==2.5.0
+ruff==0.17.8
 
 # Tests: pytest, and httpx2 for Starlette's test client
 certifi==2026.11.20
