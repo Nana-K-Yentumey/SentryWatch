@@ -8,6 +8,7 @@ Usage:
                                              [--output FILE]
     python -m app.cli compare RECORDING_DIR --eve EVE.json [--output FILE]
     python -m app.cli load-capture CAPTURE.pcap
+    python -m app.cli export-demo OUTPUT.json
     python -m app.cli check-detections [RECORDING_DIR ...] [--write]
     python -m app.cli evaluation-summary [--output FILE] [--check]
     python -m app.cli set-password USERNAME [--password-stdin]
@@ -23,6 +24,9 @@ or stdout.
 load-capture feeds a capture to the live detection engine, so its alerts
 appear in the dashboard's database (DATABASE_URL) with their original
 capture times. It never blocks anything.
+
+export-demo replays every committed recording and writes the data behind
+the browser demo, using an in-memory database.
 
 check-detections replays the lab recordings and fails (exit code 3) if
 any attack the committed baseline detects is missed, or false positives
@@ -145,6 +149,12 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Replay a capture through the live engine into the dashboard's database.",
     )
     load.add_argument("capture", type=Path, help="pcap or pcapng file to load")
+
+    export = commands.add_parser(
+        "export-demo",
+        help="Replay the committed recordings and write the browser demo's data.",
+    )
+    export.add_argument("output", type=Path, help="JSON file to write")
 
     evaluate = commands.add_parser(
         "evaluate", help="Score detection against a labelled lab recording."
@@ -681,6 +691,24 @@ def _run_load_capture(capture: Path) -> int:
     return EXIT_OK
 
 
+def _run_export_demo(output: Path) -> int:
+    """Write what the API returns after replaying every committed recording."""
+    from app.evaluation.demo_data import build_demo_data, write_demo_data
+
+    try:
+        data = build_demo_data(
+            _committed_recordings(),
+            settings.SIGNATURES_DIR,
+            json.loads(RESULTS_PATH.read_text(encoding="utf-8")),
+        )
+        write_demo_data(output, data)
+    except (Scapy_Exception, OSError, ValueError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return EXIT_INPUT_ERROR
+    print(f"Wrote {len(data['alerts'])} alerts to {output}", file=sys.stderr)
+    return EXIT_OK
+
+
 def _run_set_password(username: str, from_stdin: bool) -> int:
     """Set a user's password in the database named by DATABASE_URL."""
     from sqlalchemy.exc import SQLAlchemyError
@@ -749,6 +777,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return _run_replay(args.capture, args.rules_dir, args.output, args.engine)
     if args.command == "load-capture":
         return _run_load_capture(args.capture)
+    if args.command == "export-demo":
+        return _run_export_demo(args.output)
     if args.command == "evaluation-summary":
         return _run_evaluation_summary(
             args.output, args.rules_dir, args.original_rules_dir, args.check
