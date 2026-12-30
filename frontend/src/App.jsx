@@ -3,6 +3,7 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import NavRail from './components/NavRail';
 import PulseStrip from './components/PulseStrip';
 import ConnectionBanner from './components/ConnectionBanner';
+import DemoBanner from './components/DemoBanner';
 import ProtectedRoute from './components/ProtectedRoute';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
@@ -32,6 +33,7 @@ function Console() {
       <div className="app-shell">
         <NavRail />
         <div className="app-main">
+          {__DEMO__ && <DemoBanner />}
           <PulseStrip running={running} packetsPerSecond={packetsPerSecond} />
           {error && <ConnectionBanner message={error.message} />}
           <div className="app-content">

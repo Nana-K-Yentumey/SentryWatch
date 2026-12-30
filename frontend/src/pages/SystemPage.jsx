@@ -218,80 +218,85 @@ export default function SystemPage({ status }) {
         </Panel>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <Panel title="Account">
-            <form onSubmit={handleChangePassword}>
-              <div className="field" style={{ marginBottom: 12 }}>
-                <span className="field__label">Signed in as</span>
-                <div className="mono" style={{ fontSize: 13 }}>{user?.username ?? '—'}</div>
-              </div>
+          {/* The browser demo has no account or server, and must not ask for a password. */}
+          {!__DEMO__ && (
+            <>
+              <Panel title="Account">
+                <form onSubmit={handleChangePassword}>
+                  <div className="field" style={{ marginBottom: 12 }}>
+                    <span className="field__label">Signed in as</span>
+                    <div className="mono" style={{ fontSize: 13 }}>{user?.username ?? '—'}</div>
+                  </div>
 
-              <div className="field" style={{ marginBottom: 12 }}>
-                <label htmlFor="system-current-password" className="field__label">Current password</label>
-                <input id="system-current-password"
-                  type="password"
-                  className="input"
-                  autoComplete="current-password"
-                  value={currentPassword}
-                  onChange={(e) => { setCurrentPassword(e.target.value); setPasswordSaved(false); }}
-                />
-              </div>
+                  <div className="field" style={{ marginBottom: 12 }}>
+                    <label htmlFor="system-current-password" className="field__label">Current password</label>
+                    <input id="system-current-password"
+                      type="password"
+                      className="input"
+                      autoComplete="current-password"
+                      value={currentPassword}
+                      onChange={(e) => { setCurrentPassword(e.target.value); setPasswordSaved(false); }}
+                    />
+                  </div>
 
-              <div className="field" style={{ marginBottom: 12 }}>
-                <label htmlFor="system-new-password" className="field__label">New password</label>
-                <input id="system-new-password"
-                  type="password"
-                  className="input"
-                  autoComplete="new-password"
-                  value={newPassword}
-                  onChange={(e) => { setNewPassword(e.target.value); setPasswordSaved(false); }}
-                />
-                <span className="field__hint">At least 12 characters.</span>
-              </div>
+                  <div className="field" style={{ marginBottom: 12 }}>
+                    <label htmlFor="system-new-password" className="field__label">New password</label>
+                    <input id="system-new-password"
+                      type="password"
+                      className="input"
+                      autoComplete="new-password"
+                      value={newPassword}
+                      onChange={(e) => { setNewPassword(e.target.value); setPasswordSaved(false); }}
+                    />
+                    <span className="field__hint">At least 12 characters.</span>
+                  </div>
 
-              <div className="field">
-                <label htmlFor="system-confirm-new-password" className="field__label">Confirm new password</label>
-                <input id="system-confirm-new-password"
-                  type="password"
-                  className="input"
-                  autoComplete="new-password"
-                  value={confirmPassword}
-                  onChange={(e) => { setConfirmPassword(e.target.value); setPasswordSaved(false); }}
-                />
-              </div>
+                  <div className="field">
+                    <label htmlFor="system-confirm-new-password" className="field__label">Confirm new password</label>
+                    <input id="system-confirm-new-password"
+                      type="password"
+                      className="input"
+                      autoComplete="new-password"
+                      value={confirmPassword}
+                      onChange={(e) => { setConfirmPassword(e.target.value); setPasswordSaved(false); }}
+                    />
+                  </div>
 
-              {passwordError && <div className="field__error" style={{ marginTop: 10 }}>{passwordError}</div>}
+                  {passwordError && <div className="field__error" style={{ marginTop: 10 }}>{passwordError}</div>}
 
-              <div className="form-actions" style={{ borderTop: 'none', paddingTop: 12, marginTop: 12 }}>
-                {passwordSaved && <span className="cell-muted" style={{ fontSize: 11.5, alignSelf: 'center' }}>Password updated. Other sessions are signed out.</span>}
-                <button
-                  type="submit"
-                  className="btn btn--primary btn--sm"
-                  disabled={passwordBusy || !currentPassword || !newPassword}
-                >
-                  {passwordBusy ? 'Updating…' : 'Update password'}
-                </button>
-              </div>
-            </form>
-          </Panel>
+                  <div className="form-actions" style={{ borderTop: 'none', paddingTop: 12, marginTop: 12 }}>
+                    {passwordSaved && <span className="cell-muted" style={{ fontSize: 11.5, alignSelf: 'center' }}>Password updated. Other sessions are signed out.</span>}
+                    <button
+                      type="submit"
+                      className="btn btn--primary btn--sm"
+                      disabled={passwordBusy || !currentPassword || !newPassword}
+                    >
+                      {passwordBusy ? 'Updating…' : 'Update password'}
+                    </button>
+                  </div>
+                </form>
+              </Panel>
 
-          <Panel title="Backend connection">
-            <form onSubmit={handleSaveUrl}>
-              <div className="field">
-                <label htmlFor="system-api-base-url" className="field__label">API base URL</label>
-                <input id="system-api-base-url"
-                  className="input mono"
-                  value={apiUrl}
-                  onChange={(e) => { setApiUrl(e.target.value); setSavedNote(false); }}
-                  placeholder="Empty: the same address as this page"
-                />
-                <span className="field__hint">Where this dashboard sends requests. Saved locally in your browser.</span>
-              </div>
-              <div className="form-actions" style={{ borderTop: 'none', paddingTop: 12, marginTop: 12 }}>
-                {savedNote && <span className="cell-muted" style={{ fontSize: 11.5, alignSelf: 'center' }}>Saved — reloading…</span>}
-                <button type="submit" className="btn btn--primary btn--sm">Save & reload</button>
-              </div>
-            </form>
-          </Panel>
+              <Panel title="Backend connection">
+                <form onSubmit={handleSaveUrl}>
+                  <div className="field">
+                    <label htmlFor="system-api-base-url" className="field__label">API base URL</label>
+                    <input id="system-api-base-url"
+                      className="input mono"
+                      value={apiUrl}
+                      onChange={(e) => { setApiUrl(e.target.value); setSavedNote(false); }}
+                      placeholder="Empty: the same address as this page"
+                    />
+                    <span className="field__hint">Where this dashboard sends requests. Saved locally in your browser.</span>
+                  </div>
+                  <div className="form-actions" style={{ borderTop: 'none', paddingTop: 12, marginTop: 12 }}>
+                    {savedNote && <span className="cell-muted" style={{ fontSize: 11.5, alignSelf: 'center' }}>Saved — reloading…</span>}
+                    <button type="submit" className="btn btn--primary btn--sm">Save & reload</button>
+                  </div>
+                </form>
+              </Panel>
+            </>
+          )}
 
           <Panel title="Alert cleanup">
             <div className="field">

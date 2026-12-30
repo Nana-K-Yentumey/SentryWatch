@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Browser demo: its build, and data from "python -m app.cli export-demo"
+dist-demo
+public/demo-data.json

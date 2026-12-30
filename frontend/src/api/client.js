@@ -16,6 +16,7 @@ export function getApiBaseUrl() {
 }
 
 export function getToken() {
+  if (__DEMO__) return 'demo'; // visitors are always signed in
   return localStorage.getItem(TOKEN_KEY);
 }
 
@@ -56,6 +57,15 @@ class ApiError extends Error {
 }
 
 async function request(path, { method = 'GET', params, body } = {}) {
+  if (__DEMO__) {
+    const { demoRequest } = await import('../demo');
+    try {
+      return await demoRequest(method, path, params, body);
+    } catch (e) {
+      throw new ApiError(e.status ? describeError(e.status, e.detail) : e.message, e.status ?? 0, e.detail);
+    }
+  }
+
   const base = getBaseUrl().replace(/\/$/, '');
   // An empty base means the page's own address.
   const url = new URL(`${base}${path}`, window.location.origin);
