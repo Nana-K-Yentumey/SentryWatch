@@ -71,7 +71,7 @@ Missed it, or recreated the containers? Set a new one with `docker compose -f co
 
 What the demo does:
 
-- **Loads the recordings:** the six lab recordings go into a new database at first start (30 alerts), each alert dated when its traffic was recorded.
+- **Loads the recordings:** the six lab recordings go into a new database at first start (31 alerts), each alert dated when its traffic was recorded.
 - **Shows the measured results:** the **Evaluation** page compares the original rules with the current engine on those recordings.
 - **Nothing live:** it captures no live traffic and never blocks anything.
 - **Locked down:**
