@@ -1,5 +1,9 @@
 import './PulseStrip.css';
 
+// The browser demo has no engine to run, so "stopped" would read as broken.
+const IDLE_TEXT = __DEMO__ ? 'REPLAY OF RECORDED TRAFFIC' : 'DETECTION STOPPED';
+const IDLE_LABEL = __DEMO__ ? 'Replay of recorded traffic' : 'Detection engine stopped';
+
 /**
  * The watchdog heartbeat. A thin horizontal strip that sweeps like a
  * radar/EKG trace while detection is running, and flatlines when it's not.
@@ -8,7 +12,7 @@ import './PulseStrip.css';
 export default function PulseStrip({ running, packetsPerSecond = 0 }) {
   return (
     <div className={`pulse-strip ${running ? 'is-active' : 'is-idle'}`} role="status"
-      aria-label={running ? 'Detection engine running' : 'Detection engine stopped'}>
+      aria-label={running ? 'Detection engine running' : IDLE_LABEL}>
       <svg
         className="pulse-strip__trace"
         viewBox="0 0 1200 36"
@@ -32,7 +36,7 @@ export default function PulseStrip({ running, packetsPerSecond = 0 }) {
       <div className="pulse-strip__label">
         <span className={`pulse-strip__dot ${running ? 'is-active' : 'is-idle'}`} />
         <span className="mono pulse-strip__text">
-          {running ? 'DETECTION ACTIVE' : 'DETECTION STOPPED'}
+          {running ? 'DETECTION ACTIVE' : IDLE_TEXT}
         </span>
         {running && packetsPerSecond != null && (
           <span className="mono pulse-strip__rate">{packetsPerSecond.toFixed(1)} pkt/s</span>
