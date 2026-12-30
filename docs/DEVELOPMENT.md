@@ -14,7 +14,7 @@ SentryWatch/
 │   │   ├── core/            Settings, logging, auth, start-up checks
 │   │   ├── database/, models/, schemas/
 │   │   ├── signatures/      Content rule files (JSON)
-│   │   └── cli.py           replay, load-capture, evaluate, compare, check-detections, …
+│   │   └── cli.py           replay, load-capture, export-demo, evaluate, compare, check-detections, …
 │   ├── alembic/             Database migrations, run at start-up
 │   ├── tests/
 │   └── Dockerfile           Default image, and the "sensor" target for live capture
@@ -23,7 +23,7 @@ SentryWatch/
 ├── docs/                    Design, detections, evaluation, deployment
 ├── compose.demo.yml         One-command demo (any OS)
 ├── compose.sensor.yml       Live sensor (Linux)
-└── .github/workflows/ci.yml
+└── .github/workflows/        ci.yml (checks), pages.yml (browser demo), Dependabot auto-merge
 ```
 
 ## Running Tests
@@ -77,7 +77,7 @@ python -m pytest lab/tests   # from the repository root
 cd frontend
 npm run lint    # Oxlint (React linting)
 npm test        # Vitest
-npm run build   # production build
+npm run build   # production build (build:demo makes the browser demo)
 ```
 
 ## Merging and Dependency Updates
