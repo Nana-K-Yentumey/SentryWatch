@@ -119,7 +119,7 @@ export default function SystemPage({ status }) {
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
+      <div className="two-col" style={{ marginBottom: 16 }}>
         <Panel
           title="Detection engine"
           action={
@@ -198,7 +198,7 @@ export default function SystemPage({ status }) {
         </Panel>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+      <div className="two-col">
         <Panel title="Configuration">
           {!config ? (
             <div className="skeleton" style={{ height: 160 }} />

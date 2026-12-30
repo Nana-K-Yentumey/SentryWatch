@@ -114,7 +114,7 @@ export default function AlertDetail() {
 
       {error && <div className="field__error" style={{ marginBottom: 12 }}>{error.message}</div>}
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+      <div className="two-col">
         <Panel title="Connection details">
           <DetailGrid
             rows={[

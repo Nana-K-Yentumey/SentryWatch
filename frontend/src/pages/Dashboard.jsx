@@ -78,7 +78,7 @@ export default function Dashboard({ status }) {
         />
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr', gap: 16, marginBottom: 16 }}>
+      <div className="two-col two-col--wide-left" style={{ marginBottom: 16 }}>
         <Panel title="Recent alerts" action={<button className="btn btn--ghost btn--sm" onClick={() => navigate('/alerts')}>View all</button>}>
           {!recent ? (
             <SkeletonRows />
@@ -154,7 +154,7 @@ export default function Dashboard({ status }) {
         </Panel>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+      <div className="two-col">
         <Panel title="Top source IPs">
           {!stats ? (
             <SkeletonRows />
