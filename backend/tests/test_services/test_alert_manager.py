@@ -141,6 +141,32 @@ class TestCreateAlert:
         assert second.packet_count == 2
         assert second.timestamp == datetime.fromtimestamp(1050.0, timezone.utc)
 
+    def test_does_not_aggregate_into_a_much_later_alert(
+        self, db_session: Session, alert_manager: AlertManager, signature: Signature
+    ):
+        """Loading an older capture after a newer one must not hide its alerts."""
+        later = alert_manager.create_alert(
+            db_session, signature, make_parsed_packet(timestamp=1120.0), aggregate=True
+        )
+        earlier = alert_manager.create_alert(
+            db_session, signature, make_parsed_packet(timestamp=1000.0), aggregate=True
+        )
+
+        assert earlier.id != later.id
+        assert later.packet_count == 1
+
+    def test_aggregates_a_packet_slightly_out_of_order(
+        self, db_session: Session, alert_manager: AlertManager, signature: Signature
+    ):
+        first = alert_manager.create_alert(
+            db_session, signature, make_parsed_packet(timestamp=1000.5), aggregate=True
+        )
+        second = alert_manager.create_alert(
+            db_session, signature, make_parsed_packet(timestamp=1000.0), aggregate=True
+        )
+
+        assert second.id == first.id
+
 
 class TestGetAlerts:
     def test_returns_empty_when_no_alerts(self, db_session: Session, alert_manager: AlertManager):

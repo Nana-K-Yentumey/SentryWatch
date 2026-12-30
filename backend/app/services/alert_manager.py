@@ -124,8 +124,10 @@ class AlertManager:
         """
         Find an existing alert that can be aggregated.
 
-        The window runs back from the packet's capture time, so replayed
+        The window is measured from the packet's capture time, so replayed
         traffic is grouped as it was when captured, not by when it's replayed.
+        It's bounded on both sides: a capture may be loaded after a newer one,
+        and its alerts must not disappear into the newer capture's.
 
         Args:
             db: Database session
@@ -137,7 +139,8 @@ class AlertManager:
         Returns:
             Alert: Existing alert to aggregate or None
         """
-        window_start = _capture_time(packet) - timedelta(seconds=self.AGGREGATION_WINDOW_SECONDS)
+        captured_at = _capture_time(packet)
+        window = timedelta(seconds=self.AGGREGATION_WINDOW_SECONDS)
 
         return (
             db.query(Alert)
@@ -145,7 +148,8 @@ class AlertManager:
                 Alert.signature_id == signature.id,
                 Alert.source_ip == source_ip,
                 Alert.dest_ip == dest_ip,
-                Alert.timestamp >= window_start,
+                Alert.timestamp >= captured_at - window,
+                Alert.timestamp <= captured_at + window,
                 Alert.status == AlertStatus.NEW,
             )
             .first()
