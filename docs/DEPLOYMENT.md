@@ -1,6 +1,6 @@
 # Running SentryWatch in Docker
 
-There are two setups. They differ in where they can run, because a container sees only the network of the machine its kernel belongs to.
+There are two Docker setups, plus a [browser demo](#the-browser-demo) that needs no Docker at all. They differ in where they can run, because a container sees only the network of the machine its kernel belongs to.
 
 | Setup | Runs on | What it does |
 |---|---|---|
@@ -12,6 +12,24 @@ On Windows and macOS, Docker Desktop runs containers in a hidden Linux virtual m
 ## The demo
 
 See [Try It with Docker](../README.md#try-it-with-docker) in the README.
+
+## The browser demo
+
+[nana-k-yentumey.github.io/SentryWatch](https://nana-k-yentumey.github.io/SentryWatch/) is the dashboard alone, published to GitHub Pages. Pages serves only static files, so there is no API or detection engine behind it:
+
+- **The data is real.** [`pages.yml`](../.github/workflows/pages.yml) replays the committed lab recordings through the engine on every push to `main` (`python -m app.cli export-demo`) and saves what the API would return. A test checks its alert counts against the published evaluation.
+- **The dashboard answers its own requests** from that data (`frontend/src/demo/`). Triage, rule edits and blocks work, but only in the visitor's page: nothing is sent anywhere, and reloading resets it.
+- **No password form.** Visitors are already signed in, and the account settings are left out.
+- **Other builds don't contain it.** Only `npm run build:demo` includes the demo code.
+
+To run it locally:
+
+```bash
+cd backend && python -m app.cli export-demo ../frontend/public/demo-data.json
+cd ../frontend && npm run build:demo && npx vite preview --mode demo --outDir dist-demo
+```
+
+Then open `http://localhost:4173/SentryWatch/`.
 
 ## The Linux sensor
 

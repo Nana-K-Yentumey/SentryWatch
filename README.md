@@ -4,6 +4,8 @@
 
 SentryWatch is a network intrusion detection system (Python, FastAPI, Scapy, React), rebuilt around behaviour-based detection and measured on every change.
 
+**[Open the live demo](https://nana-k-yentumey.github.io/SentryWatch/)**: the dashboard in your browser, with real alerts from the attack lab. Nothing to install, no login.
+
 - **What it detects:** port scans, host sweeps (including ARP-only sweeps), password guessing and web attacks.
 - **What each alert carries:** the MITRE ATT&CK technique it represents and the evidence behind it, such as how many ports were touched in how many seconds.
 - **Automatic blocking:** it can block attackers, but only on evidence a spoofed address can't produce, so forged traffic can't turn it against innocent hosts.
@@ -51,7 +53,7 @@ Design decisions and their reasons: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 
 ## Try It with Docker
 
-The quickest way to see SentryWatch: the dashboard and API, filled with alerts from the six committed lab recordings. It runs on Windows, macOS or Linux, and needs only Docker; no Python or Node.
+The [live demo](https://nana-k-yentumey.github.io/SentryWatch/) shows the dashboard with no backend behind it. This runs the real thing: the dashboard and API, filled with alerts from the six committed lab recordings. It runs on Windows, macOS or Linux, and needs only Docker; no Python or Node.
 
 ```bash
 git clone https://github.com/Nana-K-Yentumey/SentryWatch.git
