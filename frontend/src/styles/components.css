@@ -19,6 +19,17 @@
   width: 100%;
 }
 
+/* Panels side by side; stacked on narrow screens (below). */
+.two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.two-col--wide-left {
+  grid-template-columns: 1.3fr 1fr;
+}
+
 .page-header {
   display: flex;
   align-items: flex-start;
@@ -583,22 +594,12 @@
   .app-shell {
     flex-direction: column;
   }
-  .nav-rail {
-    width: 100%;
-    height: auto;
-    position: relative;
-    flex-direction: row;
-    align-items: center;
-  }
-  .nav-rail__items {
-    flex-direction: row;
-    overflow-x: auto;
-  }
-  .nav-rail__footer {
-    display: none;
-  }
   .app-content {
     padding: 18px;
+  }
+  .two-col,
+  .two-col--wide-left {
+    grid-template-columns: minmax(0, 1fr);
   }
   .form-grid {
     grid-template-columns: 1fr;
