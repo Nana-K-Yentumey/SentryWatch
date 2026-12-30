@@ -129,14 +129,21 @@ export default function SystemPage({ status }) {
           }
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-            <div>
-              <div className="mono" style={{ fontSize: 13, fontWeight: 600, color: status?.detection_running ? 'var(--signal-active)' : 'var(--text-tertiary)' }}>
-                {status?.detection_running ? 'RUNNING' : 'STOPPED'}
+            {__DEMO__ ? (
+              <div>
+                <div className="mono" style={{ fontSize: 13, fontWeight: 600, color: 'var(--signal-active)' }}>REPLAY</div>
+                <div className="cell-muted" style={{ fontSize: 11.5, marginTop: 2 }}>Recorded lab traffic, not a live capture</div>
               </div>
-              <div className="cell-muted" style={{ fontSize: 11.5, marginTop: 2 }}>
-                {status?.has_capture_permissions ? 'Capture permissions OK' : 'No packet capture permissions — see README'}
+            ) : (
+              <div>
+                <div className="mono" style={{ fontSize: 13, fontWeight: 600, color: status?.detection_running ? 'var(--signal-active)' : 'var(--text-tertiary)' }}>
+                  {status?.detection_running ? 'RUNNING' : 'STOPPED'}
+                </div>
+                <div className="cell-muted" style={{ fontSize: 11.5, marginTop: 2 }}>
+                  {status?.has_capture_permissions ? 'Capture permissions OK' : 'No packet capture permissions — see README'}
+                </div>
               </div>
-            </div>
+            )}
             <button
               className={`btn ${status?.detection_running ? 'btn--danger' : 'btn--primary'}`}
               disabled={busy}

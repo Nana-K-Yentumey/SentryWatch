@@ -49,16 +49,20 @@ export default function Dashboard({ status }) {
       )}
 
       <div className="stat-grid">
-        <StatTile
-          label="Detection state"
-          value={status?.detection_running ? 'RUNNING' : 'STOPPED'}
-          accent={status?.detection_running ? 'var(--signal-active)' : 'var(--text-tertiary)'}
-          sub={status?.start_time ? `since ${formatRelativeTime(status.start_time)}` : 'not started'}
-        />
+        {__DEMO__ ? (
+          <StatTile label="Detection state" value="REPLAY" accent="var(--signal-active)" sub="recorded lab traffic" />
+        ) : (
+          <StatTile
+            label="Detection state"
+            value={status?.detection_running ? 'RUNNING' : 'STOPPED'}
+            accent={status?.detection_running ? 'var(--signal-active)' : 'var(--text-tertiary)'}
+            sub={status?.start_time ? `since ${formatRelativeTime(status.start_time)}` : 'not started'}
+          />
+        )}
         <StatTile
           label="Packets processed"
           value={formatNumber(status?.packets_processed)}
-          sub={status ? `uptime ${formatDuration(status.uptime_seconds)}` : undefined}
+          sub={status && !__DEMO__ ? `uptime ${formatDuration(status.uptime_seconds)}` : undefined}
         />
         <StatTile
           label="Total alerts"
