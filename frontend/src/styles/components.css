@@ -474,6 +474,26 @@
   color: var(--bg);
 }
 
+.demo-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 9px 20px;
+  border-bottom: 1px solid var(--border-bright);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+}
+
+.demo-banner strong {
+  color: var(--signal-active);
+}
+
+.demo-banner a {
+  margin-left: auto;
+  color: var(--text-primary);
+}
+
 /* ---------- Severity bar chart (custom, dashboard) ---------- */
 
 .sev-bars {

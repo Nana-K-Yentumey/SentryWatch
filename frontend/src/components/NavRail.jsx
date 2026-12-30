@@ -92,9 +92,11 @@ export default function NavRail() {
         <span className="nav-rail__username mono" title={user?.username}>
           {user?.username ?? '—'}
         </span>
-        <button className="nav-rail__logout" onClick={logout} title="Log out">
-          Log out
-        </button>
+        {!__DEMO__ && (
+          <button className="nav-rail__logout" onClick={logout} title="Log out">
+            Log out
+          </button>
+        )}
       </div>
       <div className="nav-rail__footer mono">v1.0.0</div>
     </nav>
